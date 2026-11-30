@@ -122,7 +122,8 @@ een bevestigde workshop die nog moet komen. Op dat moment worden de punten
 **gereserveerd**: ze zijn nog niet weg, maar een collega kan ze niet nog een
 keer aanvragen. Er gebeurt verder niets tot jij beslist.
 
-**Inwisselen** in het menu. Bij elk verzoek kies je:
+**Inwisselen** in het menu. Bij elk verzoek kies je onder **Beslissing** een van
+de drie en klik je op **Opslaan**:
 
 ![Een openstaand inwisselverzoek in het beheer](schermen/beheer-inwisselverzoek.jpg)
 
@@ -131,8 +132,8 @@ keer aanvragen. Er gebeurt verder niets tot jij beslist.
   zonder nummer gaat het niet door. Pas nu zijn de punten echt gebruikt.
 - **Afwijzen**: de punten komen terug op het saldo.
 
-Een klant kan een verzoek zelf intrekken zolang het nog niet verwerkt is. Dat
-mag ook een collega van dezelfde locatie doen.
+Een klant kan een verzoek niet zelf intrekken in het portaal. Vraagt hij erom,
+wijs het verzoek dan af; de punten komen dan terug.
 
 ### Een correctie
 
@@ -179,8 +180,8 @@ inschrijflink doet nog niets.
 ## 2. De rondes
 
 In het blok **Rondes** staat "Rooster in één keer maken". Vul in hoe laat de dag
-begint, hoe lang een ronde duurt en hoeveel rondes er zijn. De pauze zet je er
-met een vinkje tussen.
+begint, hoe lang een ronde duurt en hoeveel rondes er zijn. Bij **Pauze
+ertussen** kies je hoeveel minuten er tussen de rondes zitten.
 
 Een pauze telt nergens mee: er hoeft niets gekozen te worden en hij komt niet in
 de controles terug. Hij staat wel gewoon op het rooster dat de leerling ziet.
@@ -212,7 +213,10 @@ dat echt misgaat op de dag zelf.
 
 ## 4. De klassen en de leerlingen
 
-In het blok **Leerlingenlijst** sleep je het bestand van de school naar binnen.
+Zet eerst de klassen erin: blok **Klassen**, **Klassen toevoegen**, één per regel.
+
+Daarna sleep je in het blok **Leerlingenlijst** het bestand van de school naar
+binnen, of plak je kolommen uit Excel in **Of plakken**.
 Excel, Word, PDF of CSV, met alle klassen door elkaar of met een tabblad per
 klas; het systeem zoekt het uit.
 
@@ -225,7 +229,7 @@ vervangen. Vervangen vraagt eerst om bevestiging als er al keuzes zijn gemaakt.
 
 ## 5. Openzetten
 
-Druk op **Inschrijving openen** in het blok Status. Het systeem controleert
+Druk op **Inschrijving openzetten** in het blok Status. Het systeem controleert
 eerst of het rooster klopt en of er een werkende toegangscode is. Is er nog geen
 code, dan maakt hij er zelf een.
 
@@ -263,7 +267,7 @@ code gebruiken via "Ik kan niet bij mijn schoolmail".
 Bovenin zie je hoeveel leerlingen helemaal klaar zijn en hoeveel er nog niets
 gekozen hebben.
 
-Belt er iemand, zoek de leerling dan op bij **Leerling zoeken**. Op naam of op
+Belt er iemand, zoek de leerling dan op bij **Eén leerling opzoeken**. Op naam of op
 de code die iemand voorleest. Daar kun je:
 
 - **Nieuwe code** geven aan wie de zijne kwijt is. De oude vervalt meteen.
@@ -281,14 +285,15 @@ scherm nog open heeft staan. Alle keuzes blijven bewaard.
 
 Druk op **Inschrijving sluiten**. Leerlingen kunnen nu niets meer wijzigen.
 
-1. **Automatisch indelen.** Je krijgt eerst een voorstel te zien van wie waar
-   terechtkomt. Pas als je bevestigt, wordt het uitgevoerd. Wie zelf gekozen
+1. **Automatisch indelen.** Klik op **Voorstel bekijken**: je ziet wie waar
+   terechtkomt. Pas als je op **Indeling bevestigen** klikt, wordt het uitgevoerd. Wie zelf gekozen
    heeft, blijft staan waar hij staat.
-2. **Lijsten versturen.** Vul de contactpersoon van de school in en klik "Mail
+2. **Lijsten versturen.** Vul bij **Naar** het adres van de school in en klik "Mail
    bekijken". Je ziet precies wat er verstuurd wordt, met de vier bestanden als
    bijlage. Daarna versturen.
 3. **Online inzage voor de school.** Maak een toegang aan voor de
-   contactpersoon. Die krijgt een link en een losse code, allebei nodig. Je kunt
+   contactpersoon. Je krijgt één keer een link en een losse code op je scherm;
+   stuur ze zelf door. De school heeft ze allebei nodig. Je kunt
    hem op elk moment intrekken.
 4. **Definitieve planning naar leerlingen.** Alleen als de school adressen heeft
    aangeleverd. Vooral bedoeld voor wie automatisch is ingedeeld, want die weet
@@ -318,7 +323,7 @@ gewone taal wanneer het gaat gebeuren.
 | "Zet eerst minstens één ronde klaar" | De dag heeft nog geen rondes, of alleen pauzes. |
 | "Het rooster klopt nog niet" | Er is een ronde waarin een klas niets kan kiezen. Het scherm zegt welke. |
 | "De toegangscode van deze dag staat uit" | Zet hem weer aan bij de inschrijflink. |
-| Een leerling zegt: mijn code werkt niet | Zoek hem op bij Leerling zoeken. Staat hij er niet, dan ontbreekt hij op de lijst van de school. |
+| Een leerling zegt: mijn code werkt niet | Zoek hem op bij Eén leerling opzoeken. Staat hij er niet, dan ontbreekt hij op de lijst van de school. |
 | "Even wachten, er zijn te veel pogingen gedaan" | Iemand heeft te vaak een foute code ingetypt. Na tien minuten mag het weer. |
 | Een leerling krijgt geen mail | Kijk of er een adres bij hem staat. Zo niet, geef hem zijn persoonlijke code. |
 | Een factuur komt niet binnen | Vier mogelijke redenen, en bij de synchronisatie staat welke: de locatie heeft geen Moneybird-koppeling, het contact hangt aan twee locaties, de locatie doet nog niet mee, of de factuur is van vóór het startmoment. |

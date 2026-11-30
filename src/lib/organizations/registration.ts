@@ -377,6 +377,21 @@ export async function completeRegistration(params: {
       if (error) return { ok: false, message: "Uw aanmelding kon niet worden opgeslagen." };
     }
 
+    // Wie direct toegang krijgt, telt net zo mee als wie via een uitnodiging
+    // of goedkeuring binnenkomt: een eigen regel in loyalty_accounts, zodat de
+    // locatie een startmoment heeft. Is dit de eerste contactpersoon, dan
+    // hoort daar het welkomsttegoed bij; per locatie kan dat maar één keer.
+    await supabase.rpc("ensure_loyalty_account", {
+      p_org: organizationId,
+      p_actor: params.userId,
+    });
+
+    await awardWelcomeBonus({
+      organizationId,
+      actorId: params.userId,
+      actorEmail: params.userEmail,
+    });
+
     await bewaarGeverifieerdContact(supabase, {
       organizationId,
       email: normalizedEmail,

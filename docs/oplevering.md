@@ -99,6 +99,12 @@ controle in de tests, zodat hij niet terug kan komen.
    zijn daarna netjes verwijderd.
 4. **Melding na automatisch indelen.** Er stond "13 deelnemers ingedeeld" bij
    vijf leerlingen; het getal telt plekken. Opgelost en gepubliceerd.
+5. **Startmoment en welkomstbonus niet langs elke route.** Gevonden bij het
+   nalopen van de code op 30 november. Een uitnodiging gaf geen welkomstbonus,
+   en wie zelf aansloot met een al geverifieerd adres of domein kreeg geen
+   startmoment; was dat de eerste contactpersoon, dan spaarde de locatie niets.
+   Nu doen alle vier de routes hetzelfde. Vaste controle:
+   `tests/startmoment-alle-routes.test.ts`.
 
 ---
 

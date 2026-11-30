@@ -485,6 +485,15 @@ export async function acceptInvite(params: {
     p_actor: params.userId,
   });
 
+  // Net als bij zelf aanmelden en bij goedkeuren: is dit de eerste
+  // contactpersoon van de locatie, dan hoort het welkomsttegoed erbij. De
+  // unieke index laat per locatie maar één welkomstbonus toe.
+  await awardWelcomeBonus({
+    organizationId: invite.organization_id,
+    actorId: params.userId,
+    actorEmail: params.userEmail,
+  });
+
   await bewaarGeverifieerdContact(supabase, {
     organizationId: invite.organization_id,
     email: params.userEmail,
