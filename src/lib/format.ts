@@ -36,11 +36,17 @@ export function formatShortDate(value: string | Date | null | undefined): string
   }).format(date);
 }
 
+/**
+ * Datum met tijd, altijd in Nederlandse tijd. De server draait op UTC; zonder
+ * vaste tijdzone stond een tijd in de winter een uur en in de zomer twee uur
+ * te vroeg op het scherm.
+ */
 export function formatDateTime(value: string | Date | null | undefined): string {
   if (!value) return "—";
   const date = typeof value === "string" ? new Date(value) : value;
   if (Number.isNaN(date.getTime())) return "—";
   return new Intl.DateTimeFormat("nl-NL", {
+    timeZone: "Europe/Amsterdam",
     day: "numeric",
     month: "short",
     year: "numeric",

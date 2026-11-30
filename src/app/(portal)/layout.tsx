@@ -13,12 +13,16 @@ import { requireMember } from "@/lib/auth/session";
 import { getSettings } from "@/lib/settings";
 import { firstName } from "@/lib/format";
 import { checkProfile } from "@/lib/account";
+import { heeftInschrijfdagen } from "@/lib/inschrijving/klantportaal";
 import { stopCustomerPreview } from "./preview-actions";
 
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const session = await requireMember();
   if (session.isAdmin && !session.customerPreview) redirect("/admin");
-  const settings = await getSettings();
+  const [settings, toonInschrijvingen] = await Promise.all([
+    getSettings(),
+    heeftInschrijfdagen(session.activeOrganizationId),
+  ]);
 
   const organizations = session.memberships.map((m) => ({
     id: m.organization.id,
@@ -37,7 +41,7 @@ export default async function PortalLayout({ children }: { children: React.React
         <OrgSwitcher organizations={organizations} activeId={session.activeOrganizationId} />
 
         <div className="mt-6 flex-1">
-          <SidebarNav />
+          <SidebarNav toonInschrijvingen={toonInschrijvingen} />
         </div>
 
         <div className="space-y-3 border-t border-line-soft pt-5">
@@ -148,7 +152,7 @@ export default async function PortalLayout({ children }: { children: React.React
         label={settings.chat_label}
       />
 
-      <MobileNav />
+      <MobileNav toonInschrijvingen={toonInschrijvingen} />
     </div>
   );
 }

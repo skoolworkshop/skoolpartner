@@ -1,5 +1,6 @@
 import {
   CalendarDays,
+  ClipboardList,
   FileText,
   FolderDown,
   LayoutDashboard,
@@ -22,4 +23,23 @@ export const portalNav = [
   { href: "/account", label: "Account", mobileLabel: "Account", icon: UserRound },
 ] as const;
 
-export type PortalNavItem = (typeof portalNav)[number];
+export type PortalNavItem = (typeof portalNav)[number] | typeof inschrijvingenNav;
+
+/**
+ * Alleen voor een school die het inschrijfsysteem gebruikt. Komt na
+ * Boekingen in het menu; zonder inschrijfdag staat hij er niet.
+ */
+export const inschrijvingenNav = {
+  href: "/inschrijvingen",
+  label: "Inschrijvingen",
+  mobileLabel: "Inschrijf",
+  icon: ClipboardList,
+} as const;
+
+export function navVoor(toonInschrijvingen: boolean): PortalNavItem[] {
+  if (!toonInschrijvingen) return [...portalNav];
+  const lijst: PortalNavItem[] = [...portalNav];
+  const naBoekingen = lijst.findIndex((item) => item.href === "/boekingen") + 1;
+  lijst.splice(naBoekingen, 0, inschrijvingenNav);
+  return lijst;
+}

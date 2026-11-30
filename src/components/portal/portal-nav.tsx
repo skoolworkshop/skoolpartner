@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { portalNav } from "./nav-items";
+import { navVoor } from "./nav-items";
 import { cn } from "@/lib/utils";
 
 function isActive(pathname: string, href: string) {
@@ -11,12 +11,12 @@ function isActive(pathname: string, href: string) {
 }
 
 /** Verticale navigatie voor tablet en desktop. */
-export function SidebarNav() {
+export function SidebarNav({ toonInschrijvingen = false }: { toonInschrijvingen?: boolean }) {
   const pathname = usePathname();
 
   return (
     <nav aria-label="Hoofdnavigatie" className="space-y-1">
-      {portalNav.map(({ href, label, icon: Icon }) => {
+      {navVoor(toonInschrijvingen).map(({ href, label, icon: Icon }) => {
         const active = isActive(pathname, href);
         return (
           <Link
@@ -49,8 +49,9 @@ export function SidebarNav() {
 }
 
 /** Horizontale navigatie voor smartphones, onderaan het scherm. */
-export function MobileNav() {
+export function MobileNav({ toonInschrijvingen = false }: { toonInschrijvingen?: boolean }) {
   const pathname = usePathname();
+  const items = navVoor(toonInschrijvingen);
 
   return (
     <nav
@@ -58,8 +59,8 @@ export function MobileNav() {
       className="fixed inset-x-0 bottom-0 z-30 border-t border-line-soft bg-white/95 backdrop-blur lg:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      <ul className="grid grid-cols-7">
-        {portalNav.map(({ href, label, mobileLabel, icon: Icon }) => {
+      <ul className={cn("grid", items.length > 7 ? "grid-cols-8" : "grid-cols-7")}>
+        {items.map(({ href, label, mobileLabel, icon: Icon }) => {
           const active = isActive(pathname, href);
           return (
             <li key={href}>

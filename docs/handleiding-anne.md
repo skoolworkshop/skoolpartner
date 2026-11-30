@@ -262,6 +262,18 @@ zijn klas en naam, en krijgt een code van zes cijfers op het adres dat de school
 van hem heeft. Komt hij niet bij zijn mail, dan kan hij alsnog zijn persoonlijke
 code gebruiken via "Ik kan niet bij mijn schoolmail".
 
+### Wat de school zelf ziet
+
+Heeft de school een account in het klantportaal, dan staat daar het menu-item
+**Inschrijvingen** zodra de dag openstaat. De contactpersonen zien wie er
+meedoet, wie nog niet klaar is en wat iedereen heeft gekozen, en ze kunnen de
+klassen- en workshoplijsten downloaden. Inschrijfcodes zien ze niet; die gaan
+alleen via jou naar de mentor.
+
+Staat de dag nog op concept, of heeft de school geen inschrijfdag, dan ziet
+ze in het portaal niets van dit onderdeel. Een school zonder account gebruikt
+de online inzage uit stap 7.
+
 ## 6. Terwijl de inschrijving loopt
 
 Bovenin zie je hoeveel leerlingen helemaal klaar zijn en hoeveel er nog niets

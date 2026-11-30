@@ -31,23 +31,28 @@ export function IndelingOverzicht({
   workshops,
   aantalOpen,
   downloads,
+  toonKop = true,
 }: {
   dag: OverzichtDag;
   klassen: KlasLijst[];
   workshops: WorkshopLijst[];
   aantalOpen: number;
   downloads: { label: string; href: string }[];
+  /** In het klantportaal staat de naam van de dag al in de paginakop. */
+  toonKop?: boolean;
 }) {
   return (
     <div className="space-y-5">
-      <header>
-        <p className="text-sm font-semibold text-muted">{dag.organisatie}</p>
-        <h1 className="text-[30px]">{dag.naam}</h1>
-        <p className="text-[15px] text-muted">
-          {dag.datumTekst}
-          {dag.locatie ? ` · ${dag.locatie}` : ""}
-        </p>
-      </header>
+      {toonKop ? (
+        <header>
+          <p className="text-sm font-semibold text-muted">{dag.organisatie}</p>
+          <h1 className="text-[30px]">{dag.naam}</h1>
+          <p className="text-[15px] text-muted">
+            {dag.datumTekst}
+            {dag.locatie ? ` · ${dag.locatie}` : ""}
+          </p>
+        </header>
+      ) : null}
 
       {aantalOpen > 0 ? (
         <p className="rounded-card border border-line-soft bg-surface-2 px-4 py-3 text-sm">
