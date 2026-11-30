@@ -62,6 +62,7 @@ export const zoekDeelnemersAction = async () => [];
 export const zetVrijstellingAction = niets;
 export const nieuweCodeAction = niets;
 export const verwijderDeelnemerAction = niets;
+export const verwijderHeleLijstAction = niets;
 
 // Afronden: indelen, lijsten, toegang en bevestigingen.
 export const bewaarAppInfoAction = niets;

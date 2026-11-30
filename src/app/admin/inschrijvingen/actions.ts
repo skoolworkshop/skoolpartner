@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { recordAudit } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth/session";
 import {
   bewaarLijst,
@@ -10,6 +11,7 @@ import {
   nieuweCodeVoor,
   type Vervangen,
   verwijderDeelnemer,
+  verwijderHeleLijst,
   zetVrijstelling,
   zoekDeelnemers,
   type DeelnemerRegel,
@@ -487,6 +489,33 @@ export async function bewaarLijstAction(_prev: AdminState, formData: FormData): 
   return { status: "ok", message: `${delen.join(", ")}.` };
 }
 
+
+/**
+ * De hele leerlingenlijst met alle klassen weghalen. Vraagt eerst om
+ * bevestiging, met de aantallen erbij, en komt daarna in het logboek.
+ */
+export async function verwijderHeleLijstAction(_prev: AdminState, formData: FormData): Promise<AdminState> {
+  const sessie = await requireAdmin();
+  const dagId = tekst(formData, "event_id");
+
+  const uitkomst = await verwijderHeleLijst(dagId, bevestigd(formData));
+  if (!uitkomst.ok) return { status: "error", message: uitkomst.fout, bevestig: uitkomst.bevestig };
+
+  await recordAudit({
+    actorId: sessie.userId,
+    actorEmail: sessie.email,
+    action: "enrollment.list_deleted",
+    entityType: "enrollment_event",
+    entityId: dagId,
+    after: { leerlingen: uitkomst.leerlingen, klassen: uitkomst.klassen },
+  });
+
+  verversDag(dagId);
+  return {
+    status: "ok",
+    message: `Verwijderd: ${uitkomst.leerlingen} ${uitkomst.leerlingen === 1 ? "leerling" : "leerlingen"} en ${uitkomst.klassen} ${uitkomst.klassen === 1 ? "klas" : "klassen"}.`,
+  };
+}
 
 // -----------------------------------------------------------------------------
 // App en benodigdheden

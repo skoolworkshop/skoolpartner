@@ -314,3 +314,32 @@ describe("een dag leegmaken", () => {
     expect(Number(dagen.rows[0].n)).toBe(2);
   });
 });
+
+describe("alleen de leerlingenlijst en de klassen verwijderen", () => {
+  /*
+    Wat verwijderHeleLijst in src/lib/inschrijving/deelnemers.ts doet: eerst
+    alle leerlingen van de dag, dan alle klassen van de dag. De rest van de
+    dag blijft staan, zodat de goede lijst er meteen in kan.
+  */
+  it("haalt leerlingen, keuzes, klassen en klasbeperkingen weg, en laat het rooster staan", async () => {
+    const organisatie = await db.query<{ id: string }>(
+      "insert into public.organizations (name, slug) values ('Verkeerde lijst', 'verkeerde-lijst-test') returning id",
+    );
+    const dagId = await maakDag("Projectdag", "projectdag-test", organisatie.rows[0].id);
+    const andereVoor = await telAlles(dagBlijft);
+
+    await db.query("delete from public.enrollment_participants where event_id = $1", [dagId]);
+    await db.query("delete from public.enrollment_groups where event_id = $1", [dagId]);
+
+    expect(await telAlles(dagId)).toEqual({
+      enrollment_choices: 0,
+      enrollment_participants: 0,
+      enrollment_session_groups: 0,
+      enrollment_sessions: 4,
+      enrollment_workshops: 2,
+      enrollment_rounds: 3,
+      enrollment_groups: 0,
+    });
+    expect(await telAlles(dagBlijft)).toEqual(andereVoor);
+  });
+});

@@ -227,6 +227,12 @@ aan. Pas als je op bevestigen klikt, gaat er iets de database in.
 Komt er een nieuwe lijst van de school, dan kun je kiezen: erbij zetten, of
 vervangen. Vervangen vraagt eerst om bevestiging als er al keuzes zijn gemaakt.
 
+**Staat er een verkeerde lijst in**, bijvoorbeeld van een andere school? Klik
+onder de leerlingenlijst op **Verkeerde lijst? Alles verwijderen**. Je ziet
+eerst hoeveel leerlingen, klassen en keuzes er weggaan; pas na **Ja, alles
+verwijderen** gebeurt het. De rondes, de workshops en de toegangscode blijven
+staan, dus de goede lijst kan er meteen in.
+
 ## 5. Openzetten
 
 Druk op **Inschrijving openzetten** in het blok Status. Het systeem controleert

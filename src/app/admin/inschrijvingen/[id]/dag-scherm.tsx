@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 
 import { ActionForm } from "@/components/admin/action-form";
 import { AfrondenBlok } from "@/components/admin/afronden-blok";
+import { BevestigForm } from "@/components/admin/bevestig-form";
 import { DeelnemerZoeken } from "@/components/admin/deelnemer-zoeken";
 import { Inschrijflink } from "@/components/admin/inschrijflink";
 import { RoosterMaker } from "@/components/admin/rooster-maker";
@@ -33,6 +34,7 @@ import {
   nieuweGedeeldeCodeAction,
   nieuweLinkAction,
   verwijderDeelnemerAction,
+  verwijderHeleLijstAction,
   zetVrijstellingAction,
   zoekDeelnemersAction,
   bewaarRondeAction,
@@ -511,6 +513,29 @@ export function DagScherm({ detail, extra }: { detail: DagDetail; extra: DagExtr
                 action={bewaarLijstAction}
               />
             </CardBody>
+
+            {detail.aantalDeelnemers > 0 || groepen.length > 0 ? (
+              <details className="border-t border-line-soft">
+                <summary className="cursor-pointer list-none px-5 py-4 text-sm font-semibold text-danger hover:bg-surface-2">
+                  Verkeerde lijst? Alles verwijderen
+                </summary>
+                <CardBody className="space-y-3 border-t border-line-soft">
+                  <p className="text-sm text-muted">
+                    Haalt alle {taal.deelnemers} en alle {taal.groepen} van deze dag weg, met hun codes en gemaakte
+                    keuzes. De rondes, de workshops en de toegangscode blijven staan, zodat de goede lijst er daarna
+                    meteen in kan. Je krijgt eerst te zien hoeveel er weggaat.
+                  </p>
+                  <BevestigForm
+                    action={verwijderHeleLijstAction}
+                    submitLabel={`Hele ${taal.deelnemer}lijst en alle ${taal.groepen} verwijderen`}
+                    bevestigLabel="Ja, alles verwijderen"
+                    variant="danger"
+                  >
+                    <input type="hidden" name="event_id" value={dag.id} />
+                  </BevestigForm>
+                </CardBody>
+              </details>
+            ) : null}
           </Card>
 
           <Card className="mt-4">

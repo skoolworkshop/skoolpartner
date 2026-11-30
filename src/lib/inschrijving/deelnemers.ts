@@ -407,6 +407,72 @@ export async function verwijderDeelnemer(id: string, ookMetKeuzes = false): Prom
 }
 
 /**
+ * De hele leerlingenlijst van een dag weghalen, met alle klassen erbij.
+ *
+ * Voor als er een verkeerde lijst in staat, bijvoorbeeld van een andere
+ * school. Weg gaan: alle leerlingen, hun codes en gemaakte keuzes, alle
+ * klassen, en bij welke uitvoeringen een klas wel of niet mocht. Blijven
+ * staan: de dag zelf, de rondes, de workshops en de toegangscode. Daarna kan
+ * de goede lijst er gewoon in.
+ *
+ * Alleen voor deze ene dag: elke delete heeft de dag erin staan.
+ */
+export async function verwijderHeleLijst(
+  dagId: string,
+  bevestigd = false,
+): Promise<
+  | { ok: true; leerlingen: number; klassen: number }
+  | { ok: false; fout: string; bevestig?: boolean }
+> {
+  const supabase = createServiceSupabase();
+
+  const [{ count: leerlingen }, { count: klassen }, { data: deelnemerIds }] = await Promise.all([
+    supabase.from("enrollment_participants").select("id", { count: "exact", head: true }).eq("event_id", dagId),
+    supabase.from("enrollment_groups").select("id", { count: "exact", head: true }).eq("event_id", dagId),
+    supabase.from("enrollment_participants").select("id").eq("event_id", dagId).limit(10000),
+  ]);
+
+  const aantalLeerlingen = leerlingen ?? 0;
+  const aantalKlassen = klassen ?? 0;
+  if (aantalLeerlingen === 0 && aantalKlassen === 0) {
+    return { ok: false, fout: "Er staat geen lijst en er staan geen klassen bij deze dag." };
+  }
+
+  let gekozen = 0;
+  const ids = (deelnemerIds ?? []).map((rij) => rij.id);
+  for (let start = 0; start < ids.length; start += 500) {
+    const { count } = await supabase
+      .from("enrollment_choices")
+      .select("id", { count: "exact", head: true })
+      .in("participant_id", ids.slice(start, start + 500));
+    gekozen += count ?? 0;
+  }
+
+  if (!bevestigd) {
+    const delen = [
+      `${aantalLeerlingen} ${aantalLeerlingen === 1 ? "leerling" : "leerlingen"}`,
+      `${aantalKlassen} ${aantalKlassen === 1 ? "klas" : "klassen"}`,
+    ];
+    if (gekozen > 0) delen.push(`${gekozen} gemaakte ${gekozen === 1 ? "keuze" : "keuzes"}`);
+    return {
+      ok: false,
+      bevestig: true,
+      fout: `Dit haalt ${delen.join(", ")} weg. De codes van deze leerlingen werken daarna niet meer. Rondes, workshops en de toegangscode blijven staan. Dit is niet terug te draaien.`,
+    };
+  }
+
+  // Leerlingen eerst: hun keuzes en codes gaan via de database mee. Daarna de
+  // klassen, en daarmee ook de klasbeperkingen bij de uitvoeringen.
+  const { error: foutLeerlingen } = await supabase.from("enrollment_participants").delete().eq("event_id", dagId);
+  if (foutLeerlingen) return { ok: false, fout: `Leerlingen verwijderen lukte niet: ${foutLeerlingen.message}` };
+
+  const { error: foutKlassen } = await supabase.from("enrollment_groups").delete().eq("event_id", dagId);
+  if (foutKlassen) return { ok: false, fout: `Klassen verwijderen lukte niet: ${foutKlassen.message}` };
+
+  return { ok: true, leerlingen: aantalLeerlingen, klassen: aantalKlassen };
+}
+
+/**
  * Iemand vrijstellen, of die vrijstelling weer intrekken.
  *
  * Vrijgesteld betekent: doet niet mee. Die deelnemer wordt niet ingedeeld,

@@ -6,16 +6,31 @@ import { Upload } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/feedback";
-import { createClient } from "@/lib/supabase/client";
+import { publicEnv } from "@/lib/env";
 import { RESULTS_BUCKET } from "@/lib/results/constants";
+import { signedUploadUrl, uploadMetVoortgang } from "@/lib/results/upload-voortgang";
 import { confirmUpload, requestUploadTarget } from "./upload-actions";
 
-type Regel = { naam: string; grootte: number; status: "wachten" | "bezig" | "klaar" | "fout"; melding?: string };
+type Regel = {
+  id: number;
+  naam: string;
+  grootte: number;
+  status: "wachten" | "bezig" | "klaar" | "fout";
+  verstuurd: number;
+  /** Bytes per seconde sinds het begin van deze upload. */
+  snelheid?: number;
+  melding?: string;
+};
+
+function mb(bytes: number): string {
+  return (bytes / 1024 / 1024).toFixed(1).replace(".", ",");
+}
 
 /**
- * Uploadt bestanden rechtstreeks naar Supabase Storage, maximaal drie tegelijk, met een
- * tijdelijke link die de server per bestand aanmaakt. De voortgang blijft
- * zichtbaar, ook als er iets misgaat bij één bestand.
+ * Uploadt bestanden rechtstreeks naar Supabase Storage, twee tegelijk, met een
+ * tijdelijke link die de server per bestand aanmaakt. Per bestand staat er hoe
+ * ver hij is en hoe snel het gaat, zodat een grote video niet lijkt vast te
+ * zitten. Gaat er bij één bestand iets mis, dan lopen de andere gewoon door.
  */
 export function ResultUploader({
   resultId,
@@ -30,20 +45,35 @@ export function ResultUploader({
   const [bezig, setBezig] = useState(false);
   const [, startTransition] = useTransition();
 
-  async function uploadEen(file: File): Promise<Regel> {
-    setRegels((vorige) => vorige.map((r) => r.naam === file.name ? { ...r, status: "bezig" } : r));
+  function werkBij(id: number, wijziging: Partial<Regel>) {
+    setRegels((vorige) => vorige.map((regel) => (regel.id === id ? { ...regel, ...wijziging } : regel)));
+  }
+
+  async function uploadEen(file: File, id: number): Promise<void> {
+    werkBij(id, { status: "bezig", verstuurd: 0 });
+    const begonnenOp = Date.now();
+
     const doel = await requestUploadTarget(resultId, file.name, file.size);
     if ("error" in doel) {
-      return { naam: file.name, grootte: file.size, status: "fout", melding: doel.error };
+      werkBij(id, { status: "fout", melding: doel.error });
+      return;
     }
 
-    const supabase = createClient();
-    const { error } = await supabase.storage
-      .from(RESULTS_BUCKET)
-      .uploadToSignedUrl(doel.path, doel.token, file);
-
-    if (error) {
-      return { naam: file.name, grootte: file.size, status: "fout", melding: error.message };
+    const uitkomst = await uploadMetVoortgang({
+      url: signedUploadUrl({
+        supabaseUrl: publicEnv.supabaseUrl,
+        bucket: RESULTS_BUCKET,
+        pad: doel.path,
+        token: doel.token,
+      }),
+      anonKey: publicEnv.supabaseAnonKey,
+      bestand: file,
+      opVoortgang: ({ verstuurd }) =>
+        werkBij(id, { verstuurd, snelheid: verstuurd / Math.max((Date.now() - begonnenOp) / 1000, 0.5) }),
+    });
+    if (!uitkomst.ok) {
+      werkBij(id, { status: "fout", melding: uitkomst.fout });
+      return;
     }
 
     const bevestigd = await confirmUpload({
@@ -55,9 +85,10 @@ export function ResultUploader({
     });
 
     if (!bevestigd.ok) {
-      return { naam: file.name, grootte: file.size, status: "fout", melding: bevestigd.error };
+      werkBij(id, { status: "fout", melding: bevestigd.error });
+      return;
     }
-    return { naam: file.name, grootte: file.size, status: "klaar" };
+    werkBij(id, { status: "klaar", verstuurd: file.size });
   }
 
   async function onChange(event: React.ChangeEvent<HTMLInputElement>) {
@@ -65,12 +96,19 @@ export function ResultUploader({
     if (files.length === 0) return;
 
     setBezig(true);
-    setRegels(files.map((f) => ({ naam: f.name, grootte: f.size, status: "wachten" as const })));
+    setRegels(files.map((f, id) => ({ id, naam: f.name, grootte: f.size, status: "wachten" as const, verstuurd: 0 })));
 
-    for (let start = 0; start < files.length; start += 3) {
-      const blok = await Promise.all(files.slice(start, start + 3).map(uploadEen));
-      setRegels((vorige) => vorige.map((r) => blok.find((klaar) => klaar.naam === r.naam) ?? r));
+    // Twee tegelijk: meer helpt niet, want ze delen dezelfde internetverbinding,
+    // en zo is het eerste bestand eerder klaar.
+    let volgende = 0;
+    async function werker() {
+      while (volgende < files.length) {
+        const id = volgende;
+        volgende += 1;
+        await uploadEen(files[id], id);
+      }
     }
+    await Promise.all([werker(), werker()]);
 
     setBezig(false);
     if (input.current) input.current.value = "";
@@ -111,11 +149,16 @@ export function ResultUploader({
           </p>
         <ul className="space-y-1 text-sm">
           {regels.map((regel) => (
-            <li key={regel.naam} className="flex flex-wrap items-center gap-2">
+            <li key={regel.id} className="flex flex-wrap items-center gap-2">
               <span className="font-medium">{regel.naam}</span>
-              <span className="text-muted">{(regel.grootte / 1024 / 1024).toFixed(1)} MB</span>
+              <span className="text-muted">{mb(regel.grootte)} MB</span>
               {regel.status === "wachten" ? <span className="text-muted">wacht…</span> : null}
-              {regel.status === "bezig" ? <span className="text-muted">bezig…</span> : null}
+              {regel.status === "bezig" ? (
+                <span className="text-muted tabular-nums">
+                  {Math.floor((regel.verstuurd / Math.max(regel.grootte, 1)) * 100)}%
+                  {regel.snelheid ? ` · ${mb(regel.snelheid)} MB per seconde` : ""}
+                </span>
+              ) : null}
               {regel.status === "klaar" ? <span className="text-muted">geüpload</span> : null}
               {regel.status === "fout" ? (
                 <Alert tone="danger" className="w-full">

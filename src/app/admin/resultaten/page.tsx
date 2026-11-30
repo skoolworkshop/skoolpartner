@@ -47,26 +47,12 @@ export default async function AdminResultsPage() {
         ze echt verwijderd en blijft er nog {settings.results_notice_days} dagen een melding staan.
       </p>
 
-      <Card className="mb-6">
-        <CardHeader title="Nieuwe set aanmaken" />
-        <CardBody>
-          <NewResultForm
-            organizations={organizations.map((organization) => ({
-              id: organization.id,
-              name: organization.name,
-              city: organization.city,
-            }))}
-            maxMb={settings.results_max_upload_mb}
-          />
-        </CardBody>
-      </Card>
-
       {results.length === 0 ? (
         <Card>
           <EmptyState
             icon={FolderDown}
             title="Nog geen sets"
-            description="Maak hierboven een set aan en voeg daarna bestanden of links toe."
+            description="Maak hieronder een set aan en voeg daarna bestanden of links toe."
           />
         </Card>
       ) : (
@@ -216,6 +202,30 @@ export default async function AdminResultsPage() {
           })}
         </div>
       )}
+
+      {/*
+        Eerst wat er al is: daar wordt het meest in gewerkt. Een nieuwe set
+        aanmaken staat eronder, ingeklapt, zodat hij niet als tweede formulier
+        bovenaan in de weg zit. Zonder sets staat hij meteen open.
+      */}
+      <Card className="mt-6">
+        <details open={results.length === 0} className="group">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 font-semibold hover:bg-surface-2">
+            <span>Nieuwe set aanmaken</span>
+            <span aria-hidden className="text-muted transition-transform group-open:rotate-90">›</span>
+          </summary>
+          <CardBody className="border-t border-line-soft">
+            <NewResultForm
+              organizations={organizations.map((organization) => ({
+                id: organization.id,
+                name: organization.name,
+                city: organization.city,
+              }))}
+              maxMb={settings.results_max_upload_mb}
+            />
+          </CardBody>
+        </details>
+      </Card>
     </>
   );
 }
