@@ -378,6 +378,10 @@ export async function maakDag(params: {
       shared_code: maakGedeeldeCode(),
       shared_code_active: true,
       shared_code_changed_at: new Date().toISOString(),
+      // Zo werkt Skool Workshop: één toegangscode van de dag voor iedereen,
+      // daarna zoekt de leerling zijn eigen naam op. Persoonlijke codes per
+      // leerling worden niet meer uitgedeeld.
+      access_mode: "naam",
       // Vanaf het begin staat vast tot wanneer de leerlinggegevens bewaard
       // worden. Zo is er nooit een dag zonder termijn.
       purge_after: standaardBewaardatum(params.datum),

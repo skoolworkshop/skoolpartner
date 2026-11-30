@@ -629,36 +629,6 @@ export function DagScherm({ detail, extra }: { detail: DagDetail; extra: DagExtr
             />
 
             <Card>
-              <CardHeader
-                title="Inschrijfcodes uitdelen"
-                description="Eén code per leerling, op een lijst per klas. Deze lijst gaat naar de mentor en niet verder: op de klassenlijst met de indeling staan geen codes."
-              />
-              <CardBody className="space-y-3">
-                <div className="flex flex-wrap gap-2">
-                  {[
-                    { soort: "codes-pdf", label: "Inschrijfcodes (PDF)" },
-                    { soort: "codes-xlsx", label: "Inschrijfcodes (Excel)" },
-                  ].map((knop) => (
-                    <a
-                      key={knop.soort}
-                      href={`/admin/inschrijvingen/${dag.id}/bestand/${knop.soort}`}
-                      className="inline-flex min-h-9 items-center rounded-pill border border-line bg-white px-3.5 text-sm font-semibold text-ink hover:bg-surface-2"
-                    >
-                      {knop.label}
-                    </a>
-                  ))}
-                </div>
-                <p className="text-sm text-muted">
-                  {dag.access_mode === "naam"
-                    ? "Deze dag staat op inschrijven met naam. De codes bestaan wel, maar worden niet gevraagd. Zet het bij de gegevens van de dag om naar code als de school ze kan uitdelen."
-                    : dag.access_mode === "schoolmail"
-                      ? `Deze dag staat op een cijfercode via het schooladres. De persoonlijke codes blijven de achtervang: komt een ${taal.deelnemer} niet bij zijn mail, dan geef je hem deze code. Op de inschrijfpagina staat daarvoor "Ik kan niet bij mijn schoolmail". De dag hoeft er niet voor omgezet te worden.`
-                      : `Een ${taal.deelnemer} heeft deze code nodig om zich in te schrijven. Wie hem kwijt is, zoek je op bij de ${taal.deelnemers}lijst hierboven; daar geef je ook een nieuwe code.`}
-                </p>
-              </CardBody>
-            </Card>
-
-            <Card>
               <CardHeader title="Lijsten downloaden" description="Dezelfde bestanden als in de mail." />
               <CardBody className="flex flex-wrap gap-2">
                 {[
@@ -818,12 +788,15 @@ export function DagScherm({ detail, extra }: { detail: DagDetail; extra: DagExtr
                     label={`Hoe meldt een ${taal.deelnemer} zich aan`}
                     htmlFor="access_mode"
                     className="sm:col-span-2"
-                    hint="Dit komt ná de toegangscode van de dag. Met een persoonlijke code of een cijfercode op de schoolmail kan niemand de inschrijving van een ander doen. Alleen omzetten naar naam als het echt niet anders kan."
+                    hint="Dit komt ná de toegangscode van de dag, die voor iedereen hetzelfde is. Met de eigen naam hoeft de school niets uit te delen. Met een cijfercode op het schooladres moet de school de mailadressen aanleveren."
                   >
                     <Select id="access_mode" name="access_mode" defaultValue={dag.access_mode}>
-                      <option value="code">Met een persoonlijke code (aanbevolen)</option>
+                      <option value="naam">Door de eigen naam op te zoeken</option>
                       <option value="schoolmail">Met een cijfercode op het schooladres</option>
-                      <option value="naam">Door alleen de eigen naam op te zoeken</option>
+                      {/* Alleen nog zichtbaar voor een dag die er al op staat, zodat je hem kunt omzetten. */}
+                      {dag.access_mode === "code" ? (
+                        <option value="code">Met een persoonlijke code per leerling (niet meer in gebruik)</option>
+                      ) : null}
                     </Select>
                   </Field>
                   <Field

@@ -243,15 +243,12 @@ Daarna deel je twee dingen met de school, en je kunt ze in één keer kopiëren 
 de knop **"Link en code kopiëren"**:
 
 1. De **inschrijflink** van de dag.
-2. De **toegangscode van de dag**, die voor de hele school hetzelfde is.
+2. De **toegangscode van de dag**, die voor iedere leerling hetzelfde is.
 
-En daarbij de **persoonlijke codes** voor de mentoren: download
-"Inschrijfcodes (PDF)" of "(Excel)". Dat is een lijst per klas. Die gaat naar de
-mentor en verder nergens heen: op de klassenlijst met de indeling staan geen
-codes.
-
-Een leerling vult dus eerst de toegangscode van de dag in en daarna zijn eigen
-code. Zo kan niemand de inschrijving van een klasgenoot doen.
+Meer is er niet nodig. Een leerling vult de toegangscode in, kiest zijn klas en
+zoekt zijn eigen naam op. Persoonlijke codes per leerling worden niet meer
+uitgedeeld. Een nieuwe dag staat daar meteen op; bij **Gegevens van de dag**
+heet het "Door de eigen naam op te zoeken".
 
 Zo ziet de leerling het op zijn telefoon (voorbeeld met verzonnen gegevens):
 
@@ -265,16 +262,16 @@ een dag die op open staat.
 **Heeft de school e-mailadressen aangeleverd?** Dan kun je bij "Gegevens van de
 dag" kiezen voor "Met een cijfercode op het schooladres". De leerling kiest dan
 zijn klas en naam, en krijgt een code van zes cijfers op het adres dat de school
-van hem heeft. Komt hij niet bij zijn mail, dan kan hij alsnog zijn persoonlijke
-code gebruiken via "Ik kan niet bij mijn schoolmail".
+van hem heeft. Komt hij niet bij zijn mail, zoek hem dan op bij **Eén leerling
+opzoeken**: daar staat zijn persoonlijke code, die hij invult via "Ik kan niet
+bij mijn schoolmail".
 
 ### Wat de school zelf ziet
 
 Heeft de school een account in het klantportaal, dan staat daar het menu-item
 **Inschrijvingen** zodra de dag openstaat. De contactpersonen zien wie er
 meedoet, wie nog niet klaar is en wat iedereen heeft gekozen, en ze kunnen de
-klassen- en workshoplijsten downloaden. Inschrijfcodes zien ze niet; die gaan
-alleen via jou naar de mentor.
+klassen- en workshoplijsten downloaden.
 
 Staat de dag nog op concept, of heeft de school geen inschrijfdag, dan ziet
 ze in het portaal niets van dit onderdeel. Een school zonder account gebruikt
@@ -288,7 +285,8 @@ gekozen hebben.
 Belt er iemand, zoek de leerling dan op bij **Eén leerling opzoeken**. Op naam of op
 de code die iemand voorleest. Daar kun je:
 
-- **Nieuwe code** geven aan wie de zijne kwijt is. De oude vervalt meteen.
+- **Nieuwe code** geven als een leerling op een dag met schoolmail zijn code
+  kwijt is. De oude vervalt meteen.
 - **Vrijstellen** wie niet meedoet. Die telt dan nergens meer mee.
 - **Inschrijving vrijgeven** als iemand zich voor een ander heeft ingeschreven.
   De gemaakte keuzes blijven dan staan; die haal je apart weg als dat ook nodig
@@ -343,7 +341,7 @@ gewone taal wanneer het gaat gebeuren.
 | "De toegangscode van deze dag staat uit" | Zet hem weer aan bij de inschrijflink. |
 | Een leerling zegt: mijn code werkt niet | Zoek hem op bij Eén leerling opzoeken. Staat hij er niet, dan ontbreekt hij op de lijst van de school. |
 | "Even wachten, er zijn te veel pogingen gedaan" | Iemand heeft te vaak een foute code ingetypt. Na tien minuten mag het weer. |
-| Een leerling krijgt geen mail | Kijk of er een adres bij hem staat. Zo niet, geef hem zijn persoonlijke code. |
+| Een leerling krijgt geen mail | Kijk of er een adres bij hem staat. Zo niet, zet de dag bij Gegevens van de dag op "Door de eigen naam op te zoeken". |
 | Een factuur komt niet binnen | Vier mogelijke redenen, en bij de synchronisatie staat welke: de locatie heeft geen Moneybird-koppeling, het contact hangt aan twee locaties, de locatie doet nog niet mee, of de factuur is van vóór het startmoment. |
 | Een factuur staat bij de verkeerde school | Dat kan niet automatisch gebeuren: we koppelen alleen op het Moneybird-contact-ID. Staat hij er toch, dan is het contact bij de verkeerde locatie gekoppeld. Ontkoppel het daar en koppel het bij de juiste. |
 | Punten worden niet toegekend | Vier gebruikelijke redenen: de contactpersoon van de boeking heeft nog geen account, hij is geen actief lid van die locatie, de boeking dateert van vóór het startmoment van de locatie, of de factuur is nog niet volledig betaald (dan staan ze op "in behandeling"). |

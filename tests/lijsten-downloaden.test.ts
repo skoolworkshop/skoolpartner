@@ -29,7 +29,9 @@ describe("downloadknoppen op het dagscherm", () => {
   it("leveren voor elke soort een bestand op via de beheerroute", async () => {
     const scherm = await bron("src/app/admin/inschrijvingen/[id]/dag-scherm.tsx");
     const knoppen = [...scherm.matchAll(/soort:\s*"([a-z-]+)"/g)].map((treffer) => treffer[1]);
-    expect(knoppen.length).toBeGreaterThanOrEqual(6);
+    // Vier lijsten. De knoppen voor de codelijsten zijn weg sinds Skool
+    // Workshop geen persoonlijke codes meer uitdeelt; de route kent ze nog.
+    expect(knoppen.length).toBeGreaterThanOrEqual(4);
 
     const route = await bron("src/app/admin/inschrijvingen/[id]/bestand/[soort]/route.ts");
     expect(route).toMatch(/const SOORTEN: Soort\[\] = ALLE_SOORTEN;/);
