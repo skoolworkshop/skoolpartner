@@ -1,7 +1,6 @@
 import { ChevronDown, Download } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
 import { Tabbladen } from "@/components/ui/tabbladen";
 import type { KlasLijst, WorkshopLijst } from "@/lib/inschrijving/lijsten";
 import { aantalMet } from "@/lib/inschrijving/regels";
@@ -54,7 +53,7 @@ function KlasRegel({ klas }: { klas: KlasLijst }) {
   const procent = totaal > 0 ? Math.round((klaar / totaal) * 100) : 0;
 
   return (
-    <details className="group">
+    <details className="group overflow-hidden rounded-card border border-line-soft bg-white shadow-card lg:open:col-span-2">
       <summary className={KOP}>
         <span className="min-w-0 flex-1">
           <span className="block font-semibold">{klas.klas}</span>
@@ -128,7 +127,7 @@ function KlasRegel({ klas }: { klas: KlasLijst }) {
 
 function WorkshopRegel({ workshop }: { workshop: WorkshopLijst }) {
   return (
-    <details className="group">
+    <details className="group overflow-hidden rounded-card border border-line-soft bg-white shadow-card lg:open:col-span-2">
       <summary className={KOP}>
         <span className="min-w-0 flex-1">
           <span className="block font-semibold">{workshop.workshop}</span>
@@ -228,11 +227,11 @@ export function IndelingOverzicht({
             label: "Per klas",
             teller: klassen.length,
             inhoud: (
-              <Card className="divide-y divide-line-soft overflow-hidden">
+              <div className="grid gap-2 lg:grid-cols-2">
                 {klassen.map((klas) => (
                   <KlasRegel key={klas.klas} klas={klas} />
                 ))}
-              </Card>
+              </div>
             ),
           },
           {
@@ -240,11 +239,11 @@ export function IndelingOverzicht({
             label: "Per workshop",
             teller: workshops.length,
             inhoud: (
-              <Card className="divide-y divide-line-soft overflow-hidden">
+              <div className="grid gap-2 lg:grid-cols-2">
                 {workshops.map((workshop) => (
                   <WorkshopRegel key={`${workshop.rondeLabel}-${workshop.workshop}`} workshop={workshop} />
                 ))}
-              </Card>
+              </div>
             ),
           },
         ]}
