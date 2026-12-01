@@ -9,6 +9,7 @@ import {
 import { PartnerCard } from "@/components/skoolpartner/partner-card";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { Tabbladen } from "@/components/ui/tabbladen";
 import { Alert, EmptyState } from "@/components/ui/feedback";
 import { requireMember } from "@/lib/auth/session";
 import { formatDate, formatEuroCents, formatPoints, formatShortDate } from "@/lib/format";
@@ -146,8 +147,20 @@ export default async function SkoolPartnerPage() {
           </CardBody>
         </Card>
 
+      </div>
+
+      {/* De rest in tabbladen, zodat de pagina kort blijft. */}
+      <div className="mt-5">
+        <Tabbladen
+          label={settings.program_name}
+          tabs={[
+            {
+              sleutel: "gebruiken",
+              label: `${settings.points_name} gebruiken`,
+              inhoud: (
+                <div className="space-y-5">
         {/* Inwisselen */}
-        <Card className="lg:col-span-2">
+        <Card>
           <CardHeader
             title={`${settings.points_name} gebruiken`}
             description={`Geef aan hoeveel punten u wilt inzetten. Wij verwerken het voordeel op uw volgende boeking via ${settings.support_email}.`}
@@ -178,7 +191,7 @@ export default async function SkoolPartnerPage() {
 
         {/* Verzoeken */}
         {redemptions.length > 0 ? (
-          <Card className="lg:col-span-2">
+          <Card>
             <CardHeader title="Uw inwisselverzoeken" />
             <ul className="divide-y divide-line-soft">
               {redemptions.map((request) => (
@@ -219,8 +232,17 @@ export default async function SkoolPartnerPage() {
           </Card>
         ) : null}
 
+                </div>
+              ),
+            },
+            {
+              sleutel: "historie",
+              label: "Puntenhistorie",
+              teller: transactions.length,
+              inhoud: (
+                <>
         {/* Historie */}
-        <Card className="lg:col-span-2">
+        <Card>
           <CardHeader title="Puntenhistorie" />
           {transactions.length > 0 ? (
             <ul className="divide-y divide-line-soft">
@@ -274,8 +296,16 @@ export default async function SkoolPartnerPage() {
           )}
         </Card>
 
+                </>
+              ),
+            },
+            {
+              sleutel: "spelregels",
+              label: "Spelregels",
+              inhoud: (
+                <>
         {/* Spelregels */}
-        <Card className="lg:col-span-2">
+        <Card>
           <CardHeader title="Spelregels" />
           <CardBody>
             <div className="max-w-2xl space-y-4 text-[15px] leading-relaxed text-muted">
@@ -288,6 +318,11 @@ export default async function SkoolPartnerPage() {
             </div>
           </CardBody>
         </Card>
+                </>
+              ),
+            },
+          ]}
+        />
       </div>
     </>
   );

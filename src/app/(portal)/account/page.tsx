@@ -3,16 +3,14 @@ import type { Metadata } from "next";
 import { OrgLogo } from "@/components/portal/org-logo";
 import { PageHeader } from "@/components/portal/page-header";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { Tabbladen } from "@/components/ui/tabbladen";
 import { Badge } from "@/components/ui/badge";
-import { ButtonLink } from "@/components/ui/button";
 import { Alert } from "@/components/ui/feedback";
 import { requireMember } from "@/lib/auth/session";
 import { checkProfile, missingLabel } from "@/lib/account";
 import { formatPhone } from "@/lib/phone";
-import { formatDate, formatEuroCents } from "@/lib/format";
-import { getEnrolledAt, getOrganizationDetails } from "@/lib/portal/queries";
+import { getOrganizationDetails } from "@/lib/portal/queries";
 import { getSettings } from "@/lib/settings";
-import { getCreditBalance } from "@/lib/tegoed/queries";
 import { LeaveOrganizationForm, ProfileForm } from "./account-forms";
 import { OrganisatieGegevens } from "./organisatie-form";
 
@@ -22,11 +20,7 @@ export default async function AccountPage() {
   const session = await requireMember();
   const settings = await getSettings();
 
-  const [enrolledAt, organisatie, tegoed] = await Promise.all([
-    getEnrolledAt(session.activeOrganizationId),
-    getOrganizationDetails(session.activeOrganizationId),
-    getCreditBalance(session.activeOrganizationId),
-  ]);
+  const organisatie = await getOrganizationDetails(session.activeOrganizationId);
 
   // Het inlogadres uit Supabase Auth is leidend, niet het veld in profiles.
   const status = checkProfile({
@@ -53,49 +47,15 @@ export default async function AccountPage() {
         </Alert>
       ) : null}
 
-      {enrolledAt ? (
-        <Card className="mb-5">
-          <CardBody className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <Badge tone="success">SkoolPartner actief</Badge>
-            <p className="text-[15px]">
-              Actief sinds <strong>{formatDate(enrolledAt)}</strong>
-            </p>
-            <p className="w-full text-sm text-muted">
-              U spaart SkoolPoints op kwalificerende nieuwe workshopboekingen vanaf het moment dat
-              uw SkoolPartner-account is geactiveerd. Boekingen en facturen van vóór uw deelname
-              tellen niet mee.
-            </p>
-          </CardBody>
-        </Card>
-      ) : null}
-
-      {/*
-        Het CJP-tegoed hoort bij het account, want het is geld van de school
-        dat bij ons staat. Wij tonen hier het saldo en de laatste beweging; de
-        volledige historie staat op de tegoedpagina zelf.
-      */}
-      {tegoed.available_cents > 0 || tegoed.added_cents > 0 ? (
-        <Card className="mb-5">
-          <CardBody className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-            <div>
-              <p className="text-sm text-muted">CJP-tegoed bij Skool Workshop</p>
-              <p className="mt-0.5 font-display text-2xl">
-                {formatEuroCents(tegoed.available_cents)}
-              </p>
-              <p className="text-sm text-muted">
-                Van {formatEuroCents(tegoed.added_cents)} geparkeerd is{" "}
-                {formatEuroCents(tegoed.spent_cents)} gebruikt. Dit is een bedrag in euro&apos;s en
-                staat los van uw {settings.points_name}.
-              </p>
-            </div>
-            <ButtonLink href="/skoolpartner/cjp-tegoed" variant="secondary">
-              Tegoed en historie bekijken
-            </ButtonLink>
-          </CardBody>
-        </Card>
-      ) : null}
-
-      <div className="grid gap-5 lg:grid-cols-2">
+      {/* Drie tabbladen, zodat niemand door één lange pagina hoeft te scrollen. */}
+      <Tabbladen
+        label="Account"
+        tabs={[
+          {
+            sleutel: "gegevens",
+            label: "Uw gegevens",
+            inhoud: (
+              <div className="max-w-2xl">
         <Card>
           <CardHeader title="Uw gegevens" />
           <CardBody>
@@ -108,8 +68,14 @@ export default async function AccountPage() {
             />
           </CardBody>
         </Card>
-
-        <div className="space-y-5">
+              </div>
+            ),
+          },
+          {
+            sleutel: "organisatie",
+            label: "Organisatie",
+            inhoud: (
+              <div className="grid gap-5 lg:grid-cols-2">
           <Card>
             <CardHeader
               title="Organisatiegegevens"
@@ -132,7 +98,6 @@ export default async function AccountPage() {
               />
             </CardBody>
           </Card>
-
           <Card>
             <CardHeader title="Uw organisaties" />
             <ul className="divide-y divide-line-soft">
@@ -165,7 +130,14 @@ export default async function AccountPage() {
               ))}
             </ul>
           </Card>
-
+              </div>
+            ),
+          },
+          {
+            sleutel: "privacy",
+            label: "Privacy",
+            inhoud: (
+              <div className="max-w-2xl">
           <Card>
             <CardHeader
               title="Privacy en gegevens"
@@ -193,8 +165,11 @@ export default async function AccountPage() {
               </div>
             </CardBody>
           </Card>
-        </div>
-      </div>
+              </div>
+            ),
+          },
+        ]}
+      />
     </>
   );
 }
