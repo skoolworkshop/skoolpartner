@@ -58,8 +58,10 @@ export function uploadMetVoortgang(params: {
   return new Promise((klaar) => {
     const verzoek = new XMLHttpRequest();
     verzoek.open("PUT", params.url);
+    // Alleen de publieke sleutel als apikey. Geen Authorization-kop: de
+    // ondertekende link is zelf het bewijs, en een publishable key
+    // (sb_publishable_...) is geen JWT en hoort daar niet in.
     verzoek.setRequestHeader("apikey", params.anonKey);
-    verzoek.setRequestHeader("Authorization", `Bearer ${params.anonKey}`);
     verzoek.setRequestHeader("x-upsert", "false");
 
     verzoek.upload.onprogress = (gebeurtenis) => {

@@ -474,7 +474,7 @@ export async function bewaarDag(params: {
       closes_at: params.sluitOp || null,
       allow_repeat: params.herhalingToegestaan,
       access_mode:
-        params.toegangswijze === "naam" ? "naam" : params.toegangswijze === "schoolmail" ? "schoolmail" : "code",
+        params.toegangswijze === "schoolmail" ? "schoolmail" : "naam",
       contact_name: params.contactNaam?.trim() || null,
       contact_email: email || null,
       purge_after: bewaarTot,

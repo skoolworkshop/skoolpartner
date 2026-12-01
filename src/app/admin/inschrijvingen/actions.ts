@@ -146,7 +146,9 @@ export async function bewaarDagAction(_prev: AdminState, formData: FormData): Pr
 
 /** Welke manier van bekendmaken staat er in het formulier? */
 function leesWijze(waarde: string): "code" | "schoolmail" | "naam" {
-  return waarde === "schoolmail" || waarde === "naam" ? waarde : "code";
+  // Persoonlijke codes worden niet meer uitgedeeld: alles behalve schoolmail
+  // wordt de dagcode met de eigen naam.
+  return waarde === "schoolmail" ? "schoolmail" : "naam";
 }
 
 /** Een nieuwe inschrijflink. De oude vervalt daarmee. */

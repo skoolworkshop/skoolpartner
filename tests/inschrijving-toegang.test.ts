@@ -244,14 +244,16 @@ describe("een cijfercode beoordelen", () => {
 });
 
 describe("de toegangswijze lezen", () => {
-  it("valt altijd terug op de veilige stand", () => {
-    expect(leesToegangswijze("code")).toBe("code");
-    expect(leesToegangswijze("schoolmail")).toBe("schoolmail");
+  it("kent alleen nog de dagcode met eigen naam, of met een cijfercode op de schoolmail", () => {
+    // Persoonlijke codes per leerling worden niet meer uitgedeeld. Een dag die
+    // er nog op staat, zou anders niemand binnenlaten.
+    expect(leesToegangswijze("code")).toBe("naam");
     expect(leesToegangswijze("naam")).toBe("naam");
-    // Een onbekende of ontbrekende waarde mag nooit de lichtste manier worden.
-    expect(leesToegangswijze("open")).toBe("code");
-    expect(leesToegangswijze(null)).toBe("code");
-    expect(leesToegangswijze(undefined)).toBe("code");
+    expect(leesToegangswijze("schoolmail")).toBe("schoolmail");
+    // De database laat geen andere waarde toe; mocht er toch iets anders
+    // staan, dan komt een leerling binnen met de dagcode en zijn naam.
+    expect(leesToegangswijze("open")).toBe("naam");
+    expect(leesToegangswijze(null)).toBe("naam");
   });
 });
 

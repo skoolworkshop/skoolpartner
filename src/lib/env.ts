@@ -15,24 +15,25 @@ function optional(name: string): string | null {
   return value.trim();
 }
 
-function requiredPublic(name: string, fallback = ""): string {
-  const value = process.env[name];
-  if (!value || value.trim() === "") {
-    if (process.env.NODE_ENV === "production" && typeof window === "undefined") {
-      // Tijdens build in CI mag dit niet hard falen; de runtime-check hieronder
-      // geeft een duidelijke melding in de UI.
-      return fallback;
-    }
-    return fallback;
-  }
+/**
+ * Een publieke waarde opschonen, met een standaard als hij ontbreekt.
+ *
+ * LET OP: de waarde zelf moet hieronder als letterlijke
+ * process.env.NEXT_PUBLIC_... worden meegegeven. Next.js zet alleen zulke
+ * letterlijke verwijzingen in de code die naar de browser gaat. Met
+ * process.env[naam] bleef de waarde in de browser leeg; daardoor werkte het
+ * uploaden van resultaten nooit (een lege Supabase-URL).
+ */
+function publicValue(value: string | undefined, fallback = ""): string {
+  if (!value || value.trim() === "") return fallback;
   return value.trim();
 }
 
 export const publicEnv = {
-  supabaseUrl: requiredPublic("NEXT_PUBLIC_SUPABASE_URL"),
-  supabaseAnonKey: requiredPublic("NEXT_PUBLIC_SUPABASE_ANON_KEY"),
-  siteUrl: requiredPublic("NEXT_PUBLIC_SITE_URL", "http://localhost:3000"),
-  appName: requiredPublic("NEXT_PUBLIC_APP_NAME", "SkoolPartner"),
+  supabaseUrl: publicValue(process.env.NEXT_PUBLIC_SUPABASE_URL),
+  supabaseAnonKey: publicValue(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
+  siteUrl: publicValue(process.env.NEXT_PUBLIC_SITE_URL, "http://localhost:3000"),
+  appName: publicValue(process.env.NEXT_PUBLIC_APP_NAME, "SkoolPartner"),
 };
 
 export const serverEnv = {

@@ -277,7 +277,9 @@ export async function bewaarLijst(params: {
       .not("email", "is", null),
   ]);
   const wijze = wijzeNaInlezen({
-    huidig: leesToegangswijze(dag.access_mode),
+    // De opgeslagen waarde, niet de gelezen: een dag die nog op 'code' staat
+    // zetten we hier ook in de database netjes op 'naam'.
+    huidig: dag.access_mode === "code" ? "code" : leesToegangswijze(dag.access_mode),
     leerlingen: leerlingen ?? 0,
     metAdres: metAdres ?? 0,
   });

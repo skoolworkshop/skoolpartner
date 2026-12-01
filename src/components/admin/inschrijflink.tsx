@@ -143,19 +143,11 @@ export function Inschrijflink({
           </Alert>
         )}
 
-        {toegangswijze === "code" ? (
-          <Alert tone="warning" className="mt-3">
-            Deze dag vraagt na de toegangscode nog om een persoonlijke code per {woorden.deelnemer}, en die worden
-            niet meer uitgedeeld. Zet hem bij Gegevens van de dag op &quot;Door de eigen naam op te zoeken&quot;,
-            anders komt er niemand binnen.
-          </Alert>
-        ) : (
-          <p className="mt-3 text-sm text-muted">
-            {toegangswijze === "schoolmail"
-              ? `Deze code is voor de hele school hetzelfde. Daarna krijgt iedere ${woorden.deelnemer} een cijfercode op het schooladres dat de school heeft aangeleverd.`
-              : `Deze code is voor de hele school hetzelfde. Daarna kiest iedere ${woorden.deelnemer} zijn klas en zoekt zijn eigen naam op.`}
-          </p>
-        )}
+        <p className="mt-3 text-sm text-muted">
+          {toegangswijze === "schoolmail"
+            ? `Deze code is voor de hele school hetzelfde. Daarna krijgt iedere ${woorden.deelnemer} een cijfercode op het schooladres dat de school heeft aangeleverd.`
+            : `Deze code is voor de hele school hetzelfde. Daarna kiest iedere ${woorden.deelnemer} zijn klas en zoekt zijn eigen naam op. Meer is er niet nodig.`}
+        </p>
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {leesbareCode ? (

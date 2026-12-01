@@ -29,8 +29,17 @@ export const VERIFICATIE_POGINGEN = 5;
 /** Hoe een leerling zich bekendmaakt. */
 export type Toegangswijze = "code" | "schoolmail" | "naam";
 
+/**
+ * Hoe een leerling zich na de toegangscode van de dag bekendmaakt.
+ *
+ * Skool Workshop deelt geen persoonlijke codes per leerling meer uit: er is
+ * één toegangscode van de dag voor iedereen, en daarna zoekt de leerling zijn
+ * eigen naam op. Een dag die in de database nog op 'code' staat, werkt daarom
+ * als 'naam'. Alleen 'schoolmail' blijft iets anders: dan gaat er na de naam
+ * nog een cijfercode naar het schooladres.
+ */
 export function leesToegangswijze(waarde: string | null | undefined): Toegangswijze {
-  return waarde === "schoolmail" || waarde === "naam" ? waarde : "code";
+  return waarde === "schoolmail" ? "schoolmail" : "naam";
 }
 
 // -----------------------------------------------------------------------------

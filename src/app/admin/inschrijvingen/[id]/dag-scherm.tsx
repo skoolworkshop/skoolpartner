@@ -21,6 +21,7 @@ import { bewaarUitleg, standaardBewaardatum } from "@/lib/inschrijving/bewaarter
 import type { Ontbrekend } from "@/lib/inschrijving/lijsten";
 import type { DagDetail } from "@/lib/inschrijving/dagen";
 import { aantalMet, woorden } from "@/lib/inschrijving/regels";
+import { leesToegangswijze } from "@/lib/inschrijving/toegang";
 import type { EnrollmentStatus } from "@/lib/types/database";
 import {
   bekijkIndelingAction,
@@ -219,7 +220,7 @@ export function DagScherm({ detail, extra }: { detail: DagDetail; extra: DagExtr
         <Card>
           <CardHeader
             title="Inschrijflink"
-            description={`Eén link voor de hele dag. De school deelt hem met alle ${taal.deelnemers}, samen met de persoonlijke codes.`}
+            description={`Eén link en één toegangscode voor de hele dag. De school deelt ze met alle ${taal.deelnemers}.`}
           />
           <CardBody>
             <Inschrijflink
@@ -229,7 +230,7 @@ export function DagScherm({ detail, extra }: { detail: DagDetail; extra: DagExtr
               woorden={{ deelnemer: taal.deelnemer, deelnemers: taal.deelnemers }}
               gedeeldeCode={dag.shared_code}
               codeActief={dag.shared_code_active}
-              toegangswijze={dag.access_mode}
+              toegangswijze={leesToegangswijze(dag.access_mode)}
               nieuweLink={nieuweLinkAction}
               nieuweGedeeldeCode={nieuweGedeeldeCodeAction}
               zetGedeeldeCode={zetGedeeldeCodeAction}
@@ -798,13 +799,9 @@ export function DagScherm({ detail, extra }: { detail: DagDetail; extra: DagExtr
                     className="sm:col-span-2"
                     hint="Dit komt ná de toegangscode van de dag, die voor iedereen hetzelfde is. Met de eigen naam hoeft de school niets uit te delen. Met een cijfercode op het schooladres moet de school de mailadressen aanleveren."
                   >
-                    <Select id="access_mode" name="access_mode" defaultValue={dag.access_mode}>
+                    <Select id="access_mode" name="access_mode" defaultValue={leesToegangswijze(dag.access_mode)}>
                       <option value="naam">Door de eigen naam op te zoeken</option>
                       <option value="schoolmail">Met een cijfercode op het schooladres</option>
-                      {/* Alleen nog zichtbaar voor een dag die er al op staat, zodat je hem kunt omzetten. */}
-                      {dag.access_mode === "code" ? (
-                        <option value="code">Met een persoonlijke code per leerling (niet meer in gebruik)</option>
-                      ) : null}
                     </Select>
                   </Field>
                   <Field
