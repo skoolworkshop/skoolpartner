@@ -87,7 +87,7 @@ const rondes: AanbodRonde[] = [
       {
         id: "s5",
         workshopId: "w4",
-        naam: "Workshop Vloggen met je smartphone en montage",
+        naam: "Workshop Vloggen",
         label: null,
         ruimte: "Lokaal 2.11",
         vrij: 3,
