@@ -70,7 +70,7 @@ export default async function AdminCjpPage({
         <Alert tone="success" title="Tegoed bijgeschreven" className="mb-6">
           {formatEuroCents(nieuw.amount_cents)} staat nu bij{" "}
           <Link
-            href={`/admin/organisaties/${nieuw.organization_id}#cjp-tegoed`}
+            href={`/admin/organisaties/${nieuw.organization_id}?tab=cjp`}
             className="font-semibold underline underline-offset-4"
           >
             {nieuw.organizations?.name ?? nieuw.school_name}
@@ -308,7 +308,7 @@ export default async function AdminCjpPage({
                   <tr key={saldo.organization_id} className="hover:bg-surface-2">
                     <td className="px-5 py-3">
                       <Link
-                        href={`/admin/organisaties/${saldo.organization_id}#cjp-tegoed`}
+                        href={`/admin/organisaties/${saldo.organization_id}?tab=cjp`}
                         className="font-semibold underline decoration-accent decoration-2 underline-offset-4 hover:text-accent-strong"
                       >
                         {saldo.name}
