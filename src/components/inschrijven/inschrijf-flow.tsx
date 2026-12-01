@@ -933,20 +933,18 @@ export function RondeRij({
 
   return (
     <li className="flex items-center gap-3 px-4 py-2.5 sm:px-5">
-      <label htmlFor={id} className="w-16 shrink-0 sm:w-24">
-        <span className="flex items-center gap-1.5 font-display text-[15px] font-semibold leading-tight">
-          <span
-            aria-hidden
-            className={`inline-flex size-5 items-center justify-center rounded-full text-[11px] font-bold ${
-              gekozen ? "bg-success text-white" : "bg-accent text-ink"
-            }`}
-          >
-            {nummer}
-          </span>
-          <span className="sr-only">{ronde.label}</span>
-          <span aria-hidden className="hidden sm:inline">Ronde {nummer}</span>
+      {/* Nummer en tijd recht onder elkaar, allebei in het midden. */}
+      <label htmlFor={id} className="flex w-14 shrink-0 flex-col items-center gap-1 sm:w-20">
+        <span
+          aria-hidden
+          className={`inline-flex size-7 items-center justify-center rounded-full font-display text-[14px] font-bold ${
+            gekozen ? "bg-success text-white" : "bg-accent text-ink"
+          }`}
+        >
+          {nummer}
         </span>
-        <span className="block pl-6 text-xs tabular-nums text-muted">{formatTime(ronde.begin)}</span>
+        <span className="sr-only">{ronde.label}</span>
+        <span className="text-xs tabular-nums text-muted">{formatTime(ronde.begin)}</span>
       </label>
 
       {ronde.mogelijkheden.length === 0 ? (
