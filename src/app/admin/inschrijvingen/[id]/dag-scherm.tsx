@@ -165,6 +165,14 @@ export function DagScherm({ detail, extra }: { detail: DagDetail; extra: DagExtr
               </Alert>
             ) : null}
 
+            {detail.aantalDeelnemers === 0 && dag.status === "open" ? (
+              <Alert tone="warning" title={`Er staat geen ${taal.deelnemer}lijst in deze open dag`}>
+                Zonder lijst kan niemand zich inschrijven: er valt geen {taal.groep} of naam te kiezen. Wie de link
+                opent, ziet daarom &quot;De inschrijving is nog niet klaar&quot;. Lees de goede lijst in; daarna staat
+                de inschrijfwijze vanzelf op &quot;Door de eigen naam op te zoeken&quot;.
+              </Alert>
+            ) : null}
+
             {letOp.length > 0 ? (
               <Alert tone="warning">
                 <ul className="list-disc space-y-0.5 pl-5">

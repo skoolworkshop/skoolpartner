@@ -250,6 +250,19 @@ zoekt zijn eigen naam op. Persoonlijke codes per leerling worden niet meer
 uitgedeeld. Een nieuwe dag staat daar meteen op; bij **Gegevens van de dag**
 heet het "Door de eigen naam op te zoeken".
 
+Dat regelt zich vanzelf. Lees je een lijst in terwijl de dag nog op een
+manier staat waarmee niemand binnenkomt (een oude dag op persoonlijke codes,
+of een cijfercode op het schooladres terwijl er geen adressen in de lijst
+staan), dan zet het systeem hem op "eigen naam" en zegt het waarom. Kies je
+zelf bewust voor de cijfercode op het schooladres en staan er adressen in de
+lijst, dan blijft dat staan. Je kunt het altijd zelf aanpassen bij **Gegevens
+van de dag**.
+
+Staat er nog geen lijst in, of heb je hem net verwijderd, dan kan niemand zich
+inschrijven: er valt geen klas of naam te kiezen. Wie de link dan opent, ziet
+"De inschrijving is nog niet klaar". Bij een open dag zonder lijst staat
+bovenaan in het beheer een waarschuwing.
+
 Zo ziet de leerling het op zijn telefoon (voorbeeld met verzonnen gegevens):
 
 ![De inschrijving zoals een leerling hem op de telefoon ziet](schermen/leerling-mobiel-voorbeeld.png)

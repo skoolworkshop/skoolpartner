@@ -3,7 +3,9 @@ import "server-only";
 import { generateToken } from "@/lib/crypto";
 import { isCode, leesCode, maakCode, toonCode } from "@/lib/inschrijving/codes";
 import { createServiceSupabase } from "@/lib/supabase/server";
+import { wijzeNaInlezen, type WijzeWijziging } from "@/lib/inschrijving/inschrijfwijze";
 import { leesLijst, type Probleem } from "@/lib/inschrijving/lijst";
+import { leesToegangswijze } from "@/lib/inschrijving/toegang";
 import { maakSleutels } from "@/lib/inschrijving/naam";
 
 /**
@@ -43,6 +45,8 @@ export interface LijstUitkomst {
   nieuweGroepen: string[];
   onbekendeGroepen: string[];
   problemen: Probleem[];
+  /** Is de inschrijfwijze na het inlezen omgezet, en waarom. */
+  wijze: WijzeWijziging | null;
 }
 
 const STUK = 500;
@@ -72,7 +76,7 @@ export async function bewaarLijst(params: {
 
   const { data: dag } = await supabase
     .from("enrollment_events")
-    .select("id, status")
+    .select("id, status, access_mode")
     .eq("id", params.dagId)
     .maybeSingle();
   if (!dag) return { ok: false, fout: "Deze inschrijfdag bestaat niet meer." };
@@ -262,6 +266,29 @@ export async function bewaarLijst(params: {
     if (error) return { ok: false, fout: error.message };
   }
 
+  // Staat de dag op een inschrijfwijze waarmee met deze lijst niemand
+  // binnenkomt, dan zetten we hem op "eigen naam". Zie inschrijfwijze.ts.
+  const [{ count: leerlingen }, { count: metAdres }] = await Promise.all([
+    supabase.from("enrollment_participants").select("id", { count: "exact", head: true }).eq("event_id", params.dagId),
+    supabase
+      .from("enrollment_participants")
+      .select("id", { count: "exact", head: true })
+      .eq("event_id", params.dagId)
+      .not("email", "is", null),
+  ]);
+  const wijze = wijzeNaInlezen({
+    huidig: leesToegangswijze(dag.access_mode),
+    leerlingen: leerlingen ?? 0,
+    metAdres: metAdres ?? 0,
+  });
+  if (wijze) {
+    const { error } = await supabase
+      .from("enrollment_events")
+      .update({ access_mode: wijze.naar })
+      .eq("id", params.dagId);
+    if (error) return { ok: false, fout: `De lijst staat erin, maar de inschrijfwijze omzetten lukte niet: ${error.message}` };
+  }
+
   return {
     ok: true,
     uitkomst: {
@@ -272,6 +299,7 @@ export async function bewaarLijst(params: {
       nieuweGroepen,
       onbekendeGroepen,
       problemen,
+      wijze,
     },
   };
 }

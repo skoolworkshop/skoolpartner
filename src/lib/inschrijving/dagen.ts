@@ -451,7 +451,7 @@ export async function bewaarDag(params: {
       return {
         ok: false,
         fout:
-          "Bij deze dag staat van niemand een e-mailadres. Kies de persoonlijke codes, of lees eerst een lijst met adressen in.",
+          "Bij deze dag staat van niemand een e-mailadres. Kies \"Door de eigen naam op te zoeken\", of lees eerst een lijst met adressen in.",
       };
     }
   }
@@ -661,7 +661,7 @@ export async function zetStatus(id: string, status: EnrollmentStatus): Promise<U
         return {
           ok: false,
           fout:
-            "Deze dag staat op verificatie per schoolmail, maar er staat van niemand een e-mailadres in de lijst. Zet hem op de persoonlijke codes of lees eerst de adressen in.",
+            "Deze dag staat op verificatie per schoolmail, maar er staat van niemand een e-mailadres in de lijst. Zet hem op \"Door de eigen naam op te zoeken\" of lees eerst de adressen in.",
         };
       }
     }

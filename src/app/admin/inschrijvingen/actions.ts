@@ -56,6 +56,7 @@ import {
   type Uitkomst,
 } from "@/lib/inschrijving/dagen";
 import { STANDAARD_MAXIMUM } from "@/lib/inschrijving/catalogus";
+import { wijzeMelding } from "@/lib/inschrijving/inschrijfwijze";
 import { maakRooster } from "@/lib/inschrijving/rondes";
 import type { EnrollmentAudience, EnrollmentStatus } from "@/lib/types/database";
 import type { AdminState } from "@/app/admin/actions";
@@ -454,7 +455,7 @@ export async function verwijderGroepAction(_prev: AdminState, formData: FormData
  * scherm, en mag daar ook niets mee opschieten.
  */
 export async function bewaarLijstAction(_prev: AdminState, formData: FormData): Promise<AdminState> {
-  await requireAdmin();
+  const sessie = await requireAdmin();
   const dagId = tekst(formData, "event_id");
   const regels = String(formData.get("rows") ?? "");
 
@@ -475,7 +476,7 @@ export async function bewaarLijstAction(_prev: AdminState, formData: FormData): 
 
   if (!antwoordLijst.ok) return { status: "error", message: antwoordLijst.fout };
 
-  const { toegevoegd, bestondAl, verwijderd, leerjaarAangevuld, nieuweGroepen, onbekendeGroepen, problemen } =
+  const { toegevoegd, bestondAl, verwijderd, leerjaarAangevuld, nieuweGroepen, onbekendeGroepen, problemen, wijze } =
     antwoordLijst.uitkomst;
   const delen = [`${toegevoegd} toegevoegd`];
   if (verwijderd > 0) delen.push(`${verwijderd} vervangen`);
@@ -485,8 +486,20 @@ export async function bewaarLijstAction(_prev: AdminState, formData: FormData): 
   if (onbekendeGroepen.length > 0) delen.push(`niet aangemaakt: ${onbekendeGroepen.join(", ")}`);
   if (problemen.length > 0) delen.push(`${problemen.length} regel${problemen.length === 1 ? "" : "s"} overgeslagen`);
 
+  if (wijze) {
+    await recordAudit({
+      actorId: sessie.userId,
+      actorEmail: sessie.email,
+      action: "enrollment.access_mode_auto",
+      entityType: "enrollment_event",
+      entityId: dagId,
+      before: { access_mode: wijze.van },
+      after: { access_mode: wijze.naar, reden: wijze.reden },
+    });
+  }
+
   verversDag(dagId);
-  return { status: "ok", message: `${delen.join(", ")}.` };
+  return { status: "ok", message: `${delen.join(", ")}.${wijze ? ` ${wijzeMelding(wijze)}` : ""}` };
 }
 
 
@@ -513,7 +526,7 @@ export async function verwijderHeleLijstAction(_prev: AdminState, formData: Form
   verversDag(dagId);
   return {
     status: "ok",
-    message: `Verwijderd: ${uitkomst.leerlingen} ${uitkomst.leerlingen === 1 ? "leerling" : "leerlingen"} en ${uitkomst.klassen} ${uitkomst.klassen === 1 ? "klas" : "klassen"}.`,
+    message: `Verwijderd: ${uitkomst.leerlingen} ${uitkomst.leerlingen === 1 ? "leerling" : "leerlingen"} en ${uitkomst.klassen} ${uitkomst.klassen === 1 ? "klas" : "klassen"}. Tot de goede lijst erin staat, kan niemand zich inschrijven; wie de link opent ziet dat de inschrijving nog niet klaar is.`,
   };
 }
 

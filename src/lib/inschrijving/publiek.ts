@@ -97,6 +97,22 @@ function isOpen(dag: EnrollmentEventRow): { open: boolean; reden: string | null 
   return { open: true, reden: null };
 }
 
+/**
+ * Een open dag zonder leerlingenlijst, bijvoorbeeld omdat een verkeerde lijst
+ * net is verwijderd, laat niemand binnen: er valt geen klas of naam te kiezen.
+ * Dan zeggen we dat liever meteen dan dat een leerling na de toegangscode voor
+ * een lege keuzelijst staat.
+ */
+export function metLijst(
+  stand: { open: boolean; reden: string | null },
+  leerlingen: number,
+): { open: boolean; reden: string | null } {
+  if (stand.open && leerlingen === 0) {
+    return { open: false, reden: "De inschrijving is nog niet klaar. Probeer het later nog eens." };
+  }
+  return stand;
+}
+
 export async function getPubliekeDag(slug: string): Promise<PubliekeDag | null> {
   const supabase = createServiceSupabase();
 
@@ -109,12 +125,13 @@ export async function getPubliekeDag(slug: string): Promise<PubliekeDag | null> 
   if (!data) return null;
   const dag = data as unknown as EnrollmentEventRow & { organizations: { name: string } | null };
 
-  const [{ data: rondes }, { data: groepen }] = await Promise.all([
+  const [{ data: rondes }, { data: groepen }, { count: leerlingen }] = await Promise.all([
     supabase.from("enrollment_rounds").select("*").eq("event_id", dag.id).order("position"),
     supabase.from("enrollment_groups").select("id, name").eq("event_id", dag.id).order("position").order("name"),
+    supabase.from("enrollment_participants").select("id", { count: "exact", head: true }).eq("event_id", dag.id),
   ]);
 
-  const { open, reden } = isOpen(dag);
+  const { open, reden } = metLijst(isOpen(dag), leerlingen ?? 0);
 
   return {
     id: dag.id,
