@@ -92,17 +92,19 @@ export function klassenLijsten(gegevens: LijstGegevens): KlasLijst[] {
     a.localeCompare(b, "nl", { numeric: true }),
   );
 
+  // Pauzes horen niet op de lijst: daar valt niets in te delen.
+  const rondes = gegevens.rondes.filter((ronde) => !ronde.pauze);
+
   return klassen.map((klas) => ({
     klas,
-    rondes: gegevens.rondes,
+    rondes,
     regels: gegevens.deelnemers
       .filter((deelnemer) => deelnemer.groepNaam === klas)
       .sort(opNaam)
       .map((deelnemer) => ({
         naam: deelnemer.naam,
         vrijgesteld: deelnemer.vrijgesteld,
-        perRonde: gegevens.rondes.map((ronde) => {
-          if (ronde.pauze) return "Pauze";
+        perRonde: rondes.map((ronde) => {
           if (deelnemer.vrijgesteld) return "Vrijgesteld";
           const uitvoering = uitvoeringen.get(deelnemer.keuzes[ronde.id] ?? "");
           if (!uitvoering) return "Nog niet ingedeeld";
@@ -311,7 +313,7 @@ export function klassenPdf(gegevens: LijstGegevens): Uint8Array {
       soort: "tabel",
       kolommen: [
         { titel: "Leerling", breedte: 150 },
-        ...lijst.rondes.map((ronde) => ({ titel: `${ronde.label} (${ronde.tijd})`, breedte })),
+        ...lijst.rondes.map((ronde) => ({ titel: `${ronde.label}\n${ronde.tijd}`, breedte })),
       ],
       rijen: lijst.regels.map((regel) => [regel.naam, ...regel.perRonde]),
     });

@@ -48,16 +48,18 @@ describe("klassenlijsten", () => {
 
     expect(lijsten.map((lijst) => lijst.klas)).toEqual(["1 HAVO", "2 VWO"]);
     expect(lijsten[0].regels[0].naam).toBe("Anne-Marie de Jong");
-    expect(lijsten[0].regels[1].perRonde).toEqual([
-      "Ghetto Drums (Aula)",
-      "Pauze",
-      "Hiphop · Groep A (Gymzaal)",
-    ]);
+    expect(lijsten[0].regels[1].perRonde).toEqual(["Ghetto Drums (Aula)", "Hiphop · Groep A (Gymzaal)"]);
+  });
+
+  it("laat de pauze weg: daar valt niets in te delen", () => {
+    const lijsten = klassenLijsten(dag());
+    expect(lijsten[0].rondes.map((ronde) => ronde.label)).toEqual(["Workshopronde 1", "Workshopronde 2"]);
+    expect(lijsten.flatMap((lijst) => lijst.regels.flatMap((regel) => regel.perRonde))).not.toContain("Pauze");
   });
 
   it("laat zien wie nog niet is ingedeeld en wie vrijgesteld is", () => {
     const lijsten = klassenLijsten(dag());
-    expect(lijsten[0].regels[0].perRonde[2]).toBe("Nog niet ingedeeld");
+    expect(lijsten[0].regels[0].perRonde[1]).toBe("Nog niet ingedeeld");
     expect(lijsten[1].regels.find((regel) => regel.naam === "Ilse Mooren")?.perRonde[0]).toBe("Vrijgesteld");
   });
 });
@@ -125,7 +127,6 @@ describe("de bestanden", () => {
     expect(bladen[0].rijen[3]).toEqual([
       "Leerling",
       "Workshopronde 1 (09:15 tot 10:15)",
-      "Pauze (10:15 tot 10:45)",
       "Workshopronde 2 (10:45 tot 11:45)",
     ]);
     expect(bladen[0].rijen[4][0]).toBe("Anne-Marie de Jong");
@@ -152,6 +153,12 @@ describe("de bestanden", () => {
     expect(tekst).toContain("Klas 2 VWO");
     expect(tekst).toContain("Over-Y College");
     expect(tekst).toContain("Lissa van der Velde");
+    // De kop van elke ronde staat er helemaal, met de tijd. Geen pauze.
+    expect(tekst).toContain("Workshopronde 1");
+    expect(tekst).toContain("09:15 tot 10:15");
+    expect(tekst).toContain("Hiphop · Groep A (Gymzaal)");
+    expect(tekst).not.toContain("Pauze");
+    expect(tekst).not.toContain("…");
   });
 
   it("maakt een leesbare PDF met de workshoplijsten", async () => {

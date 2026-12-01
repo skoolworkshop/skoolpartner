@@ -778,22 +778,15 @@ describe("een hele cultuurdag", () => {
     expect(klassen.map((lijst) => lijst.klas)).toEqual(KLASSEN);
     expect(klassen.every((lijst) => lijst.regels.length === PER_KLAS)).toBe(true);
 
-    // De pauze staat als eigen kolom op de klassenlijst, met "Pauze" eronder.
-    const pauzeKolom = klassen[0].rondes.findIndex((ronde) => ronde.pauze);
-    expect(pauzeKolom).toBeGreaterThanOrEqual(0);
-    expect(klassen.every((lijst) => lijst.regels.every((regel) => regel.perRonde[pauzeKolom] === "Pauze"))).toBe(
-      true,
-    );
+    // De pauze staat niet op de klassenlijst: daar valt niets in te delen.
+    expect(klassen.every((lijst) => lijst.rondes.every((ronde) => !ronde.pauze))).toBe(true);
+    expect(gegevens.rondes.some((ronde) => ronde.pauze)).toBe(true);
 
     // Precies één leerling is vrijgesteld. Die staat in elke workshopronde op
-    // "Vrijgesteld", en in de pauze gewoon op "Pauze".
+    // "Vrijgesteld".
     const vrijgesteld = klassen
       .flatMap((lijst) => lijst.regels)
-      .filter((regel) =>
-        regel.perRonde.every((tekst, positie) =>
-          positie === pauzeKolom ? tekst === "Pauze" : tekst === "Vrijgesteld",
-        ),
-      );
+      .filter((regel) => regel.perRonde.every((tekst) => tekst === "Vrijgesteld"));
     expect(vrijgesteld).toHaveLength(1);
 
     const workshops = workshopLijsten(gegevens);

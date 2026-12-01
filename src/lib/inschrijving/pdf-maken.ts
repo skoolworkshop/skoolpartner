@@ -132,6 +132,39 @@ function kortAf(tekst: string, breedte: number, grootte: number): string {
   return tekst.length <= maximum ? tekst : `${tekst.slice(0, Math.max(1, maximum - 1))}…`;
 }
 
+/**
+ * Breekt tekst af over meerdere regels die elk in de kolom passen. Een woord
+ * dat op zichzelf al te lang is, wordt over regels verdeeld. Een \n in de
+ * tekst begint altijd een nieuwe regel.
+ */
+function ombreek(tekst: string, breedte: number, grootte: number): string[] {
+  const maximum = Math.max(4, Math.floor((breedte - 6) / (grootte * 0.5)));
+  // Een harde regelovergang in de tekst blijft staan.
+  const stukken = (tekst ?? "").split("\n");
+  if (stukken.length > 1) return stukken.flatMap((stuk) => ombreek(stuk, breedte, grootte));
+  const regels: string[] = [];
+  let huidig = "";
+  for (const los of (tekst ?? "").split(/\s+/).filter(Boolean)) {
+    let woord = los;
+    while (woord.length > maximum) {
+      if (huidig) {
+        regels.push(huidig);
+        huidig = "";
+      }
+      regels.push(woord.slice(0, maximum));
+      woord = woord.slice(maximum);
+    }
+    const kandidaat = huidig ? `${huidig} ${woord}` : woord;
+    if (kandidaat.length <= maximum) huidig = kandidaat;
+    else {
+      regels.push(huidig);
+      huidig = woord;
+    }
+  }
+  if (huidig || regels.length === 0) regels.push(huidig);
+  return regels;
+}
+
 interface Pagina {
   regels: string[];
 }
@@ -212,79 +245,99 @@ export function maakPdf(opties: PdfOpties): Uint8Array {
       continue;
     }
 
-    // Een tabel. De kopregel komt op elke pagina opnieuw.
+    // Een tabel. De kopregel komt op elke pagina opnieuw. Tekst die niet in
+    // een kolom past, loopt door op een volgende regel in plaats van afgekapt
+    // te worden. De rij wordt dan zo hoog als nodig.
     const grootte = 9;
     const regelhoogte = blok.regelhoogte ?? 14;
+    const lijnHoogte = grootte + 2.5;
     const tabelBreedte = blok.kolommen.reduce((som, kolom) => som + kolom.breedte, 0);
 
     // Waar de tekst van een regel visueel het midden heeft: iets boven de
     // basislijn, ongeveer de helft van de hoogte van een hoofdletter.
     const midden = grootte * 0.36;
 
-    const kopregel = () => {
-      if (huisstijl) {
-        // Een licht oranje balk achter de kopregel, met een oranje lijn er
-        // direct onder. De eerste naam staat daarna even ver van die lijn als
-        // elke volgende naam van zijn lijn.
-        huidige.push(
-          `q ${ORANJE_LICHT} rg ${MARGE - 4} ${(y - 6).toFixed(2)} ${(tabelBreedte + 8).toFixed(2)} 18 re f Q`,
-        );
-      }
+    // De bovenkant van de volgende rij.
+    let boven = y + grootte;
+
+    const tekstOp = (tekst: string, x: number, basis: number, vet: boolean) => {
+      huidige.push(
+        `BT /${vet ? "F2" : "F1"} ${grootte} Tf 1 0 0 1 ${x.toFixed(2)} ${basis.toFixed(2)} Tm (${pdfTekst(tekst)}) Tj ET`,
+      );
+    };
+
+    // Zet de cellen van een rij neer, elke cel verticaal in het midden van de rij.
+    const tekenCellen = (cellen: string[][], top: number, hoogte: number, vet: boolean, metVakjes: boolean) => {
+      const middenY = top - hoogte / 2;
       let x = MARGE;
-      for (const kolom of blok.kolommen) {
-        schrijf(kortAf(kolom.titel, kolom.breedte, grootte), x, grootte, true);
+      for (const [index, kolom] of blok.kolommen.entries()) {
+        if (kolom.vakje && metVakjes) {
+          // Een leeg vakje van 10 bij 10, midden in de rij.
+          huidige.push(`q 0.8 w 0.2 G ${(x + 2).toFixed(2)} ${(middenY - 5).toFixed(2)} 10 10 re S Q`);
+        } else {
+          const regels = cellen[index] ?? [];
+          const eerste = middenY + ((regels.length - 1) * lijnHoogte) / 2 - midden;
+          regels.forEach((regel, nummer) => tekstOp(regel, x, eerste - nummer * lijnHoogte, vet));
+        }
         x += kolom.breedte;
       }
+    };
+
+    const kopregel = () => {
+      const cellen = blok.kolommen.map((kolom) => ombreek(kolom.titel, kolom.breedte, grootte));
+      const aantal = Math.max(1, ...cellen.map((regels) => regels.length));
+      const hoogte = aantal * lijnHoogte + (huisstijl ? 8 : 6);
       if (huisstijl) {
-        const lijn = y - 6;
+        // Een licht oranje balk achter de kopregel, met een oranje lijn er direct onder.
+        huidige.push(
+          `q ${ORANJE_LICHT} rg ${MARGE - 4} ${(boven - hoogte).toFixed(2)} ${(tabelBreedte + 8).toFixed(2)} ${hoogte.toFixed(2)} re f Q`,
+        );
+      }
+      tekenCellen(cellen, boven, hoogte, true, false);
+      const lijn = boven - hoogte;
+      if (huisstijl) {
         huidige.push(
           `q 1 w ${ORANJE} RG ${MARGE - 4} ${lijn.toFixed(2)} m ${(MARGE + tabelBreedte + 4).toFixed(2)} ${lijn.toFixed(2)} l S Q`,
         );
-        y = lijn - regelhoogte / 2 - midden;
-        return;
+      } else {
+        huidige.push(`0.75 w 0.6 G ${MARGE} ${lijn.toFixed(2)} m ${(BREEDTE - MARGE).toFixed(2)} ${lijn.toFixed(2)} l S`);
       }
-      y -= regelhoogte;
-      // Een lijn onder de kopregel.
-      huidige.push(
-        `0.75 w 0.6 G ${MARGE} ${(y + 4).toFixed(2)} m ${(BREEDTE - MARGE).toFixed(2)} ${(y + 4).toFixed(2)} l S`,
-      );
-      y -= 4;
+      boven = lijn;
+    };
+
+    const nieuweTabelPagina = () => {
+      nieuwePagina();
+      titelOpPagina();
+      boven = y + grootte;
+      kopregel();
     };
 
     if (y < ONDERGRENS + regelhoogte * 3) {
       nieuwePagina();
       titelOpPagina();
+      boven = y + grootte;
     }
     kopregel();
 
     for (const rij of blok.rijen) {
-      if (y < ONDERGRENS) {
-        nieuwePagina();
-        titelOpPagina();
-        kopregel();
-      }
-      let x = MARGE;
-      for (const [index, kolom] of blok.kolommen.entries()) {
-        if (kolom.vakje) {
-          // Een leeg vakje van 10 bij 10, op de tekstregel.
-          huidige.push(`q 0.8 w 0.2 G ${(x + 2).toFixed(2)} ${(y + midden - 5).toFixed(2)} 10 10 re S Q`);
-        } else {
-          const waarde = rij[index] ?? "";
-          schrijf(kortAf(waarde, kolom.breedte, grootte), x, grootte, false);
-        }
-        x += kolom.breedte;
-      }
+      const cellen = blok.kolommen.map((kolom, index) =>
+        kolom.vakje ? [] : ombreek(rij[index] ?? "", kolom.breedte, grootte),
+      );
+      const aantal = Math.max(1, ...cellen.map((regels) => regels.length));
+      const hoogte = Math.max(regelhoogte, aantal * lijnHoogte + 6);
+      if (boven - hoogte < ONDERGRENS) nieuweTabelPagina();
+      tekenCellen(cellen, boven, hoogte, false, true);
       if (huisstijl) {
-        // Een dunne lijn tussen de rijen, precies halverwege: wie afvinkt,
-        // schiet zo niet een regel mis.
-        const lijn = y + midden - regelhoogte / 2;
+        // Een dunne lijn onder elke rij: wie afvinkt, schiet zo niet een regel mis.
+        const lijn = boven - hoogte;
         huidige.push(
           `q 0.5 w 0.85 G ${MARGE - 4} ${lijn.toFixed(2)} m ${(MARGE + tabelBreedte + 4).toFixed(2)} ${lijn.toFixed(2)} l S Q`,
         );
       }
-      y -= regelhoogte;
+      boven -= hoogte;
     }
 
+    y = boven - grootte - 4;
     ruimte(6);
   }
 
@@ -387,4 +440,4 @@ function bouwPdf(paginas: Pagina[], logo: PdfLogo | null): Uint8Array {
   return uit;
 }
 
-export { breedteVan, kortAf, pdfTekst };
+export { breedteVan, kortAf, ombreek, pdfTekst };
