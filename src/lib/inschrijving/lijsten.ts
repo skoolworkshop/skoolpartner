@@ -252,6 +252,15 @@ export function ontbrekendOverzicht(gegevens: LijstGegevens): Ontbrekend {
 // Dezelfde lijsten als bestand
 // -----------------------------------------------------------------------------
 
+/**
+ * Een rij voor de klassenlijst als bestand. Wie nog niets heeft gekozen,
+ * krijgt een leeg vak: dat leest rustiger dan een lijst vol "Nog niet
+ * ingedeeld", en wie wel is ingedeeld valt zo meteen op.
+ */
+function bestandsRij(regel: KlasLijst["regels"][number]): string[] {
+  return [regel.naam, ...regel.perRonde.map((tekst) => (tekst === "Nog niet ingedeeld" ? "" : tekst))];
+}
+
 function kopregel(dag: LijstDag): string {
   return [dag.organisatie, dag.naam, dag.datumTekst, dag.locatie].filter(Boolean).join(" · ");
 }
@@ -267,7 +276,7 @@ export function klassenXlsx(gegevens: LijstGegevens): Uint8Array {
       [`Klas ${lijst.klas}`],
       [],
       ["Leerling", ...lijst.rondes.map((ronde) => `${ronde.label} (${ronde.tijd})`)],
-      ...lijst.regels.map((regel) => [regel.naam, ...regel.perRonde]),
+      ...lijst.regels.map(bestandsRij),
     ],
   }));
 
@@ -315,7 +324,7 @@ export function klassenPdf(gegevens: LijstGegevens): Uint8Array {
         { titel: "Leerling", breedte: 150 },
         ...lijst.rondes.map((ronde) => ({ titel: `${ronde.label}\n${ronde.tijd}`, breedte })),
       ],
-      rijen: lijst.regels.map((regel) => [regel.naam, ...regel.perRonde]),
+      rijen: lijst.regels.map(bestandsRij),
     });
   });
 
@@ -356,8 +365,6 @@ export function workshopsPdf(gegevens: LijstGegevens): Uint8Array {
       ],
       rijen: lijst.deelnemers.map((deelnemer, nummer) => [String(nummer + 1), deelnemer.naam, deelnemer.klas, ""]),
     });
-    blokken.push({ soort: "ruimte", hoogte: 8 });
-    blokken.push({ soort: "regel", tekst: "Aantal aanwezig: ________        Naam docent: ______________________" });
   });
 
   return maakPdf({

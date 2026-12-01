@@ -130,6 +130,9 @@ describe("de bestanden", () => {
       "Workshopronde 2 (10:45 tot 11:45)",
     ]);
     expect(bladen[0].rijen[4][0]).toBe("Anne-Marie de Jong");
+    // Nog niet ingedeeld: het vak blijft leeg.
+    expect(bladen[0].rijen[4][2] ?? "").toBe("");
+    expect(bladen.flatMap((blad) => blad.rijen.flat())).not.toContain("Nog niet ingedeeld");
   });
 
   it("maakt een Excel met een tabblad per workshop per ronde", async () => {
@@ -158,6 +161,8 @@ describe("de bestanden", () => {
     expect(tekst).toContain("09:15 tot 10:15");
     expect(tekst).toContain("Hiphop · Groep A (Gymzaal)");
     expect(tekst).not.toContain("Pauze");
+    // Wie nog niets heeft gekozen, heeft een leeg vak.
+    expect(tekst).not.toContain("Nog niet ingedeeld");
     expect(tekst).not.toContain("…");
   });
 
@@ -172,7 +177,8 @@ describe("de bestanden", () => {
     expect(tekst).toContain("Totaal: 2 van 25 plaatsen");
     // De docent vinkt af wie er is.
     expect(tekst).toContain("Aanwezig");
-    expect(tekst).toContain("Aantal aanwezig");
+    expect(tekst).not.toContain("Aantal aanwezig");
+    expect(tekst).not.toContain("Naam docent");
   });
 
   it("zet het logo van Skool Workshop in de workshoplijsten", () => {
