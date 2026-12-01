@@ -277,7 +277,7 @@ export default async function OrganizationDetailPage({
 
       {/* ===================== CJP-tegoed ===================== */}
       {tab === "cjp" ? (
-        <div className="max-w-3xl">
+        <div>
           {/*
             CJP-tegoed staat bewust in een eigen kaartje naast SkoolPoints. Het
             is geld, geen punten, en die twee moeten in het beheer nooit door
@@ -293,7 +293,9 @@ export default async function OrganizationDetailPage({
                 </Link>
               }
             />
-            <CardBody>
+            {/* Breed in twee kolommen: links wat er staat, rechts afboeken. */}
+            <CardBody className="grid gap-x-8 gap-y-5 lg:grid-cols-2">
+              <div className="min-w-0 space-y-5">
               <dl className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-3">
                 <div>
                   <dt className="text-sm text-muted">Beschikbaar</dt>
@@ -315,7 +317,7 @@ export default async function OrganizationDetailPage({
 
               {/* Wat er is bijgeschreven, met de gegevens van toen. */}
               {bijgeschreven.length > 0 ? (
-                <div className="mt-5 space-y-3 border-t border-line-soft pt-5">
+                <div className="space-y-3 border-t border-line-soft pt-5">
                   <h3 className="text-base font-semibold">Bijgeschreven</h3>
                   {bijgeschreven.map((rij) => (
                     <div key={rij.id} className="rounded-card border border-line-soft px-4 py-3">
@@ -370,14 +372,16 @@ export default async function OrganizationDetailPage({
                   ))}
                 </div>
               ) : null}
+              </div>
 
+              <div className="min-w-0 space-y-5 lg:border-l lg:border-line-soft lg:pl-8">
               {/*
                 Afboeken op een workshop. Er staat geen minimum of maximum in
                 het formulier; alleen meer afboeken dan er staat weigert de
                 database, zodat het tegoed nooit onder nul komt.
               */}
               {tegoed.available_cents > 0 ? (
-                <div className="mt-5 border-t border-line-soft pt-5">
+                <div>
                   <h3 className="mb-3 text-base font-semibold">Afboeken</h3>
                   <ActionForm action={spendCjpCreditAction} submitLabel="Afboeken">
                     <input type="hidden" name="organization_id" value={id} />
@@ -408,7 +412,7 @@ export default async function OrganizationDetailPage({
               ) : null}
 
               {tegoedMutaties.length > 0 ? (
-                <ul className="mt-5 divide-y divide-line-soft border-t border-line-soft">
+                <ul className="divide-y divide-line-soft border-t border-line-soft">
                   {tegoedMutaties.slice(0, 8).map((mutatie) => (
                     <li key={mutatie.id} className="flex items-start justify-between gap-3 py-2.5">
                       <span className="min-w-0">
@@ -434,10 +438,11 @@ export default async function OrganizationDetailPage({
                   ))}
                 </ul>
               ) : (
-                <p className="mt-5 text-sm text-muted">
+                <p className="text-sm text-muted">
                   Deze organisatie heeft nog geen tegoed geparkeerd.
                 </p>
               )}
+              </div>
             </CardBody>
           </Card>
         </div>
