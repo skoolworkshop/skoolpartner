@@ -2,6 +2,7 @@ import "server-only";
 
 import { createServiceSupabase } from "@/lib/supabase/server";
 import { getLijstGegevens } from "@/lib/inschrijving/afronden";
+import { bewaartTot } from "@/lib/inschrijving/bewaartermijn";
 import type { LijstGegevens } from "@/lib/inschrijving/lijsten";
 import { ZICHTBARE_STATUSSEN, type KlantDag } from "@/lib/inschrijving/voortgang";
 
@@ -58,7 +59,7 @@ export async function getKlantDagen(organizationId: string): Promise<KlantDag[]>
     datum: dag.event_date,
     locatie: dag.location,
     status: dag.status as KlantDag["status"],
-    bewaarTot: dag.purge_after,
+    bewaarTot: bewaartTot(dag),
     sluitOp: dag.closes_at,
   }));
 }

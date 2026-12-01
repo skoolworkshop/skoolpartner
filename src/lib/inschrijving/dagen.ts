@@ -419,14 +419,14 @@ export async function bewaarDag(params: {
    * 'naam' alleen als een school niet anders kan, want dan kan een klasgenoot
    * de inschrijving van iemand anders doen.
    */
-  toegangswijze: "code" | "schoolmail" | "naam";
+  /**
+   * Niet meer in het scherm: de manier van aanmelden volgt vanzelf uit de
+   * lijst (met schooladressen wordt het schoolmail). Leeg laten betekent
+   * dat de huidige manier blijft staan.
+   */
+  toegangswijze?: "code" | "schoolmail" | "naam";
   contactNaam: string | null;
   contactEmail: string | null;
-  /**
-   * Tot wanneer de leerlinggegevens van deze dag bewaard worden. Leeg laten
-   * betekent terug naar de standaard: dertig dagen na de cultuurdag.
-   */
-  bewaarTot: string | null;
 }): Promise<Uitkomst> {
   const supabase = createServiceSupabase();
   const naam = params.naam.trim();
@@ -457,14 +457,6 @@ export async function bewaarDag(params: {
     }
   }
 
-  const bewaarTot = (params.bewaarTot ?? "").trim() || standaardBewaardatum(params.datum);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(bewaarTot)) {
-    return { ok: false, fout: "De bewaardatum klopt niet." };
-  }
-  if (bewaarTot < params.datum) {
-    return { ok: false, fout: "De leerlinggegevens kunnen niet weg voordat de dag geweest is." };
-  }
-
   const { error } = await supabase
     .from("enrollment_events")
     .update({
@@ -474,11 +466,13 @@ export async function bewaarDag(params: {
       note: params.opmerking?.trim() || null,
       closes_at: params.sluitOp || null,
       allow_repeat: params.herhalingToegestaan,
-      access_mode:
-        params.toegangswijze === "schoolmail" ? "schoolmail" : "naam",
+      ...(params.toegangswijze
+        ? { access_mode: params.toegangswijze === "schoolmail" ? "schoolmail" : "naam" }
+        : {}),
       contact_name: params.contactNaam?.trim() || null,
       contact_email: email || null,
-      purge_after: bewaarTot,
+      // De leerlinggegevens gaan weg zodra de dag voorbij is.
+      purge_after: standaardBewaardatum(params.datum),
     })
     .eq("id", params.id);
 

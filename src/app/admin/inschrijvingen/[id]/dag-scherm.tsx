@@ -15,10 +15,9 @@ import { RoosterBord } from "@/components/admin/rooster-bord";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Alert, EmptyState } from "@/components/ui/feedback";
-import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/form";
+import { Checkbox, Field, Input, Textarea } from "@/components/ui/form";
 import { formatShortDate, formatTime } from "@/lib/format";
 import type { ToegangRegel } from "@/lib/inschrijving/afronden";
-import { bewaarUitleg, standaardBewaardatum } from "@/lib/inschrijving/bewaartermijn";
 import type { Ontbrekend } from "@/lib/inschrijving/lijsten";
 import type { DagDetail } from "@/lib/inschrijving/dagen";
 import { aantalMet, woorden } from "@/lib/inschrijving/regels";
@@ -724,20 +723,6 @@ export function DagScherm({ detail, extra, tab = "overzicht" }: { detail: DagDet
                       name="contact_email"
                       type="email"
                       defaultValue={dag.contact_email ?? ""}
-                    />
-                  </Field>
-                  <Field label={`Hoe meldt een ${taal.deelnemer} zich aan`} htmlFor="access_mode">
-                    <Select id="access_mode" name="access_mode" defaultValue={leesToegangswijze(dag.access_mode)}>
-                      <option value="naam">Door de eigen naam op te zoeken</option>
-                      <option value="schoolmail">Met een cijfercode op het schooladres</option>
-                    </Select>
-                  </Field>
-                  <Field label="Leerlinggegevens bewaren tot" htmlFor="purge_after" hint={bewaarUitleg(dag)}>
-                    <Input
-                      id="purge_after"
-                      name="purge_after"
-                      type="date"
-                      defaultValue={dag.purge_after ?? standaardBewaardatum(dag.event_date)}
                     />
                   </Field>
                   <Field label="Interne opmerking" htmlFor="note" className="sm:col-span-2">

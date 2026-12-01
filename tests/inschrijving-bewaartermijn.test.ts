@@ -21,7 +21,8 @@ import {
  *
  *   1. Elke dag heeft een moment waarop de leerlinggegevens weggaan, ook een
  *      dag waar niemand een datum bij heeft gezet.
- *   2. Een afspraak met een school gaat voor op de standaard.
+ *   2. De gegevens gaan weg zodra de dag voorbij is, ook als er nog een oude
+ *      eigen datum in de database staat.
  *   3. Het opruimen haalt de leerlingen weg en laat het werk van de dag staan.
  *   4. Het raakt nooit een andere dag, en nooit een dag waarvan de termijn nog
  *      loopt.
@@ -30,48 +31,39 @@ import {
  */
 
 describe("tot wanneer we bewaren", () => {
-  it("rekent standaard dertig dagen na de cultuurdag", () => {
-    expect(BEWAARDAGEN).toBe(30);
-    expect(standaardBewaardatum("2026-11-12")).toBe("2026-12-12");
-    expect(bewaartTot({ event_date: "2026-11-12" })).toBe("2026-12-12");
-    expect(bewaartTot({ event_date: "2026-11-12", purge_after: null })).toBe("2026-12-12");
+  it("bewaart tot en met de dag zelf", () => {
+    expect(BEWAARDAGEN).toBe(0);
+    expect(standaardBewaardatum("2026-11-12")).toBe("2026-11-12");
+    expect(bewaartTot({ event_date: "2026-11-12" })).toBe("2026-11-12");
+    expect(bewaartTot({ event_date: "2026-11-12", purge_after: null })).toBe("2026-11-12");
   });
 
-  it("rekent over een maandgrens en over een jaargrens heen", () => {
-    expect(standaardBewaardatum("2026-12-20")).toBe("2027-01-19");
-    expect(standaardBewaardatum("2028-02-10")).toBe("2028-03-11"); // schrikkeljaar
-    expect(standaardBewaardatum("2027-02-10")).toBe("2027-03-12");
+  it("laat een oude eigen datum niet meer meetellen", () => {
+    // Langer bewaren kan niet meer, ook niet als er nog een datum in de database staat.
+    expect(bewaartTot({ event_date: "2026-12-18", purge_after: "2027-01-17" })).toBe("2026-12-18");
   });
 
-  it("laat een afspraak met een school voorgaan", () => {
-    expect(bewaartTot({ event_date: "2026-11-12", purge_after: "2027-03-01" })).toBe("2027-03-01");
-    // Ook een kortere termijn dan de standaard mag.
-    expect(bewaartTot({ event_date: "2026-11-12", purge_after: "2026-11-20" })).toBe("2026-11-20");
-  });
-
-  it("weet wanneer de termijn voorbij is", () => {
-    const dag = { event_date: "2026-11-12" };
-    expect(isVerlopen(dag, "2026-12-11")).toBe(false);
-    expect(isVerlopen(dag, "2026-12-12")).toBe(false);
-    expect(isVerlopen(dag, "2026-12-13")).toBe(true);
-
-    // Met een eigen afspraak schuift dat mee.
-    const metAfspraak = { event_date: "2026-11-12", purge_after: "2027-03-01" };
-    expect(isVerlopen(metAfspraak, "2026-12-13")).toBe(false);
-    expect(isVerlopen(metAfspraak, "2027-03-02")).toBe(true);
+  it("is voorbij vanaf de dag na de cultuurdag", () => {
+    const dag = { event_date: "2026-12-18", purge_after: "2027-01-17" };
+    expect(isVerlopen(dag, "2026-12-17")).toBe(false);
+    expect(isVerlopen(dag, "2026-12-18")).toBe(false);
+    expect(isVerlopen(dag, "2026-12-19")).toBe(true);
+    // De opruimtaak draait om half vijf 's nachts (UTC), de nacht na de dag.
+    expect(isVerlopen(dag, new Date("2026-12-19T04:30:00Z"))).toBe(true);
+    expect(isVerlopen(dag, new Date("2026-12-18T22:30:00Z"))).toBe(false);
   });
 
   it("telt de dagen die er nog zijn", () => {
-    expect(dagenTeGaan({ event_date: "2026-11-12" }, "2026-12-12")).toBe(0);
-    expect(dagenTeGaan({ event_date: "2026-11-12" }, "2026-12-10")).toBe(2);
-    expect(dagenTeGaan({ event_date: "2026-11-12" }, "2026-12-20")).toBe(-8);
+    expect(dagenTeGaan({ event_date: "2026-12-18" }, "2026-12-18")).toBe(0);
+    expect(dagenTeGaan({ event_date: "2026-12-18" }, "2026-12-16")).toBe(2);
+    expect(dagenTeGaan({ event_date: "2026-12-18" }, "2026-12-20")).toBe(-2);
   });
 
   it("legt in gewone taal uit wat er gaat gebeuren", () => {
-    expect(bewaarUitleg({ event_date: "2026-11-12" }, "2026-11-20")).toContain("12 december 2026");
-    expect(bewaarUitleg({ event_date: "2026-11-12" }, "2026-12-12")).toContain("vannacht");
-    expect(bewaarUitleg({ event_date: "2026-11-12" }, "2026-12-11")).toContain("morgen");
-    expect(bewaarUitleg({ event_date: "2026-11-12" }, "2026-12-20")).toContain("hadden");
+    expect(bewaarUitleg({ event_date: "2026-12-18" }, "2026-12-01")).toContain("18 december 2026");
+    expect(bewaarUitleg({ event_date: "2026-12-18" }, "2026-12-18")).toContain("vannacht");
+    expect(bewaarUitleg({ event_date: "2026-12-18" }, "2026-12-17")).toContain("morgen");
+    expect(bewaarUitleg({ event_date: "2026-12-18" }, "2026-12-20")).toContain("hadden");
   });
 });
 
@@ -261,15 +253,17 @@ describe("welke dagen aan de beurt zijn", () => {
     const vandaag = "2026-11-10";
     const aanDeBeurt = lijst.filter((dag) => isVerlopen(dag, vandaag)).map((dag) => dag.name);
 
-    expect(aanDeBeurt).toEqual(["Oude Dag"]);
+    // Een oude eigen datum houdt een dag niet meer langer vast. Een dag die
+    // nog moet komen, blijft staan.
+    expect(aanDeBeurt).toEqual(["Dag Met Afspraak", "Oude Dag"]);
   });
 
-  it("laat een dag met een langere afspraak met rust", async () => {
+  it("laat een dag met rust tot hij voorbij is", async () => {
     const dag = await een<{ event_date: string; purge_after: string | null }>(
-      "select event_date, purge_after from public.enrollment_events where name = 'Dag Met Afspraak'",
+      "select to_char(event_date, 'YYYY-MM-DD') as event_date, purge_after from public.enrollment_events where name = 'Recente Dag'",
     );
-    expect(isVerlopen(dag, "2026-11-10")).toBe(false);
-    expect(isVerlopen(dag, "2027-07-01")).toBe(true);
+    expect(isVerlopen(dag, "2026-11-12")).toBe(false);
+    expect(isVerlopen(dag, "2026-11-13")).toBe(true);
   });
 });
 

@@ -1,33 +1,26 @@
 /**
  * Hoe lang we leerlinggegevens bewaren.
  *
- * HET UITGANGSPUNT
+ * TOT DE DAG VOORBIJ IS
  *
- *   Dertig dagen na de cultuurdag. Daarna zijn de namen, de klassen, de
- *   e-mailadressen, de persoonlijke codes en de gemaakte keuzes weg. Wat
- *   blijft staan is de dag zelf met zijn rooster en workshops, want dat is
- *   ons eigen werk en er staat geen kind in.
+ *   De nacht na de cultuurdag gaan de namen, de klassen, de e-mailadressen,
+ *   de codes en de gemaakte keuzes weg. Wat blijft staan is de dag zelf met
+ *   zijn rooster en workshops, want dat is ons eigen werk en er staat geen
+ *   kind in.
  *
- * WAAROM DERTIG DAGEN
+ * GEEN EIGEN DATUM MEER PER DAG
  *
- *   Lang genoeg om na afloop nog een vraag van een school te kunnen
- *   beantwoorden, een lijst opnieuw te sturen of een factuur na te lopen.
- *   Kort genoeg dat we niet jarenlang de namen van andermans leerlingen
- *   bewaren. Dat is wat de wet bedoelt met niet langer dan nodig.
- *
- * ALS EEN SCHOOL IETS ANDERS AFSPREEKT
- *
- *   Dan zet je per dag een eigen datum. Die staat gewoon in het scherm, zodat
- *   iedereen kan zien tot wanneer er bewaard wordt en waarom dat afwijkt.
- *   Leeg laten betekent: terug naar de standaard.
+ *   Vroeger kon je per dag een andere bewaardatum zetten. Dat veld is weg en
+ *   een oude datum in de database telt niet meer: voor elke dag geldt
+ *   hetzelfde. Zo is er nooit een dag die per ongeluk langer blijft staan.
  *
  * REKENWERK ZONDER DATABASE
  *
  *   Alles hier is datumrekenen. Het opruimen zelf staat in opruimen.ts.
  */
 
-/** De standaardtermijn, in dagen na de cultuurdag. */
-export const BEWAARDAGEN = 30;
+/** De termijn, in dagen na de cultuurdag. Nul: weg zodra de dag voorbij is. */
+export const BEWAARDAGEN = 0;
 
 /** Een datum als jjjj-mm-dd, in de tijdzone van de datum zelf. */
 function alsDatum(waarde: string | Date): string {
@@ -36,18 +29,14 @@ function alsDatum(waarde: string | Date): string {
 }
 
 /**
- * Tot wanneer de leerlinggegevens van deze dag bewaard worden.
- *
- * Staat er een eigen datum op de dag, dan geldt die. Anders de dagdatum plus
- * dertig dagen. Een dag zonder eigen datum is dus niet een dag zonder termijn:
- * er is altijd een moment waarop het weggaat.
+ * Tot wanneer de leerlinggegevens van deze dag bewaard worden: tot en met de
+ * dag zelf. Een eigen datum in purge_after telt niet meer mee.
  */
 export function bewaartTot(dag: { event_date: string; purge_after?: string | null }): string {
-  if (dag.purge_after) return alsDatum(dag.purge_after);
   return standaardBewaardatum(dag.event_date);
 }
 
-/** De standaarddatum: de dag van de cultuurdag plus dertig dagen. */
+/** De datum tot en met wanneer er bewaard wordt: de dag van de cultuurdag zelf. */
 export function standaardBewaardatum(datum: string, dagen = BEWAARDAGEN): string {
   const moment = new Date(`${alsDatum(datum)}T00:00:00Z`);
   moment.setUTCDate(moment.getUTCDate() + dagen);

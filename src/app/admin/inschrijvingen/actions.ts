@@ -134,21 +134,12 @@ export async function bewaarDagAction(_prev: AdminState, formData: FormData): Pr
       opmerking: tekst(formData, "note") || null,
       sluitOp: tekst(formData, "closes_at") || null,
       herhalingToegestaan: formData.get("allow_repeat") === "ja",
-      toegangswijze: leesWijze(tekst(formData, "access_mode")),
       contactNaam: tekst(formData, "contact_name") || null,
       contactEmail: tekst(formData, "contact_email") || null,
-      bewaarTot: tekst(formData, "purge_after") || null,
     }),
     id,
     "De gegevens zijn bijgewerkt.",
   );
-}
-
-/** Welke manier van bekendmaken staat er in het formulier? */
-function leesWijze(waarde: string): "code" | "schoolmail" | "naam" {
-  // Persoonlijke codes worden niet meer uitgedeeld: alles behalve schoolmail
-  // wordt de dagcode met de eigen naam.
-  return waarde === "schoolmail" ? "schoolmail" : "naam";
 }
 
 /** Een nieuwe inschrijflink. De oude vervalt daarmee. */
