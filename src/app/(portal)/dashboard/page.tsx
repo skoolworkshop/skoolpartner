@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, FileText } from "lucide-react";
+import { ArrowRight, CalendarDays, ClipboardList, FileText } from "lucide-react";
 
 import { DashboardHighlight } from "@/components/portal/dashboard-highlight";
 import { PageHeader } from "@/components/portal/page-header";
@@ -25,6 +25,8 @@ import {
 import { buildHighlight, greetingForTime } from "@/lib/greeting";
 import { nextMilestone } from "@/lib/loyalty/calc";
 import { getDashboardData, getWelcomeBonus } from "@/lib/portal/queries";
+import { getLijstGegevens } from "@/lib/inschrijving/afronden";
+import { berekenVoortgang, getKlantDagen, type Voortgang } from "@/lib/inschrijving/klantportaal";
 import { getResultsForOrganization } from "@/lib/results/service";
 import { getSettings } from "@/lib/settings";
 import { parseWorkshopImages } from "@/lib/workshop-images";
@@ -59,6 +61,18 @@ export default async function DashboardPage() {
     ? await getWelcomeBonus(session.activeOrganizationId)
     : null;
   const bonusIsRecent = welkomstbonus?.isRecent ?? false;
+
+  // Loopt er een inschrijving voor een cultuurdag? Dan laten we zien hoe ver
+  // de leerlingen zijn. Alleen open dagen: daar valt nu iets te volgen.
+  const openDagen = (await getKlantDagen(session.activeOrganizationId))
+    .filter((dag) => dag.status === "open")
+    .slice(0, 2);
+  const inschrijvingen = await Promise.all(
+    openDagen.map(async (dag) => {
+      const gegevens = await getLijstGegevens(dag.id);
+      return { dag, voortgang: gegevens ? berekenVoortgang(gegevens) : null };
+    }),
+  );
 
   const highlight = buildHighlight({
     newResultTitle: openResult?.title,
@@ -105,6 +119,19 @@ export default async function DashboardPage() {
       ) : null}
 
       <DashboardHighlight highlight={highlight} />
+
+      {inschrijvingen.map(({ dag, voortgang }) =>
+        voortgang && voortgang.totaal > 0 ? (
+          <InschrijvingKaart
+            key={dag.id}
+            id={dag.id}
+            naam={dag.naam}
+            datum={dag.datum}
+            sluitOp={dag.sluitOp}
+            voortgang={voortgang}
+          />
+        ) : null,
+      )}
 
       <div className="grid gap-5 lg:grid-cols-2">
         {settings.loyalty_enabled ? (
@@ -223,6 +250,11 @@ export default async function DashboardPage() {
               icon={CalendarDays}
               title="Nog geen workshop gepland"
               description="Zodra een boeking definitief is, ziet u die hier terug."
+              action={
+                <ButtonLink href="/nieuwe-boeking" variant="secondary" size="sm">
+                  {settings.new_booking_cta_label}
+                </ButtonLink>
+              }
             />
           )}
         </Card>
@@ -262,5 +294,86 @@ export default async function DashboardPage() {
 
       </div>
     </>
+  );
+}
+
+/**
+ * Hoe ver de leerlingen zijn met inschrijven. Een balk in drie delen: klaar,
+ * half en nog niets. Vrijgestelde leerlingen tellen niet mee.
+ */
+function InschrijvingKaart({
+  id,
+  naam,
+  datum,
+  sluitOp,
+  voortgang,
+}: {
+  id: string;
+  naam: string;
+  datum: string;
+  sluitOp: string | null;
+  voortgang: Voortgang;
+}) {
+  const totaal = Math.max(1, voortgang.totaal - voortgang.vrijgesteld);
+  const procent = (aantal: number) => `${(aantal / totaal) * 100}%`;
+  const klaarProcent = Math.round((voortgang.klaar / totaal) * 100);
+
+  return (
+    <Link
+      href={`/inschrijvingen/${id}`}
+      className="group mb-5 block rounded-card border border-line-soft bg-white p-5 shadow-card transition hover:-translate-y-0.5 hover:border-accent hover:shadow-raise motion-reduce:transform-none motion-reduce:transition-none"
+    >
+      <div className="flex flex-wrap items-center gap-4">
+        <span className="grid size-11 shrink-0 place-items-center rounded-pill bg-ink text-accent">
+          <ClipboardList aria-hidden className="size-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="eyebrow">Inschrijving loopt</p>
+          <p className="font-display text-lg font-bold">
+            {naam} · {formatDate(datum)}
+          </p>
+          {sluitOp ? (
+            <p className="text-sm text-muted">Inschrijven kan tot {formatDate(sluitOp)}.</p>
+          ) : null}
+        </div>
+        <div className="text-right">
+          <p className="font-display text-[28px] leading-none tabular-nums">{klaarProcent}%</p>
+          <p className="text-sm text-muted">helemaal klaar</p>
+        </div>
+      </div>
+
+      <div
+        className="mt-4 flex h-2.5 w-full overflow-hidden rounded-pill bg-surface-3"
+        role="img"
+        aria-label={`${voortgang.klaar} klaar, ${voortgang.deels} half, ${voortgang.nogNiets} nog niets`}
+      >
+        <span className="h-full bg-success" style={{ width: procent(voortgang.klaar) }} />
+        <span className="h-full bg-accent" style={{ width: procent(voortgang.deels) }} />
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden className="size-2.5 rounded-pill bg-success" />
+          {voortgang.klaar} klaar
+        </span>
+        {voortgang.deels > 0 ? (
+          <span className="inline-flex items-center gap-1.5">
+            <span aria-hidden className="size-2.5 rounded-pill bg-accent" />
+            {voortgang.deels} half
+          </span>
+        ) : null}
+        <span className="inline-flex items-center gap-1.5 text-muted">
+          <span aria-hidden className="size-2.5 rounded-pill bg-surface-3 ring-1 ring-line" />
+          {voortgang.nogNiets} nog niets
+        </span>
+        <span className="ml-auto inline-flex items-center gap-1 font-semibold">
+          Bekijk de indeling
+          <ArrowRight
+            aria-hidden
+            className="size-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
+          />
+        </span>
+      </div>
+    </Link>
   );
 }

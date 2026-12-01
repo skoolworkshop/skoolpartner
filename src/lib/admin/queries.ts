@@ -67,6 +67,30 @@ export async function getAdminOverview() {
   };
 }
 
+/**
+ * Wat er de komende tijd gebeurt, voor het beheerdashboard: de eerstvolgende
+ * bevestigde workshops van alle klanten.
+ */
+export async function getKomendeWorkshops(limit = 5) {
+  const supabase = createServiceSupabase();
+  const vandaag = new Date().toISOString().slice(0, 10);
+  const { data } = await supabase
+    .from("bookings")
+    .select("id, workshop_name, scheduled_date, workshop_count, organization_id, organizations ( name )")
+    .eq("status", "confirmed")
+    .gte("scheduled_date", vandaag)
+    .order("scheduled_date", { ascending: true })
+    .limit(limit);
+  return (data ?? []) as unknown as {
+    id: string;
+    workshop_name: string;
+    scheduled_date: string | null;
+    workshop_count: number | null;
+    organization_id: string;
+    organizations: { name: string } | null;
+  }[];
+}
+
 export async function getReviewQueue() {
   const supabase = createServiceSupabase();
   const { data } = await supabase
