@@ -36,11 +36,19 @@ export async function getCreditBalance(organizationId: string) {
   return { organization_id: organizationId, ...LEEG_SALDO, ...(data ?? {}) } as CjpCreditBalanceRow;
 }
 
+/**
+ * De kolommen die een klant van zijn eigen aanvragen mag lezen. Bewust geen
+ * "*": de interne notitie van Skool Workshop staat ook in deze tabel, en die
+ * kan een klant sinds migratie 046 niet lezen.
+ */
+const KLANT_KOLOMMEN =
+  "id, organization_id, school_name, cjp_school_number, holder_name, holder_email, holder_phone, amount_cents, status, requested_by, requested_by_email, decided_by, decided_at, decision_note, credit_transaction_id, bonus_transaction_id, notified_at, created_at, updated_at, school_year";
+
 export async function getParkingRequests(organizationId: string, limit = 25) {
   const supabase = await createServerSupabase();
   const { data } = await supabase
     .from("cjp_parking_requests")
-    .select("*")
+    .select(KLANT_KOLOMMEN)
     .eq("organization_id", organizationId)
     .order("created_at", { ascending: false })
     .limit(limit);
@@ -75,13 +83,16 @@ export function heeftOpenAanvraag(requests: CjpParkingRequestRow[]): CjpParkingR
 
 export type AdminParkingRequest = CjpParkingRequestRow & {
   organizations: { id: string; name: string; cjp_school_number: string | null } | null;
+  beslisser: { email: string | null; full_name: string | null } | null;
 };
 
 export async function listParkingRequests(filter?: "open" | "all") {
   const supabase = createServiceSupabase();
   let request = supabase
     .from("cjp_parking_requests")
-    .select("*, organizations(id, name, cjp_school_number)")
+    .select(
+      "*, organizations(id, name, cjp_school_number), beslisser:profiles!cjp_parking_requests_decided_by_fkey(email, full_name)",
+    )
     .order("created_at", { ascending: false })
     .limit(200);
 
@@ -167,4 +178,52 @@ export async function countOpenParkingRequests() {
     .select("id", { count: "exact", head: true })
     .in("status", ["requested", "in_review"]);
   return count ?? 0;
+}
+
+/**
+ * De beginwaarden voor een aanvraag namens een school: de organisatie en de
+ * actieve contactpersonen. Alleen voor het beheer, met de service role.
+ */
+export async function getAanvraagGegevens(organizationId: string) {
+  const supabase = createServiceSupabase();
+  const [{ data: organisatie }, { data: leden }, { data: open }] = await Promise.all([
+    supabase
+      .from("organizations")
+      .select("id, name, city, cjp_school_number, contact_email, phone")
+      .eq("id", organizationId)
+      .maybeSingle(),
+    supabase
+      .from("organization_members")
+      .select("created_at, profiles!organization_members_user_id_fkey(full_name, email, phone, cjp_school_number)")
+      .eq("organization_id", organizationId)
+      .eq("status", "active")
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("cjp_parking_requests")
+      .select("id, amount_cents, status, created_at")
+      .eq("organization_id", organizationId)
+      .in("status", ["requested", "in_review"])
+      .limit(1),
+  ]);
+
+  if (!organisatie) return null;
+
+  const contacten = ((leden ?? []) as unknown as {
+    profiles: { full_name: string | null; email: string | null; phone: string | null; cjp_school_number: string | null } | null;
+  }[])
+    .map((lid) => lid.profiles)
+    .filter((profiel): profiel is NonNullable<typeof profiel> => profiel !== null);
+
+  return {
+    organisatie: organisatie as {
+      id: string;
+      name: string;
+      city: string | null;
+      cjp_school_number: string | null;
+      contact_email: string | null;
+      phone: string | null;
+    },
+    contacten,
+    openAanvraag: (open ?? [])[0] ?? null,
+  };
 }

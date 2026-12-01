@@ -58,11 +58,12 @@ export async function submitParkingRequest(
     };
   }
 
+  // De bron staat hier vast. Wat een klant verder in het formulier stopt,
+  // zoals een veld "source" of een notitie, wordt nergens gelezen.
   const resultaat = await createParkingRequest({
     organizationId: session.activeOrganizationId,
-    userId: session.userId,
-    userEmail: session.email,
     snapshot: controle.snapshot,
+    bron: { soort: "klantportaal", userId: session.userId, userEmail: session.email },
   });
 
   if (!resultaat.ok) {

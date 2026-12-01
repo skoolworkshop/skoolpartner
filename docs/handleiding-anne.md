@@ -115,6 +115,20 @@ dat blijft iets van de klant zelf.
 Punten zijn 24 maanden geldig. Daarna vervallen ze vanzelf; de geschiedenis
 blijft staan.
 
+### CJP-tegoed namens een school
+
+Een school kan zelf CJP-tegoed parkeren in het klantportaal. Geeft een school
+het bedrag liever aan jullie door, dan voer je het zelf in: **CJP-tegoed →
+Nieuwe CJP-aanvraag**. Kies de school of locatie; de schoolnaam, het
+CJP-nummer en de gegevens van de contactpersoon staan er dan al in. Vul het
+bedrag in, kijk de rest na en zet er eventueel een interne notitie bij (die
+ziet de school niet).
+
+De aanvraag komt bij **Aangevraagd** te staan, met erbij dat Skool Workshop hem
+namens de school heeft aangemaakt. Daarna bevestig je hem zoals altijd. Het
+bedrag wordt eurotegoed, nooit punten. Per locatie kan er maar één aanvraag
+tegelijk openstaan.
+
 ### Een inwisselverzoek afhandelen
 
 Een contactpersoon vraagt in het klantportaal aan om punten te gebruiken voor

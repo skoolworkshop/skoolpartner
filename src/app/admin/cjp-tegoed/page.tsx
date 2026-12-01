@@ -3,7 +3,9 @@ import Link from "next/link";
 
 import { ActionForm } from "@/components/admin/action-form";
 import { CjpParkingStatusBadge } from "@/components/portal/status-badges";
+import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { Alert } from "@/components/ui/feedback";
 import { Field, Input, Select } from "@/components/ui/form";
 import { requireAdmin } from "@/lib/auth/session";
 import { formatDate, formatEuroCents, formatPoints, formatShortDate } from "@/lib/format";
@@ -31,8 +33,13 @@ function Regel({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-export default async function AdminCjpPage() {
+export default async function AdminCjpPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ aangemaakt?: string }>;
+}) {
   await requireAdmin();
+  const { aangemaakt } = await searchParams;
 
   const [aanvragen, saldi, settings] = await Promise.all([
     listParkingRequests(),
@@ -59,7 +66,10 @@ export default async function AdminCjpPage() {
 
   return (
     <>
-      <h1 className="mb-2 text-[30px]">CJP-tegoed</h1>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[30px]">CJP-tegoed</h1>
+        <ButtonLink href="/admin/cjp-tegoed/nieuw">Nieuwe CJP-aanvraag</ButtonLink>
+      </div>
       <p className="mb-6 max-w-3xl text-[15px] text-muted">
         Scholen parkeren hier hun resterende CJP-budget als geldtegoed bij Skool Workshop. Dat
         tegoed is een bedrag in euro&apos;s en staat helemaal los van SkoolPoints: het wordt nooit
@@ -69,6 +79,12 @@ export default async function AdminCjpPage() {
           : ""}
         . Er gaat niets automatisch naar Moneybird.
       </p>
+
+      {aangemaakt && aanvragen.some((a) => a.id === aangemaakt) ? (
+        <Alert tone="success" title="Aanvraag aangemaakt namens de school" className="mb-6">
+          Hij staat hieronder bij Aangevraagd. Het tegoed wordt bijgeschreven zodra je hem bevestigt.
+        </Alert>
+      ) : null}
 
       {/* Wat staat er in totaal */}
       <div className="mb-7 grid gap-4 sm:grid-cols-3">
@@ -118,7 +134,9 @@ export default async function AdminCjpPage() {
                   <Card key={aanvraag.id}>
                     <CardHeader
                       title={`${formatEuroCents(aanvraag.amount_cents)} · ${aanvraag.organizations?.name ?? aanvraag.school_name}`}
-                      description={`Aangevraagd op ${formatShortDate(aanvraag.created_at)}${
+                      description={`${
+                        aanvraag.source === "beheer" ? "Namens de school aangemaakt" : "Aangevraagd via het klantportaal"
+                      } op ${formatShortDate(aanvraag.created_at)}${
                         aanvraag.requested_by_email ? ` door ${aanvraag.requested_by_email}` : ""
                       }`}
                       action={<CjpParkingStatusBadge status={aanvraag.status} />}
@@ -154,7 +172,9 @@ export default async function AdminCjpPage() {
                           )}
                         </Regel>
                         <Regel label="Interne melding">
-                          {aanvraag.notified_at ? (
+                          {aanvraag.source === "beheer" ? (
+                            <span className="font-normal text-muted">niet nodig, zelf ingevoerd</span>
+                          ) : aanvraag.notified_at ? (
                             `verstuurd op ${formatShortDate(aanvraag.notified_at)}`
                           ) : (
                             <span className="font-normal text-muted">niet verstuurd</span>
@@ -181,6 +201,10 @@ export default async function AdminCjpPage() {
                         </p>
                       ) : null}
 
+                      {aanvraag.internal_note ? (
+                        <p className="text-sm text-muted">Interne notitie: {aanvraag.internal_note}</p>
+                      ) : null}
+
                       {aanvraag.decision_note ? (
                         <p className="text-sm text-muted">Notitie beheer: {aanvraag.decision_note}</p>
                       ) : null}
@@ -188,8 +212,12 @@ export default async function AdminCjpPage() {
                       {afgerond ? (
                         <p className="text-sm text-muted">
                           {aanvraag.status === "confirmed"
-                            ? `Bevestigd op ${formatShortDate(aanvraag.decided_at ?? aanvraag.updated_at)}. Het bedrag staat op het tegoed van deze organisatie.`
-                            : `Afgewezen op ${formatShortDate(aanvraag.decided_at ?? aanvraag.updated_at)}. Er is geen tegoed bijgeschreven.`}
+                            ? `Bevestigd op ${formatShortDate(aanvraag.decided_at ?? aanvraag.updated_at)}${
+                                aanvraag.beslisser?.email ? ` door ${aanvraag.beslisser.email}` : ""
+                              }. Het bedrag staat op het tegoed van deze organisatie.`
+                            : `Afgewezen op ${formatShortDate(aanvraag.decided_at ?? aanvraag.updated_at)}${
+                                aanvraag.beslisser?.email ? ` door ${aanvraag.beslisser.email}` : ""
+                              }. Er is geen tegoed bijgeschreven.`}
                         </p>
                       ) : (
                         <div className="space-y-5 border-t border-line-soft pt-4">

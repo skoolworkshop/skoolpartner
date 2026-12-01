@@ -531,6 +531,10 @@ export type CjpParkingRequestRow = {
   notified_at: string | null;
   created_at: string;
   updated_at: string;
+  /** Sinds migratie 046. Ontbreekt in rijen die de klant leest van vóór die migratie. */
+  source?: "klantportaal" | "beheer";
+  /** Alleen voor Skool Workshop; een klant kan deze kolom niet lezen. */
+  internal_note?: string | null;
 };
 
 /** Het geldgrootboek. Positief is erbij, negatief is eraf. Nooit nul. */

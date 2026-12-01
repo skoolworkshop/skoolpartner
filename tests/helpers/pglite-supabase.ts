@@ -14,12 +14,22 @@ import type { PGlite } from "@electric-sql/pglite";
 
 type Filter = { sql: string; waarden: unknown[] };
 
-function kolommen(select: string): { lijst: string; embeds: string[] } {
-  const embeds: string[] = [];
-  const zonder = select.replace(/(\w+)\s*\(([^)]*)\)/g, (_heel, naam: string) => {
-    embeds.push(naam);
-    return "";
-  });
+interface Embed {
+  sleutel: string;
+  tabel: string;
+  fk: string | null;
+  kolommen: string;
+}
+
+function kolommen(select: string): { lijst: string; embeds: Embed[] } {
+  const embeds: Embed[] = [];
+  const zonder = select.replace(
+    /(?:(\w+):)?(\w+)(?:!(\w+))?\s*\(([^)]*)\)/g,
+    (_heel, alias: string | undefined, tabel: string, fk: string | undefined, cols: string) => {
+      embeds.push({ sleutel: alias ?? tabel, tabel, fk: fk ?? null, kolommen: cols });
+      return "";
+    },
+  );
   const delen = zonder
     .split(",")
     .map((deel) => deel.trim())
@@ -27,10 +37,21 @@ function kolommen(select: string): { lijst: string; embeds: string[] } {
   return { lijst: delen.length === 0 ? "*" : delen.map((d) => (d === "*" ? "*" : `"${d}"`)).join(", "), embeds };
 }
 
-class Vraag implements PromiseLike<{ data: unknown; error: { message: string } | null; count: number | null }> {
+/** Welke kolom in de brontabel naar de ingesloten tabel wijst. */
+function fkKolom(bron: string, embed: Embed): string {
+  if (embed.fk) {
+    const prefix = `${bron}_`;
+    if (embed.fk.startsWith(prefix) && embed.fk.endsWith("_fkey")) return embed.fk.slice(prefix.length, -"_fkey".length);
+  }
+  return `${embed.tabel.replace(/s$/, "")}_id`;
+}
+
+class Vraag
+  implements PromiseLike<{ data: unknown; error: { message: string; code?: string } | null; count: number | null }>
+{
   private soort: "select" | "insert" | "update" | "delete" = "select";
   private cols = "*";
-  private embeds: string[] = [];
+  private embeds: Embed[] = [];
   private telling = false;
   private alleenTellen = false;
   private filters: Filter[] = [];
@@ -123,15 +144,36 @@ class Vraag implements PromiseLike<{ data: unknown; error: { message: string } |
         count = Number(r.rows[0].n);
       }
       if (this.alleenTellen) return { data: null, count };
-      let sql = `select ${this.cols} from ${t}${w.sql}`;
+      // De kolommen waarmee ingesloten tabellen worden opgezocht, altijd mee ophalen.
+      const fkKolommen = this.embeds.map((embed) => fkKolom(this.tabel, embed));
+      const cols =
+        this.cols === "*" || fkKolommen.length === 0
+          ? this.cols
+          : [this.cols, ...fkKolommen.map((k) => `"${k}"`)].join(", ");
+      let sql = `select ${cols} from ${t}${w.sql}`;
       if (this.volgorde.length) sql += ` order by ${this.volgorde.join(", ")}`;
       if (this.maximum !== null) sql += ` limit ${this.maximum}`;
       const r = await this.db.query<Record<string, unknown>>(sql, w.waarden);
-      const rijen = r.rows.map((rij) => {
-        const kopie = { ...rij };
-        for (const embed of this.embeds) kopie[embed] = null;
-        return kopie;
-      });
+      const rijen: Record<string, unknown>[] = [];
+      for (const rij of r.rows) {
+        const kopie: Record<string, unknown> = { ...rij };
+        for (const embed of this.embeds) {
+          // Alleen veel-op-een: de kolom in deze rij wijst naar één rij daar.
+          const kolom = fkKolom(this.tabel, embed);
+          const waarde = kopie[kolom];
+          if (waarde === null || waarde === undefined) {
+            kopie[embed.sleutel] = null;
+            continue;
+          }
+          const lijst = kolommen(embed.kolommen).lijst;
+          const doel = await this.db.query<Record<string, unknown>>(
+            `select ${lijst} from public."${embed.tabel}" where id = $1`,
+            [waarde],
+          );
+          kopie[embed.sleutel] = doel.rows[0] ?? null;
+        }
+        rijen.push(kopie);
+      }
       return { data: this.enkel ? (rijen[0] ?? null) : rijen, count };
     }
     if (this.soort === "insert") {
@@ -163,13 +205,23 @@ class Vraag implements PromiseLike<{ data: unknown; error: { message: string } |
   }
 
   then<A, B>(
-    klaar?: ((waarde: { data: unknown; error: { message: string } | null; count: number | null }) => A | PromiseLike<A>) | null,
+    klaar?:
+      | ((waarde: { data: unknown; error: { message: string; code?: string } | null; count: number | null }) =>
+          A | PromiseLike<A>)
+      | null,
     fout?: ((reden: unknown) => B | PromiseLike<B>) | null,
   ): PromiseLike<A | B> {
     return this.voerUit()
       .then(
         ({ data, count }) => ({ data, count, error: null }),
-        (e: unknown) => ({ data: null, count: null, error: { message: e instanceof Error ? e.message : String(e) } }),
+        (e: unknown) => ({
+          data: null,
+          count: null,
+          error: {
+            message: e instanceof Error ? e.message : String(e),
+            code: (e as { code?: string }).code,
+          },
+        }),
       )
       .then(klaar, fout);
   }
@@ -178,5 +230,21 @@ class Vraag implements PromiseLike<{ data: unknown; error: { message: string } |
 export function pgliteSupabase(db: PGlite) {
   return {
     from: (tabel: string) => new Vraag(db, tabel),
+    /** Een databasefunctie aanroepen met benoemde argumenten. */
+    rpc: async (naam: string, args: Record<string, unknown> = {}) => {
+      const sleutels = Object.keys(args);
+      try {
+        const r = await db.query<Record<string, unknown>>(
+          `select * from public."${naam}"(${sleutels.map((s, i) => `${s} => $${i + 1}`).join(", ")})`,
+          sleutels.map((s) => args[s]),
+        );
+        return { data: r.rows.length === 1 ? r.rows[0] : r.rows, error: null };
+      } catch (e) {
+        return {
+          data: null,
+          error: { message: e instanceof Error ? e.message : String(e), code: (e as { code?: string }).code },
+        };
+      }
+    },
   };
 }

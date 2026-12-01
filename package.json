@@ -23,6 +23,7 @@
     "visueel:leerling": "node tools/harness/render.mjs leerling && node tools/harness/shoot.mjs leerling",
     "visueel:klant": "node tools/harness/render.mjs klant && node tools/harness/shoot.mjs klant",
     "visueel:portaal": "node tools/harness/render.mjs portaal && node tools/harness/shoot.mjs portaal",
+    "visueel:cjp": "node tools/harness/render.mjs cjp && node tools/harness/shoot.mjs cjp",
     "backup:data": "node scripts/backup-data.mjs",
     "dag:leegmaken": "node scripts/dag-leegmaken.mjs",
     "check:productie": "node scripts/check-productie.mjs",

@@ -15,36 +15,48 @@ export interface CreateResult {
   notice?: string;
 }
 
+/** Waar een aanvraag vandaan komt. De rest van de afhandeling is voor beide gelijk. */
+export type AanvraagBron =
+  | { soort: "klantportaal"; userId: string; userEmail: string }
+  | { soort: "beheer"; adminId: string; adminEmail: string; internalNote: string | null };
+
 /**
- * Dient een parkeeraanvraag in.
+ * Dient een parkeeraanvraag in, door de school zelf of door Skool Workshop
+ * namens de school.
  *
- * Wat hier bewust WEL gebeurt:
- *   - het lidmaatschap wordt opnieuw gecontroleerd op de server;
- *   - het CJP-schoolnummer wordt op de organisatie gezet als het daar nog
- *     ontbrak, want dat scheelt de school later een vraag;
- *   - er gaat een interne melding uit naar Skool Workshop.
+ * EEN SYSTEEM, TWEE INGANGEN
+ *
+ *   Beide routes komen hier uit: dezelfde controles, dezelfde tabel, en later
+ *   dezelfde bevestiging in confirm_cjp_parking. Het enige verschil is wie de
+ *   aanvraag doet. Bij het klantportaal wordt het lidmaatschap van de school
+ *   opnieuw gecontroleerd; bij het beheer heeft de serveractie al vastgesteld
+ *   dat het een beheerder is. Waar hij vandaan kwam, staat in `source` en in
+ *   het logboek.
  *
  * Wat hier bewust NIET gebeurt: er wordt geen tegoed bijgeschreven en er komen
  * geen bonuspunten bij. De aanvraag begint op Aangevraagd en meer niet. Dat
- * gebeurt pas als een beheerder hem bevestigt.
+ * gebeurt pas als een beheerder hem bevestigt. Het bedrag blijft een bedrag
+ * in euro's; nergens wordt het omgerekend naar punten.
  */
 export async function createParkingRequest(params: {
   organizationId: string;
-  userId: string;
-  userEmail: string;
   snapshot: ParkingSnapshot;
+  bron: AanvraagBron;
 }): Promise<CreateResult> {
   const supabase = createServiceSupabase();
+  const { bron } = params;
 
-  const { data: membership } = await supabase
-    .from("organization_members")
-    .select("id")
-    .eq("organization_id", params.organizationId)
-    .eq("user_id", params.userId)
-    .eq("status", "active")
-    .maybeSingle();
+  if (bron.soort === "klantportaal") {
+    const { data: membership } = await supabase
+      .from("organization_members")
+      .select("id")
+      .eq("organization_id", params.organizationId)
+      .eq("user_id", bron.userId)
+      .eq("status", "active")
+      .maybeSingle();
 
-  if (!membership) return { ok: false, message: "U heeft geen toegang tot deze organisatie." };
+    if (!membership) return { ok: false, message: "U heeft geen toegang tot deze organisatie." };
+  }
 
   const settings = await getSettingsWithServiceRole();
   if (!settings.cjp_parking_enabled) {
@@ -55,7 +67,8 @@ export async function createParkingRequest(params: {
   }
 
   // Eén open aanvraag tegelijk. Voorkomt dubbelklikken en voorkomt dat iemand
-  // hetzelfde bedrag in stukjes indient om vaker de bonus te proberen.
+  // hetzelfde bedrag in stukjes indient om vaker de bonus te proberen. De
+  // database houdt het ook tegen, voor twee verzoeken op hetzelfde moment.
   const { data: open, error: openError } = await supabase
     .from("cjp_parking_requests")
     .select("id")
@@ -72,11 +85,7 @@ export async function createParkingRequest(params: {
   }
 
   if (open && open.length > 0) {
-    return {
-      ok: false,
-      message:
-        "Er staat al een aanvraag open. Wij nemen die eerst in behandeling. Wilt u het bedrag aanpassen? Mail ons even, dan passen wij het aan.",
-    };
+    return { ok: false, message: openAanvraagMelding(bron.soort) };
   }
 
   const { data: organization } = await supabase
@@ -86,6 +95,11 @@ export async function createParkingRequest(params: {
     .maybeSingle();
 
   if (!organization) return { ok: false, message: "Deze organisatie bestaat niet." };
+
+  const indiener =
+    bron.soort === "klantportaal"
+      ? { requested_by: bron.userId, requested_by_email: bron.userEmail }
+      : { requested_by: bron.adminId, requested_by_email: bron.adminEmail };
 
   const { data: request, error } = await supabase
     .from("cjp_parking_requests")
@@ -99,8 +113,10 @@ export async function createParkingRequest(params: {
       amount_cents: params.snapshot.amountCents,
       school_year: schoolYear(),
       status: "requested",
-      requested_by: params.userId,
-      requested_by_email: params.userEmail,
+      ...indiener,
+      // Het klantportaal laat de bron aan de database over (standaard
+      // klantportaal). Alleen het beheer zet hem zelf, met de notitie erbij.
+      ...(bron.soort === "beheer" ? { source: "beheer", internal_note: bron.internalNote } : {}),
     })
     .select("*")
     .single();
@@ -110,6 +126,7 @@ export async function createParkingRequest(params: {
       code: error?.code,
       message: error?.message,
     });
+    if (error?.code === "23505") return { ok: false, message: openAanvraagMelding(bron.soort) };
     return {
       ok: false,
       message: vertaalOpslagFout(error?.message, error?.code),
@@ -118,46 +135,52 @@ export async function createParkingRequest(params: {
 
   const row = request as CjpParkingRequestRow;
 
-  // Het nummer hoort bij de contactpersoon, niet bij alle medewerkers van de school.
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("cjp_school_number")
-    .eq("id", params.userId)
-    .maybeSingle();
-  if (!profile?.cjp_school_number) {
-    await supabase
+  if (bron.soort === "klantportaal") {
+    // Het nummer hoort bij de contactpersoon, niet bij alle medewerkers van de school.
+    const { data: profile } = await supabase
       .from("profiles")
-      .update({ cjp_school_number: params.snapshot.cjpSchoolNumber, has_cjp: true })
-      .eq("id", params.userId);
+      .select("cjp_school_number")
+      .eq("id", bron.userId)
+      .maybeSingle();
+    if (!profile?.cjp_school_number) {
+      await supabase
+        .from("profiles")
+        .update({ cjp_school_number: params.snapshot.cjpSchoolNumber, has_cjp: true })
+        .eq("id", bron.userId);
 
-    await recordAudit({
-      actorId: params.userId,
-      actorEmail: params.userEmail,
-      actorRole: "klant",
-      action: "profile.cjp_number_set",
-      entityType: "profile",
-      entityId: params.userId,
-      organizationId: params.organizationId,
-      before: { cjp_school_number: null },
-      after: { cjp_school_number: params.snapshot.cjpSchoolNumber },
-      reason: "Ingevuld bij een aanvraag om CJP-tegoed te parkeren",
-    });
+      await recordAudit({
+        actorId: bron.userId,
+        actorEmail: bron.userEmail,
+        actorRole: "klant",
+        action: "profile.cjp_number_set",
+        entityType: "profile",
+        entityId: bron.userId,
+        organizationId: params.organizationId,
+        before: { cjp_school_number: null },
+        after: { cjp_school_number: params.snapshot.cjpSchoolNumber },
+        reason: "Ingevuld bij een aanvraag om CJP-tegoed te parkeren",
+      });
+    }
   }
 
   await recordAudit({
-    actorId: params.userId,
-    actorEmail: params.userEmail,
-    actorRole: "klant",
+    actorId: bron.soort === "klantportaal" ? bron.userId : bron.adminId,
+    actorEmail: bron.soort === "klantportaal" ? bron.userEmail : bron.adminEmail,
+    actorRole: bron.soort === "klantportaal" ? "klant" : "admin",
     action: "cjp_parking.requested",
     entityType: "cjp_parking_request",
     entityId: row.id,
     organizationId: params.organizationId,
     after: {
+      bron: bron.soort,
+      namens_school: bron.soort === "beheer",
+      organisatie: organization.name,
       amount_cents: row.amount_cents,
       cjp_school_number: row.cjp_school_number,
       holder_name: row.holder_name,
       holder_email: row.holder_email,
     },
+    reason: bron.soort === "beheer" ? bron.internalNote : null,
   });
 
   return {
@@ -165,6 +188,12 @@ export async function createParkingRequest(params: {
     request: row,
     organizationName: organization.name,
   };
+}
+
+function openAanvraagMelding(soort: AanvraagBron["soort"]): string {
+  return soort === "beheer"
+    ? "Bij deze school staat al een CJP-aanvraag open. Handel die eerst af, of pas het bedrag daar aan."
+    : "Er staat al een aanvraag open. Wij nemen die eerst in behandeling. Wilt u het bedrag aanpassen? Mail ons even, dan passen wij het aan.";
 }
 
 function schoolYear(date = new Date()): string {
