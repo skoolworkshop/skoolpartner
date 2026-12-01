@@ -45,6 +45,15 @@ export async function geldigeWebhookTokens(): Promise<string[]> {
   return tokens;
 }
 
+/** Een Moneybird-fout in gewone taal, met wat je eraan doet. */
+function vertaal(error: unknown): string {
+  const tekst = error instanceof Error ? error.message : "Onbekende fout";
+  if (/No access to settings/i.test(tekst)) {
+    return "Het Moneybird-token mag geen webhooks beheren. Maak in Moneybird een nieuw API-token met de rechten Verkoopfacturen, Contacten én Instellingen, en zet dat in Vercel als MONEYBIRD_API_TOKEN.";
+  }
+  return tekst;
+}
+
 export interface WebhookStatus {
   ingesteld: boolean;
   aangemeld: boolean;
@@ -74,7 +83,7 @@ export async function webhookStatus(): Promise<WebhookStatus> {
       aangemeld: false,
       url,
       laatsteHttpStatus: null,
-      fout: error instanceof Error ? error.message : "Onbekende fout",
+      fout: vertaal(error),
     };
   }
 }
@@ -101,7 +110,7 @@ export async function meldWebhookAan(): Promise<{ ok: boolean; melding: string }
   } catch (error) {
     return {
       ok: false,
-      melding: `Moneybird weigerde het aanmelden: ${error instanceof Error ? error.message : "onbekende fout"}`,
+      melding: `Moneybird weigerde het aanmelden. ${vertaal(error)}`,
     };
   }
 

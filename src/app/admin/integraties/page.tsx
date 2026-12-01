@@ -208,7 +208,7 @@ export default async function AdminIntegrationsPage({
                         : "Nu komen facturen alleen binnen bij de synchronisatie. Met de webhook staat een factuur direct bij de klant."}
                     </p>
                     {webhook.fout ? <p className="text-sm text-danger">{webhook.fout}</p> : null}
-                    {!webhook.aangemeld && webhook.ingesteld ? (
+                    {!webhook.aangemeld && webhook.ingesteld && !webhook.fout ? (
                       <ActionForm action={meldMoneybirdWebhookAanAction} submitLabel="Webhook aanzetten" />
                     ) : null}
                     <p className="text-xs text-muted">
