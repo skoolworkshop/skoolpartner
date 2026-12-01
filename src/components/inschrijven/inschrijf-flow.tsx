@@ -932,9 +932,9 @@ export function RondeRij({
   const id = `ronde-${ronde.id}`;
 
   return (
-    <li className="flex items-center gap-3 px-4 py-2.5 sm:px-5">
-      {/* Nummer en tijd recht onder elkaar, allebei in het midden. */}
-      <label htmlFor={id} className="flex w-14 shrink-0 flex-col items-center gap-1 sm:w-20">
+    <li className="flex items-center gap-2.5 px-3 py-2.5 sm:gap-3 sm:px-5">
+      {/* Nummer en tijd naast elkaar, op één lijn met de keuze. */}
+      <label htmlFor={id} className="flex shrink-0 items-center gap-2">
         <span
           aria-hidden
           className={`inline-flex size-7 items-center justify-center rounded-full font-display text-[14px] font-bold ${
@@ -944,7 +944,7 @@ export function RondeRij({
           {nummer}
         </span>
         <span className="sr-only">{ronde.label}</span>
-        <span className="text-xs tabular-nums text-muted">{formatTime(ronde.begin)}</span>
+        <span className="text-sm font-medium tabular-nums text-muted">{formatTime(ronde.begin)}</span>
       </label>
 
       {ronde.mogelijkheden.length === 0 ? (
@@ -978,14 +978,14 @@ export function RondeRij({
           </select>
           <div
             aria-hidden
-            className={`flex min-h-12 items-center rounded-2xl border py-2.5 pr-10 pl-4 text-[15px] leading-snug peer-focus-visible:ring-2 peer-focus-visible:ring-accent ${
+            className={`flex min-h-12 items-center rounded-2xl border py-2.5 pr-8 pl-3 text-[14px] leading-snug sm:pr-10 sm:pl-4 sm:text-[15px] peer-focus-visible:ring-2 peer-focus-visible:ring-accent ${
               gekozen ? "border-success bg-white font-semibold" : "border-line bg-surface-2 text-muted"
             }`}
           >
             <span className="break-words">
               {gekozen ? `${gekozen.naam}${gekozen.label ? ` · ${gekozen.label}` : ""}` : "Kies een workshop"}
             </span>
-            <ChevronDown className="absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-muted" />
+            <ChevronDown className="absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted sm:right-3.5" />
           </div>
         </div>
       )}
