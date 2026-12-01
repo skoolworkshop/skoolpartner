@@ -311,7 +311,7 @@ export default async function OrganizationDetailPage({
                         {rij.beslisser?.email ? ` door ${rij.beslisser.email}` : ""}
                       </span>
                     </div>
-                    <dl className="mt-2 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+                    <dl className="mt-2 grid gap-y-1 text-sm">
                       <div className="flex flex-wrap gap-x-2">
                         <dt className="text-muted">Hoe</dt>
                         <dd className="font-medium">
@@ -336,7 +336,7 @@ export default async function OrganizationDetailPage({
                       </div>
                       <div className="flex flex-wrap gap-x-2">
                         <dt className="text-muted">E-mail</dt>
-                        <dd className="min-w-0 break-all font-medium">{rij.holder_email}</dd>
+                        <dd className="min-w-0 break-words font-medium">{rij.holder_email}</dd>
                       </div>
                       {rij.holder_phone ? (
                         <div className="flex flex-wrap gap-x-2">
