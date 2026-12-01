@@ -68,9 +68,9 @@ export default async function AdminLoyaltyPage() {
                   >
                     {transaction.organizations?.name ?? "—"}
                   </Link>
-                  <p className="break-all text-sm text-muted">
-                    {transaction.profiles?.full_name ?? transaction.profiles?.email ?? "Historische eigenaar"}
-                  </p>
+                  {transaction.profiles?.full_name ? (
+                    <p className="text-sm text-muted">Contactpersoon: {transaction.profiles.full_name}</p>
+                  ) : null}
                 </div>
                 <p className="shrink-0 text-right font-semibold">
                   {transaction.points > 0 ? "+" : "−"}{formatPoints(Math.abs(transaction.points))}
@@ -104,7 +104,7 @@ export default async function AdminLoyaltyPage() {
               <tr>
                 <th scope="col" className="px-5 py-2.5 font-semibold">Datum</th>
                 <th scope="col" className="px-5 py-2.5 font-semibold">Organisatie</th>
-                <th scope="col" className="px-5 py-2.5 font-semibold">Gebruiker</th>
+                <th scope="col" className="px-5 py-2.5 font-semibold">Contactpersoon</th>
                 <th scope="col" className="px-5 py-2.5 font-semibold">Omschrijving</th>
                 <th scope="col" className="px-5 py-2.5 font-semibold">Type</th>
                 <th scope="col" className="px-5 py-2.5 text-right font-semibold">Punten</th>
@@ -120,10 +120,6 @@ export default async function AdminLoyaltyPage() {
                     {formatShortDate(transaction.occurred_at)}
                   </td>
                   <td className="px-5 py-2.5">
-                    <span className="block">{transaction.profiles?.full_name ?? "—"}</span>
-                    <span className="block text-xs text-muted">{transaction.profiles?.email}</span>
-                  </td>
-                  <td className="px-5 py-2.5">
                     <Link
                       href={`/admin/organisaties/${transaction.organization_id}`}
                       className="underline underline-offset-4"
@@ -131,6 +127,7 @@ export default async function AdminLoyaltyPage() {
                       {transaction.organizations?.name ?? "—"}
                     </Link>
                   </td>
+                  <td className="px-5 py-2.5">{transaction.profiles?.full_name ?? "—"}</td>
                   <td className="px-5 py-2.5">
                     {transaction.description}
                     {transaction.reason ? (
