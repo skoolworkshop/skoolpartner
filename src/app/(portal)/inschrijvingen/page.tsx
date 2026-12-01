@@ -6,6 +6,7 @@ import { ChevronRight } from "lucide-react";
 import { PageHeader } from "@/components/portal/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody } from "@/components/ui/card";
+import { DatumBlok } from "@/components/ui/stijl";
 import { requireMember } from "@/lib/auth/session";
 import { formatDate } from "@/lib/format";
 import { getLijstGegevens } from "@/lib/inschrijving/afronden";
@@ -49,9 +50,10 @@ export default async function InschrijvingenPage() {
         {metVoortgang.map(({ dag, voortgang }) => (
           <li key={dag.id}>
             <Link href={`/inschrijvingen/${dag.id}`} className="block rounded-card focus-visible:outline-2">
-              <Card className="transition-colors hover:border-ink">
-                <CardBody className="flex items-center justify-between gap-4">
-                  <div className="min-w-0 space-y-1">
+              <Card className="transition hover:-translate-y-0.5 hover:border-accent hover:shadow-raise motion-reduce:transform-none motion-reduce:transition-none">
+                <CardBody className="flex items-center gap-4">
+                  <DatumBlok datum={dag.datum} />
+                  <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="text-lg font-semibold">{dag.naam}</h2>
                       <Badge tone={STATUS[dag.status].tone}>{STATUS[dag.status].label}</Badge>
@@ -61,12 +63,20 @@ export default async function InschrijvingenPage() {
                       {dag.locatie ? ` · ${dag.locatie}` : ""}
                     </p>
                     {voortgang && voortgang.totaal > 0 ? (
-                      <p className="text-sm">
-                        {aantalMet(voortgang.totaal - voortgang.vrijgesteld, "leerling", "leerlingen")}
-                        {" · "}
-                        {voortgang.klaar} helemaal klaar
-                        {voortgang.nogNiets > 0 ? ` · ${voortgang.nogNiets} nog niets gekozen` : ""}
-                      </p>
+                      <div className="flex items-center gap-3">
+                        <span className="block h-1.5 w-full max-w-xs overflow-hidden rounded-pill bg-surface-3" aria-hidden>
+                          <span
+                            className="block h-full rounded-pill bg-success"
+                            style={{
+                              width: `${Math.round((voortgang.klaar / Math.max(1, voortgang.totaal - voortgang.vrijgesteld)) * 100)}%`,
+                            }}
+                          />
+                        </span>
+                        <span className="shrink-0 text-sm">
+                          {voortgang.klaar} van{" "}
+                          {aantalMet(voortgang.totaal - voortgang.vrijgesteld, "leerling", "leerlingen")} klaar
+                        </span>
+                      </div>
                     ) : null}
                   </div>
                   <ChevronRight aria-hidden className="size-5 shrink-0 text-muted" />

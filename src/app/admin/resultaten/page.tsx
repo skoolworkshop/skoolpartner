@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { FolderDown } from "lucide-react";
+import { BeheerKop } from "@/components/ui/stijl";
 
 import { ActionForm } from "@/components/admin/action-form";
 import { Badge } from "@/components/ui/badge";
@@ -39,13 +40,18 @@ export default async function AdminResultsPage() {
 
   return (
     <>
-      <h1 className="mb-2 text-[30px]">Resultaten van workshops</h1>
-      <p className="mb-6 max-w-3xl text-[15px] text-muted">
+      <BeheerKop
+        bovenregel="Uitvoering"
+        titel="Resultaten van workshops"
+        uitleg={
+          <>
         Zet hier het werk klaar dat tijdens een workshop is gemaakt. Zolang een set nog concept
         is, ziet de klant niets. Bij publiceren gaat er één mail naar de contactpersoon van de
         boeking en staan de bestanden {settings.results_available_days} dagen klaar. Daarna worden
         ze echt verwijderd en blijft er nog {settings.results_notice_days} dagen een melding staan.
-      </p>
+          </>
+        }
+      />
 
       {results.length === 0 ? (
         <Card>

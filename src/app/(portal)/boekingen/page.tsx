@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
-import { CalendarDays } from "lucide-react";
+import { CalendarClock, CalendarDays, History } from "lucide-react";
 
 import { PageHeader } from "@/components/portal/page-header";
 import { BookingStatusBadge } from "@/components/portal/status-badges";
 import { WorkshopThumb } from "@/components/portal/workshop-photo";
 import { ButtonLink } from "@/components/ui/button";
-import { Card, CardHeader } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
+import { Kerncijfer, Kerncijfers } from "@/components/ui/stijl";
+import { Tabbladen } from "@/components/ui/tabbladen";
 import { EmptyState } from "@/components/ui/feedback";
 import { requireMember } from "@/lib/auth/session";
 import { formatDate, formatDuration, formatTime, relativeDay } from "@/lib/format";
@@ -29,7 +31,7 @@ function BookingRowItem({
       : null;
 
   return (
-    <li className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+    <li className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-surface-2 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-start gap-4">
         <WorkshopThumb workshopName={booking.workshop_name} images={images} />
         <div className="min-w-0">
@@ -88,12 +90,26 @@ export default async function BookingsPage() {
         }
       />
 
-      <div className="space-y-5">
-        <Card>
-          <CardHeader
-            title="Aankomende workshops"
-            description="Alleen workshops waarvan de datum definitief is bevestigd."
-          />
+      <Kerncijfers kolommen={3} className="mb-5">
+        <Kerncijfer label="Aankomende workshops" waarde={String(upcoming.length)} icon={CalendarDays} />
+        <Kerncijfer
+          label="Eerstvolgende"
+          waarde={upcoming[0] ? relativeDay(upcoming[0].scheduled_date) : "Nog niets"}
+          toelichting={upcoming[0]?.workshop_name}
+          icon={CalendarClock}
+        />
+        <Kerncijfer label="Eerdere boekingen" waarde={String(past.length)} icon={History} />
+      </Kerncijfers>
+
+      <Tabbladen
+        label="Boekingen"
+        tabs={[
+          {
+            sleutel: "aankomend",
+            label: "Aankomend",
+            teller: upcoming.length,
+            inhoud: (
+              <Card className="overflow-hidden">
           {upcoming.length > 0 ? (
             <ul className="divide-y divide-line-soft">
               {upcoming.map((booking) => (
@@ -116,10 +132,15 @@ export default async function BookingsPage() {
               }
             />
           )}
-        </Card>
-
-        <Card>
-          <CardHeader title="Eerdere boekingen" />
+              </Card>
+            ),
+          },
+          {
+            sleutel: "eerder",
+            label: "Eerder",
+            teller: past.length,
+            inhoud: (
+              <Card className="overflow-hidden">
           {past.length > 0 ? (
             <ul className="divide-y divide-line-soft">
               {past.map((booking) => (
@@ -137,8 +158,11 @@ export default async function BookingsPage() {
               description="SkoolPartner toont boekingen vanaf de start van het portaal. Oudere workshops staan hier niet automatisch bij."
             />
           )}
-        </Card>
-      </div>
+              </Card>
+            ),
+          },
+        ]}
+      />
     </>
   );
 }

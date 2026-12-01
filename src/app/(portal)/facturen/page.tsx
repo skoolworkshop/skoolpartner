@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { Download, FileText } from "lucide-react";
+import { CheckCircle2, Download, FileText, Wallet } from "lucide-react";
 
 import { PageHeader } from "@/components/portal/page-header";
 import { InvoiceStatusBadge } from "@/components/portal/status-badges";
 import { Card } from "@/components/ui/card";
+import { Kerncijfer, Kerncijfers } from "@/components/ui/stijl";
 import { EmptyState } from "@/components/ui/feedback";
 import { requireMember } from "@/lib/auth/session";
 import { formatEuroCents, formatShortDate } from "@/lib/format";
@@ -15,6 +16,14 @@ export default async function InvoicesPage() {
   const session = await requireMember();
   const invoices = await getInvoices(session.activeOrganizationId);
 
+  // Wat er nog open staat. Een concept of een oninbare factuur telt niet mee.
+  const open = invoices.filter(
+    (invoice) => !invoice.fully_paid && invoice.state !== "draft" && invoice.state !== "uncollectible",
+  );
+  const openBedrag = open.reduce((som, invoice) => som + (invoice.total_unpaid_cents ?? 0), 0);
+  const openAantal = open.length;
+  const betaald = invoices.filter((invoice) => invoice.fully_paid || invoice.state === "paid").length;
+
   return (
     <>
       <PageHeader
@@ -25,13 +34,21 @@ export default async function InvoicesPage() {
         description="Alle facturen van uw organisatie. U ziet uitsluitend facturen van de organisatie waarvoor u geautoriseerd bent."
       />
 
-      <Card>
+      {invoices.length > 0 ? (
+        <Kerncijfers kolommen={3} className="mb-5">
+          <Kerncijfer label="Nog te betalen" waarde={formatEuroCents(openBedrag)} icon={Wallet} />
+          <Kerncijfer label={openAantal === 1 ? "factuur staat open" : "facturen staan open"} waarde={String(openAantal)} icon={FileText} />
+          <Kerncijfer label="Betaald" waarde={String(betaald)} icon={CheckCircle2} />
+        </Kerncijfers>
+      ) : null}
+
+      <Card className="overflow-hidden">
         {invoices.length > 0 ? (
           <ul className="divide-y divide-line-soft">
             {invoices.map((invoice) => (
               <li
                 key={invoice.id}
-                className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-surface-2 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0">
                   <p className="font-display text-[17px]">

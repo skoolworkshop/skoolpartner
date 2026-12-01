@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BeheerKop, Kerncijfer, Kerncijfers } from "@/components/ui/stijl";
+import { Hourglass, Lock, Sparkles, TimerOff } from "lucide-react";
 
 import { ActionForm } from "@/components/admin/action-form";
 import { LoyaltyStatusBadge, loyaltyTypeLabel } from "@/components/portal/status-badges";
@@ -34,27 +36,23 @@ export default async function AdminLoyaltyPage() {
 
   return (
     <>
-      <h1 className="mb-2 text-[30px]">SkoolPoints</h1>
-      <p className="mb-6 max-w-3xl text-[15px] text-muted">
+      <BeheerKop
+        bovenregel="SkoolPartner"
+        titel="SkoolPoints"
+        uitleg={
+          <>
         De volledige ledger. Saldi worden altijd hieruit berekend, nooit uit een los veld.
         Terugdraaien laat de oorspronkelijke regel staan en voegt een tegenboeking toe.
-      </p>
+          </>
+        }
+      />
 
-      <div className="mb-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          { label: "Beschikbaar", value: totals.availablePoints },
-          { label: "In behandeling", value: totals.pendingPoints },
-          { label: "Gereserveerd", value: totals.reservedPoints },
-          { label: "Verlopen", value: totals.expiredPoints },
-        ].map((tile) => (
-          <Card key={tile.label}>
-            <div className="px-5 py-4">
-              <p className="text-sm text-muted">{tile.label}</p>
-              <p className="mt-1 font-display text-2xl">{formatPoints(tile.value)}</p>
-            </div>
-          </Card>
-        ))}
-      </div>
+      <Kerncijfers className="mb-5">
+        <Kerncijfer label="Beschikbaar" waarde={formatPoints(totals.availablePoints)} icon={Sparkles} />
+        <Kerncijfer label="In behandeling" waarde={formatPoints(totals.pendingPoints)} icon={Hourglass} />
+        <Kerncijfer label="Gereserveerd" waarde={formatPoints(totals.reservedPoints)} icon={Lock} />
+        <Kerncijfer label="Verlopen" waarde={formatPoints(totals.expiredPoints)} icon={TimerOff} />
+      </Kerncijfers>
 
       <Card>
         <CardHeader title={`${transactions.length} transacties`} />

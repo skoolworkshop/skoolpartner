@@ -3,12 +3,12 @@ import Link from "next/link";
 
 import { ActionForm } from "@/components/admin/action-form";
 import { StatusBadge } from "@/components/admin/inschrijving-badges";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { Card, CardBody } from "@/components/ui/card";
+import { BeheerKop, DatumBlok } from "@/components/ui/stijl";
 import { EmptyState } from "@/components/ui/feedback";
 import { Field, Input, Select } from "@/components/ui/form";
 import { requireAdmin } from "@/lib/auth/session";
 import { listOrganizations } from "@/lib/admin/queries";
-import { formatShortDate } from "@/lib/format";
 import { getInschrijfdagen } from "@/lib/inschrijving/dagen";
 import { aantalMet, woorden } from "@/lib/inschrijving/regels";
 import { maakDagAction } from "@/app/admin/inschrijvingen/actions";
@@ -24,12 +24,11 @@ export default async function InschrijvingenPage() {
 
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[30px]">Inschrijvingen</h1>
-        <span className="text-sm text-muted">
-          {dagen.length} {dagen.length === 1 ? "dag" : "dagen"}
-        </span>
-      </div>
+      <BeheerKop
+        bovenregel="Inschrijvingen"
+        titel="Inschrijfdagen"
+        uitleg={`${dagen.length} ${dagen.length === 1 ? "dag" : "dagen"}, waarvan ${lopend.length} lopend.`}
+      />
 
       <Card className="mb-6">
         <details>
@@ -93,19 +92,23 @@ export default async function InschrijvingenPage() {
                 const taal = woorden(dag.audience);
                 return (
                   <Link key={dag.id} href={`/admin/inschrijvingen/${dag.id}`} className="block">
-                    <Card className="transition-colors hover:border-line">
-                      <CardHeader
-                        title={dag.naam}
-                        description={`${dag.organisatieNaam} · ${formatShortDate(dag.datum)}${
-                          dag.locatie ? ` · ${dag.locatie}` : ""
-                        }`}
-                        action={<StatusBadge status={dag.status} />}
-                      />
-                      <CardBody className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
-                        <span>{aantalMet(dag.aantalRondes, "ronde", "rondes")}</span>
-                        <span>{aantalMet(dag.aantalWorkshops, "workshop", "workshops")}</span>
-                        <span>{aantalMet(dag.aantalGroepen, taal.groep, taal.groepen)}</span>
-                        <span>{aantalMet(dag.aantalDeelnemers, taal.deelnemer, taal.deelnemers)}</span>
+                    <Card className="transition hover:-translate-y-0.5 hover:border-accent hover:shadow-raise motion-reduce:transform-none motion-reduce:transition-none">
+                      <CardBody className="flex items-center gap-4">
+                        <DatumBlok datum={dag.datum} />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-semibold">{dag.organisatieNaam}</p>
+                          <p className="truncate text-sm text-muted">
+                            {dag.naam}
+                            {dag.locatie ? ` · ${dag.locatie}` : ""}
+                          </p>
+                          <p className="mt-1 flex flex-wrap gap-x-4 text-sm text-muted">
+                            <span>{aantalMet(dag.aantalDeelnemers, taal.deelnemer, taal.deelnemers)}</span>
+                            <span>{aantalMet(dag.aantalGroepen, taal.groep, taal.groepen)}</span>
+                            <span>{aantalMet(dag.aantalRondes, "ronde", "rondes")}</span>
+                            <span>{aantalMet(dag.aantalWorkshops, "workshop", "workshops")}</span>
+                          </p>
+                        </div>
+                        <StatusBadge status={dag.status} />
                       </CardBody>
                     </Card>
                   </Link>

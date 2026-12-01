@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { ActionForm } from "@/components/admin/action-form";
+import { BeheerKop } from "@/components/ui/stijl";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Alert } from "@/components/ui/feedback";
 import { Input, Select, Textarea } from "@/components/ui/form";
@@ -44,12 +45,17 @@ export default async function AdminSettingsPage() {
 
   return (
     <>
-      <h1 className="mb-2 text-[30px]">Instellingen</h1>
-      <p className="mb-6 max-w-3xl text-[15px] text-muted">
+      <BeheerKop
+        bovenregel="Systeem"
+        titel="Instellingen"
+        uitleg={
+          <>
         Alle bedrijfsregels van SkoolPartner staan hier. Een wijziging geldt alleen voor nieuwe
         transacties: bestaande punten behouden de waarde die gold op het moment van toekennen, dus
         de historie blijft kloppen.
-      </p>
+          </>
+        }
+      />
 
       {settings.length === 0 ? (
         <Alert tone="warning" title="Nog geen instellingen gevonden">

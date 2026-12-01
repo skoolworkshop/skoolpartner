@@ -16,12 +16,13 @@ import {
 } from "lucide-react";
 
 import { StatusBadge } from "@/components/admin/inschrijving-badges";
+import { DatumBlok, Kerncijfer, Kerncijfers } from "@/components/ui/stijl";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Alert } from "@/components/ui/feedback";
 import { requireAdmin } from "@/lib/auth/session";
 import { hasServiceRole, serverEnv } from "@/lib/env";
 import { getAdminOverview, getKomendeWorkshops } from "@/lib/admin/queries";
-import { formatDateTime, formatEuroCents, formatShortDate } from "@/lib/format";
+import { formatDateTime, formatEuroCents } from "@/lib/format";
 import { daysUntil, greetingForTime } from "@/lib/greeting";
 import { getInschrijfdagen } from "@/lib/inschrijving/dagen";
 import { getSyncStates } from "@/lib/integrations/sync-state";
@@ -67,34 +68,6 @@ function ActieRegel({ actie }: { actie: Actie }) {
         />
       </Link>
     </li>
-  );
-}
-
-/** Een totaal onderaan: wit icoon in een oranje rondje, zwart bij aanwijzen. */
-function Totaal({
-  label,
-  waarde,
-  href,
-  icon: Icon,
-}: {
-  label: string;
-  waarde: string;
-  href: string;
-  icon: LucideIcon;
-}) {
-  return (
-    <Link
-      href={href}
-      className="group flex items-center gap-4 rounded-card border border-line-soft bg-white p-5 shadow-card transition hover:-translate-y-0.5 hover:border-accent hover:shadow-raise motion-reduce:transform-none motion-reduce:transition-none"
-    >
-      <span className="grid size-11 shrink-0 place-items-center rounded-pill bg-accent text-white transition-colors group-hover:bg-ink motion-reduce:transition-none">
-        <Icon aria-hidden className="size-5" />
-      </span>
-      <span className="min-w-0">
-        <span className="block font-display text-[26px] leading-none tabular-nums">{waarde}</span>
-        <span className="mt-1 block text-sm text-muted">{label}</span>
-      </span>
-    </Link>
   );
 }
 
@@ -318,37 +291,18 @@ export default async function AdminHome() {
       </div>
 
       <h2 className="mb-3 text-[22px]">Alle klanten</h2>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Totaal label="Organisaties" waarde={String(overview.organizations)} href="/admin/organisaties" icon={Building2} />
-        <Totaal label="Gebruikers" waarde={String(overview.users)} href="/admin/gebruikers" icon={Users} />
-        <Totaal label="Boekingen" waarde={String(overview.bookings)} href="/admin/boekingen" icon={CalendarDays} />
-        <Totaal
+      <Kerncijfers>
+        <Kerncijfer label="Organisaties" waarde={String(overview.organizations)} href="/admin/organisaties" icon={Building2} />
+        <Kerncijfer label="Gebruikers" waarde={String(overview.users)} href="/admin/gebruikers" icon={Users} />
+        <Kerncijfer label="Boekingen" waarde={String(overview.bookings)} href="/admin/boekingen" icon={CalendarDays} />
+        <Kerncijfer
           label="Geparkeerd CJP-tegoed"
           waarde={formatEuroCents(overview.cjpCreditCents)}
           href="/admin/cjp-tegoed"
           icon={Wallet}
         />
-      </div>
+      </Kerncijfers>
     </>
-  );
-}
-
-/** Dag en maand als een klein kalenderblaadje. */
-function DatumBlok({ datum }: { datum: string | null }) {
-  if (!datum) {
-    return <span className="grid size-12 shrink-0 place-items-center rounded-card bg-surface-3 text-xs text-muted">?</span>;
-  }
-  const moment = new Date(`${datum}T12:00:00`);
-  return (
-    <span
-      className="flex size-12 shrink-0 flex-col items-center justify-center rounded-card bg-ink text-white"
-      title={formatShortDate(datum)}
-    >
-      <span className="font-display text-lg leading-none">{moment.getDate()}</span>
-      <span className="mt-0.5 text-[11px] font-semibold uppercase tracking-wide text-accent">
-        {moment.toLocaleDateString("nl-NL", { month: "short" }).replace(".", "")}
-      </span>
-    </span>
   );
 }
 

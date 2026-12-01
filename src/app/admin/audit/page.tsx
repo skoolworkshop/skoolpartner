@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { Card, CardHeader } from "@/components/ui/card";
+import { BeheerKop } from "@/components/ui/stijl";
 import { requireAdmin } from "@/lib/auth/session";
 import { listAuditLogs } from "@/lib/admin/queries";
 import { formatDateTime } from "@/lib/format";
@@ -14,11 +15,16 @@ export default async function AdminAuditPage() {
 
   return (
     <>
-      <h1 className="mb-2 text-[30px]">Audit log</h1>
-      <p className="mb-6 max-w-3xl text-[15px] text-muted">
+      <BeheerKop
+        bovenregel="Systeem"
+        titel="Audit log"
+        uitleg={
+          <>
         Alle belangrijke handelingen worden hier vastgelegd: puntencorrecties, goedgekeurde
         boekingen, gewijzigde instellingen en koppelingen van gebruikers aan organisaties.
-      </p>
+          </>
+        }
+      />
 
       <Card>
         <CardHeader title={`Laatste ${logs.length} handelingen`} />

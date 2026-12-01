@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BeheerKop } from "@/components/ui/stijl";
 
 import { ActionForm } from "@/components/admin/action-form";
 import { RedemptionStatusBadge } from "@/components/portal/status-badges";
@@ -37,12 +38,17 @@ export default async function AdminRedemptionsPage() {
 
   return (
     <>
-      <h1 className="mb-2 text-[30px]">Inwisselverzoeken</h1>
-      <p className="mb-6 max-w-3xl text-[15px] text-muted">
+      <BeheerKop
+        bovenregel="SkoolPartner"
+        titel="Inwisselverzoeken"
+        uitleg={
+          <>
         Bij een openstaand verzoek zijn de punten gereserveerd, maar nog niet afgeschreven. Zet het
         verzoek op verwerkt zodra de korting daadwerkelijk op de factuur staat, en vul dan het
         factuurnummer in. Wijst u af, dan komen de punten automatisch weer vrij.
-      </p>
+          </>
+        }
+      />
 
       {open.length > 0 ? (
         <h2 className="mb-3 text-[22px]">Openstaand ({open.length})</h2>

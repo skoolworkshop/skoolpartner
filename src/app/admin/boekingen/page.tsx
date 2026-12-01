@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BeheerKop } from "@/components/ui/stijl";
 
 import { Badge } from "@/components/ui/badge";
 import { BookingStatusBadge } from "@/components/portal/status-badges";
@@ -44,7 +45,7 @@ export default async function AdminBookingsPage({
 
   return (
     <>
-      <h1 className="mb-6 text-[30px]">Boekingen</h1>
+      <BeheerKop bovenregel="Uitvoering" titel="Boekingen" />
 
       <Card>
         <CardHeader

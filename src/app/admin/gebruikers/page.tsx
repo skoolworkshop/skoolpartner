@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { UserCheck } from "lucide-react";
+import { BeheerKop } from "@/components/ui/stijl";
 
 import { ActionForm } from "@/components/admin/action-form";
 import { Badge } from "@/components/ui/badge";
@@ -45,7 +46,7 @@ export default async function AdminUsersPage({
 
   return (
     <>
-      <h1 className="mb-6 text-[30px]">Gebruikers</h1>
+      <BeheerKop bovenregel="Klantportaal" titel="Gebruikers" />
 
       <div className="space-y-5">
         <Card>

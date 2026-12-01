@@ -4,7 +4,9 @@ import Link from "next/link";
 import { ActionForm } from "@/components/admin/action-form";
 import { CjpParkingStatusBadge } from "@/components/portal/status-badges";
 import { ButtonLink } from "@/components/ui/button";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { Card, CardHeader } from "@/components/ui/card";
+import { BeheerKop, Kerncijfer, Kerncijfers } from "@/components/ui/stijl";
+import { Gift, Inbox, Wallet } from "lucide-react";
 import { Alert } from "@/components/ui/feedback";
 import { Field, Input, Select } from "@/components/ui/form";
 import { requireAdmin } from "@/lib/auth/session";
@@ -52,19 +54,20 @@ export default async function AdminCjpPage({
 
   return (
     <>
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[30px]">CJP-tegoed</h1>
-        <ButtonLink href="/admin/cjp-tegoed/nieuw">CJP-tegoed bijschrijven</ButtonLink>
-      </div>
-      <p className="mb-6 max-w-3xl text-[15px] text-muted">
-        Scholen parkeren hier hun resterende CJP-budget als geldtegoed bij Skool Workshop. Dat
-        tegoed is een bedrag in euro&apos;s en staat helemaal los van SkoolPoints: het wordt nooit
-        omgerekend naar punten. Zodra u een aanvraag bevestigt, wordt het bedrag bijgeschreven
-        {settings.cjp_bonus_enabled
-          ? ` en krijgt de school eenmalig ${formatPoints(settings.cjp_bonus_points)} SkoolPoints als bonus`
-          : ""}
-        . Er gaat niets automatisch naar Moneybird.
-      </p>
+      <BeheerKop
+        bovenregel="SkoolPartner"
+        titel="CJP-tegoed"
+        actie={<ButtonLink href="/admin/cjp-tegoed/nieuw">CJP-tegoed bijschrijven</ButtonLink>}
+        uitleg={
+          <>
+            Geparkeerd CJP-budget van scholen, als geldtegoed in euro&apos;s. Los van SkoolPoints, en er gaat
+            niets automatisch naar Moneybird.
+            {settings.cjp_bonus_enabled
+              ? ` Bij de eerste keer krijgt een school ${formatPoints(settings.cjp_bonus_points)} SkoolPoints als bonus.`
+              : ""}
+          </>
+        }
+      />
 
       {nieuw ? (
         <Alert tone="success" title="Tegoed bijgeschreven" className="mb-6">
@@ -80,37 +83,30 @@ export default async function AdminCjpPage({
       ) : null}
 
       {/* Wat staat er in totaal */}
-      <div className="mb-7 grid gap-4 sm:grid-cols-3">
-        <Card>
-          <CardBody>
-            <p className="text-sm text-muted">Openstaand tegoed</p>
-            <p className="mt-0.5 font-display text-2xl">{formatEuroCents(openstaand)}</p>
-            <p className="text-sm text-muted">Bij {saldi.length} organisaties</p>
-          </CardBody>
-        </Card>
-        <Card>
-          <CardBody>
-            <p className="text-sm text-muted">Te behandelen</p>
-            <p className="mt-0.5 font-display text-2xl">
-              {aanvragen.filter((a) => a.status === "requested" || a.status === "in_review").length}
-            </p>
-            <p className="text-sm text-muted">Aangevraagd of in behandeling</p>
-          </CardBody>
-        </Card>
-        <Card>
-          <CardBody>
-            <p className="text-sm text-muted">Bonus</p>
-            <p className="mt-0.5 font-display text-2xl">
-              {settings.cjp_bonus_enabled ? formatPoints(settings.cjp_bonus_points) : "Uit"}
-            </p>
-            <p className="text-sm text-muted">
-              {settings.cjp_bonus_enabled
-                ? `Eenmalig per organisatie, vanaf ${formatEuroCents(settings.cjp_bonus_minimum_amount_cents)}`
-                : "Staat uit bij de instellingen"}
-            </p>
-          </CardBody>
-        </Card>
-      </div>
+      <Kerncijfers kolommen={3} className="mb-7">
+        <Kerncijfer
+          label="Openstaand tegoed"
+          waarde={formatEuroCents(openstaand)}
+          toelichting={`Bij ${saldi.length} ${saldi.length === 1 ? "organisatie" : "organisaties"}`}
+          icon={Wallet}
+        />
+        <Kerncijfer
+          label="Te behandelen"
+          waarde={String(aanvragen.filter((a) => a.status === "requested" || a.status === "in_review").length)}
+          toelichting="Aangevraagd of in behandeling"
+          icon={Inbox}
+        />
+        <Kerncijfer
+          label="Bonus"
+          waarde={settings.cjp_bonus_enabled ? formatPoints(settings.cjp_bonus_points) : "Uit"}
+          toelichting={
+            settings.cjp_bonus_enabled
+              ? `Eenmalig per organisatie, vanaf ${formatEuroCents(settings.cjp_bonus_minimum_amount_cents)}`
+              : "Staat uit bij de instellingen"
+          }
+          icon={Gift}
+        />
+      </Kerncijfers>
 
       {/* Aanvragen per status */}
       {perStatus.map(({ status, rijen }) =>

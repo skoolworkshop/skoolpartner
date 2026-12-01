@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { ActionForm } from "@/components/admin/action-form";
+import { BeheerKop } from "@/components/ui/stijl";
 import {
   GmailApartAdresUitleg,
   GmailIdentityRows,
@@ -54,7 +55,7 @@ export default async function AdminIntegrationsPage({
 
   return (
     <>
-      <h1 className="mb-6 text-[30px]">Integraties</h1>
+      <BeheerKop bovenregel="Systeem" titel="Integraties" />
 
       {/*
         Zonder CRON_SECRET weigeren alle geplande taken: geen nachtelijke

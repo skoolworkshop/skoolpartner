@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { CheckCircle2 } from "lucide-react";
+import { BeheerKop } from "@/components/ui/stijl";
 
 import { ActionForm } from "@/components/admin/action-form";
 import { Badge } from "@/components/ui/badge";
@@ -42,7 +43,7 @@ export default async function ReviewQueuePage() {
   if (queue.length === 0) {
     return (
       <>
-        <h1 className="mb-6 text-[30px]">Controle nodig</h1>
+        <BeheerKop bovenregel="Uitvoering" titel="Controle nodig" />
         <Card>
           <EmptyState
             icon={CheckCircle2}
@@ -56,11 +57,16 @@ export default async function ReviewQueuePage() {
 
   return (
     <>
-      <h1 className="mb-2 text-[30px]">Controle nodig</h1>
-      <p className="mb-6 max-w-3xl text-[15px] text-muted">
+      <BeheerKop
+        bovenregel="Uitvoering"
+        titel="Controle nodig"
+        uitleg={
+          <>
         Deze e-mails konden niet met voldoende zekerheid automatisch worden verwerkt. Controleer de
         gegevens en keur ze goed of wijs ze af. Punten worden pas toegekend na goedkeuring.
-      </p>
+          </>
+        }
+      />
 
       <div className="space-y-5">
         {queue.map((rawSource) => {
