@@ -102,6 +102,21 @@ export async function listParkingRequests(filter?: "open" | "all") {
   return (data ?? []) as unknown as AdminParkingRequest[];
 }
 
+/** De bevestigde CJP-bedragen van één school, nieuwste eerst. */
+export async function listConfirmedParkingForOrganization(organizationId: string) {
+  const supabase = createServiceSupabase();
+  const { data } = await supabase
+    .from("cjp_parking_requests")
+    .select(
+      "*, organizations(id, name, cjp_school_number), beslisser:profiles!cjp_parking_requests_decided_by_fkey(email, full_name)",
+    )
+    .eq("organization_id", organizationId)
+    .eq("status", "confirmed")
+    .order("decided_at", { ascending: false })
+    .limit(50);
+  return (data ?? []) as unknown as AdminParkingRequest[];
+}
+
 export async function getParkingRequestForAdmin(id: string) {
   const supabase = createServiceSupabase();
   const { data } = await supabase

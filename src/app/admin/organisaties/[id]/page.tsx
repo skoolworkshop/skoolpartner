@@ -15,6 +15,7 @@ import {
   getCreditBalanceForAdmin,
   getCreditTransactionsForAdmin,
   listBookingsForSpending,
+  listConfirmedParkingForOrganization,
 } from "@/lib/tegoed/queries";
 import { CREDIT_TYPE_LABELS } from "@/lib/tegoed/regels";
 import { formatDate, formatEuroCents, formatPoints, formatShortDate } from "@/lib/format";
@@ -56,11 +57,12 @@ export default async function OrganizationDetailPage({
   const detail = await getOrganizationDetail(id);
   if (!detail) notFound();
 
-  const [settings, tegoed, tegoedMutaties, boekingenVoorTegoed] = await Promise.all([
+  const [settings, tegoed, tegoedMutaties, boekingenVoorTegoed, bijgeschreven] = await Promise.all([
     getSettings(),
     getCreditBalanceForAdmin(id),
     getCreditTransactionsForAdmin(id, 25),
     listBookingsForSpending(id),
+    listConfirmedParkingForOrganization(id),
   ]);
   const members = detail.members as unknown as MemberRow[];
   const mbContacten = detail.moneybirdContacts as unknown as {
@@ -295,6 +297,64 @@ export default async function OrganizationDetailPage({
                 </dd>
               </div>
             </dl>
+
+            {/* Wat er is bijgeschreven, met de gegevens van toen. */}
+            {bijgeschreven.length > 0 ? (
+              <div className="mt-5 space-y-3 border-t border-line-soft pt-5">
+                <h3 className="text-base font-semibold">Bijgeschreven</h3>
+                {bijgeschreven.map((rij) => (
+                  <div key={rij.id} className="rounded-card border border-line-soft px-4 py-3">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span className="font-display text-lg">{formatEuroCents(rij.amount_cents)}</span>
+                      <span className="text-sm text-muted">
+                        {formatShortDate(rij.decided_at ?? rij.updated_at)}
+                        {rij.beslisser?.email ? ` door ${rij.beslisser.email}` : ""}
+                      </span>
+                    </div>
+                    <dl className="mt-2 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+                      <div className="flex flex-wrap gap-x-2">
+                        <dt className="text-muted">Hoe</dt>
+                        <dd className="font-medium">
+                          {rij.source === "beheer" ? "Door Skool Workshop ingevoerd" : "Via het klantportaal"}
+                        </dd>
+                      </div>
+                      <div className="flex flex-wrap gap-x-2">
+                        <dt className="text-muted">Schooljaar</dt>
+                        <dd className="font-medium">{rij.school_year}</dd>
+                      </div>
+                      <div className="flex flex-wrap gap-x-2">
+                        <dt className="text-muted">CJP-schoolnummer</dt>
+                        <dd className="font-medium">{rij.cjp_school_number}</dd>
+                      </div>
+                      <div className="flex flex-wrap gap-x-2">
+                        <dt className="text-muted">Bonuspunten</dt>
+                        <dd className="font-medium">{rij.bonus_transaction_id ? "toegekend" : "niet toegekend"}</dd>
+                      </div>
+                      <div className="flex flex-wrap gap-x-2">
+                        <dt className="text-muted">Budgethouder</dt>
+                        <dd className="font-medium">{rij.holder_name}</dd>
+                      </div>
+                      <div className="flex flex-wrap gap-x-2">
+                        <dt className="text-muted">E-mail</dt>
+                        <dd className="min-w-0 break-all font-medium">{rij.holder_email}</dd>
+                      </div>
+                      {rij.holder_phone ? (
+                        <div className="flex flex-wrap gap-x-2">
+                          <dt className="text-muted">Telefoon</dt>
+                          <dd className="font-medium">{rij.holder_phone}</dd>
+                        </div>
+                      ) : null}
+                    </dl>
+                    {rij.internal_note ? (
+                      <p className="mt-2 text-sm text-muted">Interne notitie: {rij.internal_note}</p>
+                    ) : null}
+                    {rij.decision_note ? (
+                      <p className="mt-1 text-sm text-muted">Notitie: {rij.decision_note}</p>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            ) : null}
 
             {/*
               Afboeken op een workshop. Er staat geen minimum of maximum in

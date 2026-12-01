@@ -39,10 +39,14 @@ export default async function AdminCjpPage({
     getSettingsWithServiceRole(),
   ]);
 
-  const perStatus = PARKING_STATUS_ORDER.map((status) => ({
+  // Bevestigde bedragen staan niet hier maar bij de school zelf: deze pagina
+  // laat alleen zien wat er nog te doen is, plus het tegoed per school.
+  const perStatus = PARKING_STATUS_ORDER.filter((status) => status !== "confirmed").map((status) => ({
     status,
     rijen: aanvragen.filter((a) => a.status === status),
   }));
+
+  const nieuw = bijgeschreven ? aanvragen.find((a) => a.id === bijgeschreven) : undefined;
 
   const openstaand = saldi.reduce((som, rij) => som + rij.available_cents, 0);
 
@@ -62,9 +66,16 @@ export default async function AdminCjpPage({
         . Er gaat niets automatisch naar Moneybird.
       </p>
 
-      {bijgeschreven && aanvragen.some((a) => a.id === bijgeschreven) ? (
+      {nieuw ? (
         <Alert tone="success" title="Tegoed bijgeschreven" className="mb-6">
-          Het staat meteen bij de school. Afboeken doe je bij de school zelf.
+          {formatEuroCents(nieuw.amount_cents)} staat nu bij{" "}
+          <Link
+            href={`/admin/organisaties/${nieuw.organization_id}#cjp-tegoed`}
+            className="font-semibold underline underline-offset-4"
+          >
+            {nieuw.organizations?.name ?? nieuw.school_name}
+          </Link>
+          . Daar zie je de gegevens en boek je af.
         </Alert>
       ) : null}
 
@@ -264,9 +275,9 @@ export default async function AdminCjpPage({
         )
       )}
 
-      {aanvragen.length === 0 ? (
+      {perStatus.every(({ rijen }) => rijen.length === 0) ? (
         <Card className="mb-8">
-          <div className="px-5 py-10 text-center text-muted">Nog geen aanvragen.</div>
+          <div className="px-5 py-10 text-center text-muted">Er staat niets te behandelen.</div>
         </Card>
       ) : null}
 
