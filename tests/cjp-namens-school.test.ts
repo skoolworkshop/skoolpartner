@@ -423,6 +423,51 @@ describe("bevestigen", () => {
   });
 });
 
+describe("een locatie zonder contactpersoon", () => {
+  it("krijgt het tegoed, en de bonus blijft bewaard tot er iemand meedoet", async () => {
+    // West heeft nog geen contactpersoon en dus nog geen deelname aan
+    // SkoolPartner. Skool Workshop kan wel een aanvraag namens West doen.
+    const open = await een<{ id: string }>(
+      "select id from public.cjp_parking_requests where organization_id = $1 and status = 'requested'",
+      [west],
+    );
+    const uitkomst = await confirmParkingRequest({
+      requestId: open.id,
+      actorId: beheerder,
+      actorEmail: "beheer@skoolworkshop.test",
+      note: null,
+    });
+    expect(uitkomst.ok).toBe(true);
+    expect(await aantal("select coalesce(sum(amount_cents), 0)::int as n from public.cjp_credit_transactions where organization_id = $1", [west])).toBe(150000);
+    expect(await aantal("select count(*)::int as n from public.loyalty_transactions where organization_id = $1", [west])).toBe(0);
+    // De eenmalige bonus is niet opgebruikt zonder dat er punten bij kwamen.
+    expect(await aantal("select count(*)::int as n from public.cjp_bonus_awards where organization_id = $1", [west])).toBe(0);
+  });
+
+  it("krijgt de bonus alsnog bij de volgende aanvraag, zodra er een contactpersoon is", async () => {
+    const carla = await gebruiker("carla@west.test", "Carla West");
+    await lid(west, carla);
+    const snapshot = {
+      schoolName: "De Linde, locatie West",
+      cjpSchoolNumber: "CJP-33333",
+      holderName: "Carla West",
+      holderEmail: "carla@west.test",
+      holderPhone: null,
+      amountCents: 100000,
+    };
+    const nieuw = await createParkingRequest({
+      organizationId: west,
+      snapshot,
+      bron: { soort: "beheer", adminId: beheerder, adminEmail: "beheer@skoolworkshop.test", internalNote: null },
+    });
+    expect(nieuw.ok).toBe(true);
+    await confirmParkingRequest({ requestId: nieuw.request!.id, actorId: beheerder, actorEmail: "beheer@skoolworkshop.test", note: null });
+
+    expect(await aantal("select count(*)::int as n from public.loyalty_transactions where organization_id = $1 and type = 'cjp_bonus'", [west])).toBe(1);
+    expect(await aantal("select count(*)::int as n from public.cjp_bonus_awards where organization_id = $1", [west])).toBe(1);
+  });
+});
+
 describe("wat een school van een andere school ziet", () => {
   it("ziet alleen de eigen aanvragen", async () => {
     const rijen = await als(anna, () =>
