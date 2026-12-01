@@ -110,11 +110,8 @@ export function IndelingOverzicht({
                         <td className="px-5 py-2 font-medium">{regel.naam}</td>
                         {regel.perRonde.map((tekst, positie) => (
                           <td key={klas.rondes[positie]?.id ?? positie} className="px-3 py-2">
-                            {tekst === "Nog niet ingedeeld" ? (
-                              <span className="text-muted">{tekst}</span>
-                            ) : (
-                              tekst
-                            )}
+                            {/* Nog niets gekozen: het vak blijft leeg, net als op de lijst. */}
+                            {tekst === "Nog niet ingedeeld" ? null : tekst}
                           </td>
                         ))}
                       </tr>
