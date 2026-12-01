@@ -4,8 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireAdmin } from "@/lib/auth/session";
-import { getSettingsWithServiceRole } from "@/lib/settings";
-import { createParkingRequest } from "@/lib/tegoed/mutations";
+import { confirmParkingRequest, createParkingRequest } from "@/lib/tegoed/mutations";
 import { validateParkingInput, type ParkingInput } from "@/lib/tegoed/regels";
 
 export interface NamensSchoolState {
@@ -15,21 +14,20 @@ export interface NamensSchoolState {
 }
 
 /**
- * Een CJP-aanvraag invoeren namens een school.
+ * CJP-tegoed bijschrijven namens een school.
  *
  * Dezelfde controles en dezelfde opslag als wanneer de school het zelf doet;
- * alleen staat er bij dat Skool Workshop hem heeft aangemaakt, met een
- * eventuele interne notitie. De aanvraag begint op Aangevraagd en wordt
- * daarna op de gewone manier bevestigd. Er gaat geen interne melding uit,
- * want Skool Workshop heeft hem zelf ingevoerd.
+ * alleen staat er bij dat Skool Workshop het heeft ingevoerd, met een
+ * eventuele interne notitie. Omdat wij het zelf invoeren, is het geen
+ * aanvraag die nog bevestigd moet worden: hij wordt meteen bevestigd en het
+ * tegoed staat er direct, met de bonuspunten als die van toepassing zijn.
+ * Er gaat geen interne melding uit.
  */
 export async function maakAanvraagNamensSchoolAction(
   _prev: NamensSchoolState,
   formData: FormData,
 ): Promise<NamensSchoolState> {
   const sessie = await requireAdmin();
-  const settings = await getSettingsWithServiceRole();
-
   const organizationId = String(formData.get("organization_id") ?? "").trim();
   if (!organizationId) return { status: "error", message: "Kies eerst de school of locatie." };
 
@@ -42,7 +40,7 @@ export async function maakAanvraagNamensSchoolAction(
     amount: String(formData.get("amount") ?? ""),
   };
 
-  const controle = validateParkingInput(input, { minimumCents: settings.cjp_minimum_amount_cents });
+  const controle = validateParkingInput(input);
   if (!controle.ok || !controle.snapshot) {
     return {
       status: "error",
@@ -64,10 +62,28 @@ export async function maakAanvraagNamensSchoolAction(
   });
 
   if (!resultaat.ok || !resultaat.request) {
-    return { status: "error", message: resultaat.message ?? "De aanvraag kon niet worden opgeslagen." };
+    return { status: "error", message: resultaat.message ?? "Het tegoed kon niet worden opgeslagen." };
   }
 
+  // Meteen bevestigen: dat schrijft het tegoed bij, in dezelfde
+  // databasefunctie als de knop Bevestigen, dus nooit dubbel.
+  const bevestiging = await confirmParkingRequest({
+    requestId: resultaat.request.id,
+    actorId: sessie.userId,
+    actorEmail: sessie.email,
+    note: null,
+  });
+
   revalidatePath("/admin/cjp-tegoed");
+  revalidatePath(`/admin/organisaties/${organizationId}`);
   revalidatePath("/admin");
-  redirect(`/admin/cjp-tegoed?aangemaakt=${resultaat.request.id}`);
+
+  if (!bevestiging.ok) {
+    return {
+      status: "error",
+      message: `Het staat erin, maar bijschrijven lukte niet: ${bevestiging.message} Je vindt het bij Aangevraagd op de CJP-pagina.`,
+    };
+  }
+
+  redirect(`/admin/cjp-tegoed?bijgeschreven=${resultaat.request.id}`);
 }

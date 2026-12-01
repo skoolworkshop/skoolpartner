@@ -9,16 +9,15 @@ import { Field, Input } from "@/components/ui/form";
 import { listOrganizations } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/auth/session";
 import { formatEuroCents, formatShortDate } from "@/lib/format";
-import { getSettingsWithServiceRole } from "@/lib/settings";
 import { getAanvraagGegevens } from "@/lib/tegoed/queries";
 import { stelAanvraagVoor } from "@/lib/tegoed/voorstel";
 import { maakAanvraagNamensSchoolAction } from "../actions";
 
-export const metadata: Metadata = { title: "Nieuwe CJP-aanvraag" };
+export const metadata: Metadata = { title: "CJP-tegoed bijschrijven" };
 export const dynamic = "force-dynamic";
 
 /**
- * Een CJP-aanvraag namens een school, in twee stappen: eerst de school of
+ * CJP-tegoed bijschrijven namens een school, in twee stappen: eerst de school of
  * locatie kiezen, dan het formulier met wat er al bekend is. Het kiezen gaat
  * via het adres (?organisatie=), zodat het ook zonder javascript werkt en de
  * pagina na verversen hetzelfde laat zien.
@@ -40,11 +39,10 @@ export default async function NieuweCjpAanvraagPage({
         <ArrowLeft aria-hidden className="size-4" />
         CJP-tegoed
       </Link>
-      <h1 className="mb-2 text-[30px]">Nieuwe CJP-aanvraag</h1>
+      <h1 className="mb-2 text-[30px]">CJP-tegoed bijschrijven</h1>
       <p className="mb-6 max-w-3xl text-[15px] text-muted">
-        Voor als een school het bedrag aan jullie doorgeeft in plaats van het zelf in het klantportaal te doen.
-        De aanvraag komt in dezelfde lijst en wordt op dezelfde manier bevestigd. Er staat bij dat Skool Workshop
-        hem namens de school heeft aangemaakt.
+        Voor als een school het bedrag aan jullie doorgeeft in plaats van het zelf in het klantportaal te doen. Het
+        tegoed staat er meteen, zonder aanvraag die je nog moet bevestigen.
       </p>
 
       {gekozen ? <Formulier organizationId={gekozen} /> : <KiesSchool zoek={zoek ?? ""} />}
@@ -104,10 +102,7 @@ async function KiesSchool({ zoek }: { zoek: string }) {
 }
 
 async function Formulier({ organizationId }: { organizationId: string }) {
-  const [gegevens, settings] = await Promise.all([
-    getAanvraagGegevens(organizationId),
-    getSettingsWithServiceRole(),
-  ]);
+  const gegevens = await getAanvraagGegevens(organizationId);
 
   if (!gegevens) {
     return (
@@ -124,7 +119,7 @@ async function Formulier({ organizationId }: { organizationId: string }) {
   return (
     <Card>
       <CardHeader
-        title={`2. Aanvraag voor ${gegevens.organisatie.name}`}
+        title={`2. Tegoed voor ${gegevens.organisatie.name}`}
         description={
           voorstel.herkomst === "contactpersoon"
             ? "De gegevens van de budgethouder komen van een contactpersoon van deze locatie. Kijk ze na."
@@ -140,10 +135,9 @@ async function Formulier({ organizationId }: { organizationId: string }) {
       />
       <CardBody className="space-y-4">
         {gegevens.openAanvraag ? (
-          <Alert tone="warning" title="Er staat al een aanvraag open">
+          <Alert tone="warning" title="De school heeft zelf al een aanvraag gedaan">
             Aangevraagd op {formatShortDate(gegevens.openAanvraag.created_at)} voor{" "}
-            {formatEuroCents(gegevens.openAanvraag.amount_cents)}. Er kan per locatie maar één aanvraag tegelijk
-            openstaan. Handel die eerst af op de{" "}
+            {formatEuroCents(gegevens.openAanvraag.amount_cents)}. Bevestig of wijs die eerst af op de{" "}
             <Link href="/admin/cjp-tegoed" className="underline underline-offset-4">
               CJP-pagina
             </Link>
@@ -153,7 +147,6 @@ async function Formulier({ organizationId }: { organizationId: string }) {
           <CjpNamensSchoolForm
             organizationId={gegevens.organisatie.id}
             voorstel={voorstel}
-            minimumCents={settings.cjp_minimum_amount_cents}
             action={maakAanvraagNamensSchoolAction}
           />
         )}

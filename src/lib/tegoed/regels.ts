@@ -148,10 +148,10 @@ export interface ParkingValidation {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 
-export function validateParkingInput(
-  input: ParkingInput,
-  options: { minimumCents: number }
-): ParkingValidation {
+/**
+ * Er is geen minimumbedrag: elk bedrag groter dan nul mag geparkeerd worden.
+ */
+export function validateParkingInput(input: ParkingInput): ParkingValidation {
   const errors: ParkingValidation["errors"] = {};
 
   const schoolName = input.schoolName.trim().replace(/\s+/g, " ");
@@ -181,11 +181,7 @@ export function validateParkingInput(
   if (telefoon.length > 30) errors.holderPhone = "Dit telefoonnummer lijkt te lang.";
 
   const bedrag = parseAmountToCents(input.amount);
-  if (!bedrag.ok) {
-    errors.amount = bedrag.message;
-  } else if (bedrag.cents! < options.minimumCents) {
-    errors.amount = `Het laagste bedrag dat u kunt parkeren is ${formatCentsPlain(options.minimumCents)}.`;
-  }
+  if (!bedrag.ok) errors.amount = bedrag.message;
 
   if (Object.keys(errors).length > 0) return { ok: false, errors };
 

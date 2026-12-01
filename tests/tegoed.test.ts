@@ -67,7 +67,7 @@ describe("de aanvraag controleren", () => {
   };
 
   it("keurt een volledig ingevulde aanvraag goed", () => {
-    const uitkomst = validateParkingInput(goed, { minimumCents: 5000 });
+    const uitkomst = validateParkingInput(goed);
     expect(uitkomst.ok).toBe(true);
     expect(uitkomst.snapshot).toEqual({
       schoolName: "De Goudse Waarden",
@@ -81,43 +81,41 @@ describe("de aanvraag controleren", () => {
 
   it("maakt het e-mailadres klein en haalt dubbele spaties weg", () => {
     const uitkomst = validateParkingInput(
-      { ...goed, holderEmail: "  S.DeVries@Goudsewaarden.NL ", holderName: "Sanne   de Vries" },
-      { minimumCents: 5000 }
+      { ...goed, holderEmail: "  S.DeVries@Goudsewaarden.NL ", holderName: "Sanne   de Vries" }
     );
     expect(uitkomst.snapshot?.holderEmail).toBe("s.devries@goudsewaarden.nl");
     expect(uitkomst.snapshot?.holderName).toBe("Sanne de Vries");
   });
 
   it("laat de telefoon leeg als die niet is ingevuld", () => {
-    const uitkomst = validateParkingInput({ ...goed, holderPhone: "  " }, { minimumCents: 5000 });
+    const uitkomst = validateParkingInput({ ...goed, holderPhone: "  " });
     expect(uitkomst.ok).toBe(true);
     expect(uitkomst.snapshot?.holderPhone).toBeNull();
   });
 
   it("eist een CJP-schoolnummer, want daar draait deze aanvraag om", () => {
-    const uitkomst = validateParkingInput({ ...goed, cjpSchoolNumber: "" }, { minimumCents: 5000 });
+    const uitkomst = validateParkingInput({ ...goed, cjpSchoolNumber: "" });
     expect(uitkomst.ok).toBe(false);
     expect(uitkomst.errors.cjpSchoolNumber).toBeTruthy();
   });
 
   it("weigert een adres dat geen e-mailadres is", () => {
     const uitkomst = validateParkingInput(
-      { ...goed, holderEmail: "sanne apenstaartje school" },
-      { minimumCents: 5000 }
+      { ...goed, holderEmail: "sanne apenstaartje school" }
     );
     expect(uitkomst.errors.holderEmail).toBeTruthy();
   });
 
-  it("houdt zich aan het ingestelde minimumbedrag", () => {
-    const uitkomst = validateParkingInput({ ...goed, amount: "20,00" }, { minimumCents: 5000 });
-    expect(uitkomst.ok).toBe(false);
-    expect(uitkomst.errors.amount).toContain("50,00");
+  it("kent geen minimumbedrag: ook een klein bedrag mag", () => {
+    expect(validateParkingInput({ ...goed, amount: "20,00" }).ok).toBe(true);
+    expect(validateParkingInput({ ...goed, amount: "0,50" }).snapshot?.amountCents).toBe(50);
+    // Nul of minder blijft natuurlijk niet kunnen.
+    expect(validateParkingInput({ ...goed, amount: "0" }).ok).toBe(false);
   });
 
   it("noemt alle ontbrekende velden tegelijk, niet één voor één", () => {
     const uitkomst = validateParkingInput(
-      { schoolName: "", cjpSchoolNumber: "", holderName: "", holderEmail: "", holderPhone: "", amount: "" },
-      { minimumCents: 5000 }
+      { schoolName: "", cjpSchoolNumber: "", holderName: "", holderEmail: "", holderPhone: "", amount: "" }
     );
     expect(Object.keys(uitkomst.errors).sort()).toEqual([
       "amount",

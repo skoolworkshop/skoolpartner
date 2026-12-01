@@ -263,7 +263,7 @@ describe("Skool Workshop vraagt aan namens de school", () => {
     expect(voorstel).toMatchObject({ holderName: "", holderEmail: "info@nieuw.test", herkomst: "organisatie" });
   });
 
-  it("maakt de aanvraag bij de gekozen locatie, met bron beheer en de interne notitie", async () => {
+  it("schrijft het tegoed meteen bij de gekozen locatie bij, met bron beheer en de interne notitie", async () => {
     gedeeld.sessie = { userId: beheerder, email: "beheer@skoolworkshop.test", isAdmin: true, activeOrganizationId: noord };
     const url = await metRedirect(
       maakAanvraagNamensSchoolAction(
@@ -277,7 +277,7 @@ describe("Skool Workshop vraagt aan namens de school", () => {
         }),
       ),
     );
-    expect(url).toMatch(/^\/admin\/cjp-tegoed\?aangemaakt=/);
+    expect(url).toMatch(/^\/admin\/cjp-tegoed\?bijgeschreven=/);
 
     const rij = await een<{ id: string; organization_id: string; source: string; internal_note: string; requested_by: string; amount_cents: number; status: string }>(
       "select id, organization_id, source, internal_note, requested_by, amount_cents, status from public.cjp_parking_requests where organization_id = $1",
@@ -290,21 +290,37 @@ describe("Skool Workshop vraagt aan namens de school", () => {
       internal_note: "Telefonisch doorgegeven door de conrector",
       requested_by: beheerder,
       amount_cents: 185000,
-      status: "requested",
+      // Geen aanvraag die nog bevestigd moet worden: hij is meteen bevestigd.
+      status: "confirmed",
     });
+    expect(
+      await aantal("select coalesce(sum(amount_cents), 0)::int as n from public.cjp_credit_transactions where organization_id = $1", [zuid]),
+    ).toBe(185000);
     // Niet per ongeluk bij de school waar de beheerder toevallig "actief" stond.
     expect(await aantal("select count(*)::int as n from public.cjp_parking_requests where organization_id = $1 and source = 'beheer'", [noord])).toBe(0);
   });
 
-  it("weigert een tweede aanvraag zolang er een openstaat", async () => {
+  it("schrijft niet bij zolang de school zelf nog een aanvraag open heeft staan", async () => {
     gedeeld.sessie = { userId: beheerder, email: "beheer@skoolworkshop.test", isAdmin: true, activeOrganizationId: noord };
+    const voor = await aantal("select count(*)::int as n from public.cjp_parking_requests where organization_id = $1", [noord]);
     const uitkomst = await maakAanvraagNamensSchoolAction(
       { status: "idle" },
-      formulier({ ...AANVRAAG, amount: "2000", organization_id: zuid }),
+      formulier({ ...AANVRAAG, amount: "2000", organization_id: noord }),
     );
     expect(uitkomst.status).toBe("error");
     expect(uitkomst.message).toContain("al een CJP-aanvraag open");
-    expect(await aantal("select count(*)::int as n from public.cjp_parking_requests where organization_id = $1", [zuid])).toBe(1);
+    expect(await aantal("select count(*)::int as n from public.cjp_parking_requests where organization_id = $1", [noord])).toBe(voor);
+  });
+
+  it("kent geen minimumbedrag", async () => {
+    gedeeld.sessie = { userId: beheerder, email: "beheer@skoolworkshop.test", isAdmin: true, activeOrganizationId: noord };
+    const fout = await maakAanvraagNamensSchoolAction(
+      { status: "idle" },
+      formulier({ ...AANVRAAG, amount: "0", organization_id: zuid }),
+    );
+    // Nul kan niet, maar dat is geen minimum: alles boven nul mag.
+    expect(fout.status).toBe("error");
+    expect(fout.errors?.amount).toContain("groter dan nul");
   });
 
   it("laat bij twee verzoeken op hetzelfde moment er maar één door", async () => {
@@ -405,14 +421,10 @@ describe("bevestigen", () => {
 
   it("geeft bij een volgende aanvraag van dezelfde locatie wel tegoed, maar geen tweede bonus", async () => {
     gedeeld.sessie = { userId: beheerder, email: "beheer@skoolworkshop.test", isAdmin: true, activeOrganizationId: noord };
+    // Een tweede keer bijschrijven kan gewoon: er staat niets meer open.
     await metRedirect(
       maakAanvraagNamensSchoolAction({ status: "idle" }, formulier({ ...AANVRAAG, amount: "1500", organization_id: zuid })),
     );
-    const tweede = await een<{ id: string }>(
-      "select id from public.cjp_parking_requests where organization_id = $1 and status = 'requested'",
-      [zuid],
-    );
-    await confirmParkingRequest({ requestId: tweede.id, actorId: beheerder, actorEmail: "beheer@skoolworkshop.test", note: null });
 
     const tegoed = await een<{ n: number; som: number }>(
       "select count(*)::int as n, sum(amount_cents)::int as som from public.cjp_credit_transactions where organization_id = $1",

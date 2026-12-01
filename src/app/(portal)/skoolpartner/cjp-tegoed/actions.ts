@@ -46,9 +46,7 @@ export async function submitParkingRequest(
     amount: String(formData.get("amount") ?? ""),
   };
 
-  const controle = validateParkingInput(input, {
-    minimumCents: settings.cjp_minimum_amount_cents,
-  });
+  const controle = validateParkingInput(input);
 
   if (!controle.ok || !controle.snapshot) {
     return {

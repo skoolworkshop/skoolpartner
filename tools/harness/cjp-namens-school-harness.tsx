@@ -23,7 +23,6 @@ export function Harness() {
         <CardBody>
           <CjpNamensSchoolForm
             organizationId="voorbeeld"
-            minimumCents={100000}
             action={niets}
             voorstel={{
               schoolName: "Scholengemeenschap De Rotonde, locatie Noord",

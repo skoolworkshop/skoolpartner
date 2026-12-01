@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/feedback";
 import { Field, Input, Textarea } from "@/components/ui/form";
 import type { NamensSchoolState } from "@/app/admin/cjp-tegoed/actions";
-import { formatCentsPlain } from "@/lib/tegoed/regels";
 import type { AanvraagVoorstel } from "@/lib/tegoed/voorstel";
 
 const begin: NamensSchoolState = { status: "idle" };
@@ -16,26 +15,24 @@ function Opslaan() {
   const { pending } = useFormStatus();
   return (
     <Button type="submit" disabled={pending}>
-      {pending ? "Bezig…" : "Aanvraag aanmaken"}
+      {pending ? "Bezig…" : "Bijschrijven"}
     </Button>
   );
 }
 
 /**
- * Een CJP-aanvraag namens een school. De velden zijn voorgevuld met wat
- * bekend is van de school; alles blijft aan te passen. De knop wordt tijdens
- * het opslaan uitgezet, en de server laat maar één open aanvraag per locatie
- * toe, dus dubbelklikken levert geen tweede aanvraag op.
+ * CJP-tegoed bijschrijven namens een school. De velden zijn voorgevuld met
+ * wat bekend is van de school; alles blijft aan te passen. De knop wordt
+ * tijdens het opslaan uitgezet, en de server laat maar één open aanvraag per
+ * locatie toe, dus dubbelklikken schrijft niet twee keer bij.
  */
 export function CjpNamensSchoolForm({
   organizationId,
   voorstel,
-  minimumCents,
   action,
 }: {
   organizationId: string;
   voorstel: AanvraagVoorstel;
-  minimumCents: number;
   action: (prev: NamensSchoolState, formData: FormData) => Promise<NamensSchoolState>;
 }) {
   const [state, formAction] = useActionState(action, begin);
@@ -48,10 +45,10 @@ export function CjpNamensSchoolForm({
       {state.status === "error" && state.message ? <Alert tone="danger">{state.message}</Alert> : null}
 
       <Field
-        label="Bedrag dat geparkeerd wordt"
+        label="Bedrag"
         htmlFor="amount"
         required
-        hint={`In euro's. Minimaal € ${formatCentsPlain(minimumCents)}. Dit wordt eurotegoed, geen punten.`}
+        hint="In euro's. Dit wordt eurotegoed, geen punten."
         error={fout.amount}
       >
         <Input id="amount" name="amount" inputMode="decimal" autoComplete="off" placeholder="1850,00" required />
@@ -90,8 +87,7 @@ export function CjpNamensSchoolForm({
       </Field>
 
       <p className="text-sm text-muted">
-        De aanvraag komt bij Aangevraagd te staan, net als een aanvraag uit het klantportaal. Het tegoed wordt pas
-        bijgeschreven als je hem bevestigt.
+        Het tegoed wordt meteen bijgeschreven bij deze school. Er hoeft niets meer bevestigd te worden.
       </p>
 
       <Opslaan />

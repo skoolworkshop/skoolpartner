@@ -62,9 +62,6 @@ export async function createParkingRequest(params: {
   if (!settings.cjp_parking_enabled) {
     return { ok: false, message: "CJP-tegoed parkeren is op dit moment niet beschikbaar." };
   }
-  if (params.snapshot.amountCents < settings.cjp_minimum_amount_cents) {
-    return { ok: false, message: "Dit bedrag is lager dan het minimum om te parkeren." };
-  }
 
   // Eén open aanvraag tegelijk. Voorkomt dubbelklikken en voorkomt dat iemand
   // hetzelfde bedrag in stukjes indient om vaker de bonus te proberen. De

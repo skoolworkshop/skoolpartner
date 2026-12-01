@@ -14,9 +14,10 @@ import { getOrganizationDetail } from "@/lib/admin/queries";
 import {
   getCreditBalanceForAdmin,
   getCreditTransactionsForAdmin,
+  listBookingsForSpending,
 } from "@/lib/tegoed/queries";
 import { CREDIT_TYPE_LABELS } from "@/lib/tegoed/regels";
-import { formatEuroCents, formatPoints, formatShortDate } from "@/lib/format";
+import { formatDate, formatEuroCents, formatPoints, formatShortDate } from "@/lib/format";
 import { pointsToCents } from "@/lib/loyalty/calc";
 import { getSettings } from "@/lib/settings";
 import { OrgLogo } from "@/components/portal/org-logo";
@@ -32,6 +33,7 @@ import {
   deleteOrganizationAction,
   inviteMemberAction,
   manualAdjustmentAction,
+  spendCjpCreditAction,
 } from "../../actions";
 
 export const metadata: Metadata = { title: "Organisatie" };
@@ -54,10 +56,11 @@ export default async function OrganizationDetailPage({
   const detail = await getOrganizationDetail(id);
   if (!detail) notFound();
 
-  const [settings, tegoed, tegoedMutaties] = await Promise.all([
+  const [settings, tegoed, tegoedMutaties, boekingenVoorTegoed] = await Promise.all([
     getSettings(),
     getCreditBalanceForAdmin(id),
     getCreditTransactionsForAdmin(id, 25),
+    listBookingsForSpending(id),
   ]);
   const members = detail.members as unknown as MemberRow[];
   const mbContacten = detail.moneybirdContacts as unknown as {
@@ -263,13 +266,13 @@ export default async function OrganizationDetailPage({
           is geld, geen punten, en die twee moeten in het beheer nooit door
           elkaar gaan lopen.
         */}
-        <Card>
+        <Card id="cjp-tegoed" className="scroll-mt-4">
           <CardHeader
             title="CJP-tegoed"
             description="Een bedrag in euro's dat deze organisatie bij ons heeft geparkeerd. Los van SkoolPoints en zonder vervaldatum."
             action={
               <Link href="/admin/cjp-tegoed" className="text-sm underline underline-offset-4">
-                Afboeken
+                Alle CJP-tegoed
               </Link>
             }
           />
@@ -292,6 +295,42 @@ export default async function OrganizationDetailPage({
                 </dd>
               </div>
             </dl>
+
+            {/*
+              Afboeken op een workshop. Er staat geen minimum of maximum in
+              het formulier; alleen meer afboeken dan er staat weigert de
+              database, zodat het tegoed nooit onder nul komt.
+            */}
+            {tegoed.available_cents > 0 ? (
+              <div className="mt-5 border-t border-line-soft pt-5">
+                <h3 className="mb-3 text-base font-semibold">Afboeken</h3>
+                <ActionForm action={spendCjpCreditAction} submitLabel="Afboeken">
+                  <input type="hidden" name="organization_id" value={id} />
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Field label="Bedrag" htmlFor="cjp-bedrag" required>
+                      <Input id="cjp-bedrag" name="amount" inputMode="decimal" placeholder="250,00" required />
+                    </Field>
+                    <Field label="Boeking" htmlFor="cjp-boeking">
+                      <Select id="cjp-boeking" name="booking_id">
+                        <option value="">Geen boeking</option>
+                        {boekingenVoorTegoed.map((boeking) => (
+                          <option key={boeking.id} value={boeking.id}>
+                            {boeking.workshop_name}
+                            {boeking.scheduled_date ? `, ${formatDate(boeking.scheduled_date)}` : ""}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                    <Field label="Moneybird-factuurnummer" htmlFor="cjp-factuur">
+                      <Input id="cjp-factuur" name="invoice_number" placeholder="2026-0044" />
+                    </Field>
+                    <Field label="Notitie" htmlFor="cjp-notitie">
+                      <Input id="cjp-notitie" name="note" />
+                    </Field>
+                  </div>
+                </ActionForm>
+              </div>
+            ) : null}
 
             {tegoedMutaties.length > 0 ? (
               <ul className="mt-5 divide-y divide-line-soft border-t border-line-soft">

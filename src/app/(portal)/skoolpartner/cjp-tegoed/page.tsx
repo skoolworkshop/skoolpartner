@@ -116,7 +116,6 @@ export default async function CjpTegoedPage() {
                   holderPhone: session.profile?.phone ?? "",
                   amount: amountFieldValue(null),
                 }}
-                minimumCents={settings.cjp_minimum_amount_cents}
                 bonusEnabled={settings.cjp_bonus_enabled}
                 bonusPoints={settings.cjp_bonus_points}
                 bonusMinimumCents={settings.cjp_bonus_minimum_amount_cents}

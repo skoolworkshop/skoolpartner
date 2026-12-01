@@ -8,19 +8,11 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Alert } from "@/components/ui/feedback";
 import { Field, Input, Select } from "@/components/ui/form";
 import { requireAdmin } from "@/lib/auth/session";
-import { formatDate, formatEuroCents, formatPoints, formatShortDate } from "@/lib/format";
+import { formatEuroCents, formatPoints, formatShortDate } from "@/lib/format";
 import { getSettingsWithServiceRole } from "@/lib/settings";
-import {
-  listBookingsForSpending,
-  listOrganizationsWithCredit,
-  listParkingRequests,
-} from "@/lib/tegoed/queries";
+import { listOrganizationsWithCredit, listParkingRequests } from "@/lib/tegoed/queries";
 import { PARKING_STATUS_LABELS, PARKING_STATUS_ORDER } from "@/lib/tegoed/regels";
-import {
-  confirmCjpParkingAction,
-  setCjpParkingStatusAction,
-  spendCjpCreditAction,
-} from "../actions";
+import { confirmCjpParkingAction, setCjpParkingStatusAction } from "../actions";
 
 export const metadata: Metadata = { title: "CJP-tegoed" };
 
@@ -36,26 +28,16 @@ function Regel({ label, children }: { label: string; children: React.ReactNode }
 export default async function AdminCjpPage({
   searchParams,
 }: {
-  searchParams: Promise<{ aangemaakt?: string }>;
+  searchParams: Promise<{ bijgeschreven?: string }>;
 }) {
   await requireAdmin();
-  const { aangemaakt } = await searchParams;
+  const { bijgeschreven } = await searchParams;
 
   const [aanvragen, saldi, settings] = await Promise.all([
     listParkingRequests(),
     listOrganizationsWithCredit(),
     getSettingsWithServiceRole(),
   ]);
-
-  // De boekingen per organisatie die tegoed heeft, zodat afboeken op een
-  // boeking kan zonder eerst te zoeken.
-  const boekingen = new Map(
-    await Promise.all(
-      saldi.map(
-        async (saldo) => [saldo.organization_id, await listBookingsForSpending(saldo.organization_id)] as const
-      )
-    )
-  );
 
   const perStatus = PARKING_STATUS_ORDER.map((status) => ({
     status,
@@ -68,7 +50,7 @@ export default async function AdminCjpPage({
     <>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[30px]">CJP-tegoed</h1>
-        <ButtonLink href="/admin/cjp-tegoed/nieuw">Nieuwe CJP-aanvraag</ButtonLink>
+        <ButtonLink href="/admin/cjp-tegoed/nieuw">CJP-tegoed bijschrijven</ButtonLink>
       </div>
       <p className="mb-6 max-w-3xl text-[15px] text-muted">
         Scholen parkeren hier hun resterende CJP-budget als geldtegoed bij Skool Workshop. Dat
@@ -80,9 +62,9 @@ export default async function AdminCjpPage({
         . Er gaat niets automatisch naar Moneybird.
       </p>
 
-      {aangemaakt && aanvragen.some((a) => a.id === aangemaakt) ? (
-        <Alert tone="success" title="Aanvraag aangemaakt namens de school" className="mb-6">
-          Hij staat hieronder bij Aangevraagd. Het tegoed wordt bijgeschreven zodra je hem bevestigt.
+      {bijgeschreven && aanvragen.some((a) => a.id === bijgeschreven) ? (
+        <Alert tone="success" title="Tegoed bijgeschreven" className="mb-6">
+          Het staat meteen bij de school. Afboeken doe je bij de school zelf.
         </Alert>
       ) : null}
 
@@ -288,101 +270,49 @@ export default async function AdminCjpPage({
         </Card>
       ) : null}
 
-      {/* Tegoed toewijzen aan een boeking */}
-      <h2 className="mb-3 text-[22px]">Tegoed toewijzen aan een boeking</h2>
+      {/* Tegoed per school. Afboeken gebeurt bij de school zelf. */}
+      <h2 className="mb-3 text-[22px]">Tegoed per school</h2>
       <p className="mb-4 max-w-3xl text-[15px] text-muted">
-        Gebruikt een school haar tegoed voor een workshop? Boek het bedrag hier af. Meer afboeken
-        dan er staat kan niet; de database weigert dat. Het factuurnummer is alleen een verwijzing
-        voor de administratie, er gaat niets naar Moneybird.
+        Klik op een school om tegoed af te boeken op een workshop.
       </p>
 
-      <div className="space-y-4">
-        {saldi.map((saldo) => {
-          const beschikbaar = saldo.available_cents;
-          const lijst = boekingen.get(saldo.organization_id) ?? [];
-
-          return (
-            <Card key={saldo.organization_id}>
-              <CardHeader
-                title={saldo.name}
-                description={`Geparkeerd ${formatEuroCents(saldo.added_cents)} · gebruikt ${formatEuroCents(saldo.spent_cents)}`}
-                action={
-                  <span className="font-display text-xl">{formatEuroCents(beschikbaar)}</span>
-                }
-              />
-              <div className="px-5 py-4">
-                {beschikbaar <= 0 ? (
-                  <p className="text-sm text-muted">
-                    Het tegoed van deze organisatie is helemaal gebruikt.
-                  </p>
-                ) : (
-                  <ActionForm action={spendCjpCreditAction} submitLabel="Afboeken">
-                    <input type="hidden" name="organization_id" value={saldo.organization_id} />
-                    <div className="flex flex-wrap gap-4">
-                      <Field
-                        label="Bedrag"
-                        htmlFor={`bedrag-${saldo.organization_id}`}
-                        className="w-40"
-                        hint={`Maximaal ${formatEuroCents(beschikbaar)}.`}
+      {saldi.length === 0 ? (
+        <Card>
+          <div className="px-5 py-10 text-center text-muted">Er staat nog bij geen enkele organisatie tegoed.</div>
+        </Card>
+      ) : (
+        <Card className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] text-sm">
+              <thead>
+                <tr className="border-b border-line-soft text-left text-xs uppercase tracking-wide text-muted">
+                  <th className="px-5 py-2.5 font-semibold">School</th>
+                  <th className="px-3 py-2.5 text-right font-semibold">Geparkeerd</th>
+                  <th className="px-3 py-2.5 text-right font-semibold">Gebruikt</th>
+                  <th className="px-5 py-2.5 text-right font-semibold">Beschikbaar</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line-soft tabular-nums">
+                {saldi.map((saldo) => (
+                  <tr key={saldo.organization_id} className="hover:bg-surface-2">
+                    <td className="px-5 py-3">
+                      <Link
+                        href={`/admin/organisaties/${saldo.organization_id}#cjp-tegoed`}
+                        className="font-semibold underline decoration-accent decoration-2 underline-offset-4 hover:text-accent-strong"
                       >
-                        <Input
-                          id={`bedrag-${saldo.organization_id}`}
-                          name="amount"
-                          inputMode="decimal"
-                          placeholder="250,00"
-                        />
-                      </Field>
-                      <Field
-                        label="Boeking"
-                        htmlFor={`boeking-${saldo.organization_id}`}
-                        className="min-w-56 flex-1"
-                      >
-                        <Select id={`boeking-${saldo.organization_id}`} name="booking_id">
-                          <option value="">Geen boeking</option>
-                          {lijst.map((boeking) => (
-                            <option key={boeking.id} value={boeking.id}>
-                              {boeking.workshop_name}
-                              {boeking.scheduled_date
-                                ? `, ${formatDate(boeking.scheduled_date)}`
-                                : ""}
-                            </option>
-                          ))}
-                        </Select>
-                      </Field>
-                      <Field
-                        label="Moneybird-factuurnummer"
-                        htmlFor={`factuur-${saldo.organization_id}`}
-                        className="w-48"
-                      >
-                        <Input
-                          id={`factuur-${saldo.organization_id}`}
-                          name="invoice_number"
-                          placeholder="2026-0044"
-                        />
-                      </Field>
-                      <Field
-                        label="Notitie"
-                        htmlFor={`notitie-${saldo.organization_id}`}
-                        className="min-w-48 flex-1"
-                      >
-                        <Input id={`notitie-${saldo.organization_id}`} name="note" />
-                      </Field>
-                    </div>
-                  </ActionForm>
-                )}
-              </div>
-            </Card>
-          );
-        })}
-
-        {saldi.length === 0 ? (
-          <Card>
-            <div className="px-5 py-10 text-center text-muted">
-              Er staat nog bij geen enkele organisatie tegoed.
-            </div>
-          </Card>
-        ) : null}
-      </div>
+                        {saldo.name}
+                      </Link>
+                    </td>
+                    <td className="px-3 py-3 text-right text-muted">{formatEuroCents(saldo.added_cents)}</td>
+                    <td className="px-3 py-3 text-right text-muted">{formatEuroCents(saldo.spent_cents)}</td>
+                    <td className="px-5 py-3 text-right font-semibold">{formatEuroCents(saldo.available_cents)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
     </>
   );
 }

@@ -9,7 +9,6 @@ import { Alert } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/form";
 import { formatEuroCents, formatPoints } from "@/lib/format";
 import {
-  formatCentsPlain,
   parseAmountToCents,
   validateParkingInput,
   type ParkingInput,
@@ -31,7 +30,6 @@ function VerstuurKnop() {
 export interface ParkingFormProps {
   /** Wat wij al van u weten. Alles blijft aanpasbaar. */
   prefill: ParkingInput;
-  minimumCents: number;
   bonusEnabled: boolean;
   bonusPoints: number;
   bonusMinimumCents: number;
@@ -41,7 +39,6 @@ export interface ParkingFormProps {
 
 export function ParkingForm({
   prefill,
-  minimumCents,
   bonusEnabled,
   bonusPoints,
   bonusMinimumCents,
@@ -57,7 +54,7 @@ export function ParkingForm({
     setWaarden((vorig) => ({ ...vorig, [veld]: waarde }));
   }
 
-  const controle = validateParkingInput(waarden, { minimumCents });
+  const controle = validateParkingInput(waarden);
   // Pas fouten tonen als iemand een keer heeft geprobeerd door te gaan. Een
   // formulier dat meteen rood kleurt voelt onvriendelijk.
   const fouten = geraakt ? controle.errors : {};
@@ -124,7 +121,7 @@ export function ParkingForm({
         label="Welk bedrag wilt u parkeren?"
         htmlFor="amount"
         required
-        hint={`Het bedrag dat u dit schooljaar niet meer bij CJP gaat besteden. Minimaal € ${formatCentsPlain(minimumCents)}.`}
+        hint="Het bedrag dat u dit schooljaar niet meer bij CJP gaat besteden."
         error={fouten.amount ?? serverFouten.amount}
       >
         <Input
