@@ -6,7 +6,8 @@ import { requireMember } from "@/lib/auth/session";
 import { recordAudit } from "@/lib/audit";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { integrationMode, serverEnv } from "@/lib/env";
-import { buildMessageMime, GmailClient } from "@/lib/integrations/gmail/client";
+import { GmailClient } from "@/lib/integrations/gmail/client";
+import { huisstijlBericht } from "@/lib/mail/huisstijl";
 import { getSettingsWithServiceRole } from "@/lib/settings";
 
 export interface RedemptionState {
@@ -79,20 +80,26 @@ export async function requestRedemption(
       ]);
       const client = await GmailClient.create();
       if (client) {
-        await client.sendRaw(buildMessageMime({
-          from: `SkoolPartner <${serverEnv.google.mailbox}>`,
-          to: [settings.support_email],
-          subject: `Nieuw inwisselverzoek van ${organization?.name ?? session.email}`,
-          bodyText: [
+        const portaal = (process.env.NEXT_PUBLIC_SITE_URL ?? "").trim().replace(/\/+$/, "");
+        await client.sendRaw(await huisstijlBericht({
+          van: `SkoolPartner <${serverEnv.google.mailbox}>`,
+          naar: [settings.support_email],
+          onderwerp: `Nieuw inwisselverzoek van ${organization?.name ?? session.email}`,
+          aanhefTekst: "Hoi team,",
+          tekst: [
+            `${organization?.name ?? "Een school"} wil SkoolPoints inwisselen.`,
+            "",
             `Organisatie: ${organization?.name ?? session.activeOrganizationId}`,
             `Aanvrager: ${session.email}`,
             `Punten: ${points}`,
             `Boeking: ${booking?.workshop_name ?? bookingId}`,
             booking?.scheduled_date ? `Datum: ${booking.scheduled_date}` : null,
             note ? `Opmerking: ${note}` : null,
-            "",
-            `${process.env.NEXT_PUBLIC_SITE_URL ?? ""}/admin/inwisselen`,
           ].filter(Boolean).join("\n"),
+          knop: portaal.startsWith("https://")
+            ? { tekst: "Bekijk het verzoek", url: `${portaal}/admin/inwisselen` }
+            : null,
+          reden: "Interne melding uit SkoolPartner.",
         }));
       }
     } catch (mailError) {

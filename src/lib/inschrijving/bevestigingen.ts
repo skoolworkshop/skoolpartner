@@ -5,7 +5,7 @@ import { integrationMode, serverEnv } from "@/lib/env";
 import { formatShortDate, formatTime } from "@/lib/format";
 import { GmailClient } from "@/lib/integrations/gmail/client";
 import { getBevestiging } from "@/lib/inschrijving/publiek";
-import { maakBericht } from "@/lib/inschrijving/mail";
+import { huisstijlBericht } from "@/lib/mail/huisstijl";
 import { createServiceSupabase } from "@/lib/supabase/server";
 
 /**
@@ -24,12 +24,17 @@ import { createServiceSupabase } from "@/lib/supabase/server";
  *   nog van niets.
  */
 
-/** De planning als platte tekst. Dezelfde gegevens als op het scherm. */
-function alsTekst(bevestiging: NonNullable<Awaited<ReturnType<typeof getBevestiging>>>): string {
+type Planning = NonNullable<Awaited<ReturnType<typeof getBevestiging>>>;
+
+/**
+ * De planning als tekst, zonder aanhef en groet. Dezelfde gegevens als op het
+ * scherm. De aanhef en de handtekening komen uit de huisstijl.
+ */
+export function planningTekst(bevestiging: Planning): string {
   const regels = [
-    `Beste ${bevestiging.deelnemer.split(" ")[0]},`,
-    "",
-    `Je bent ingedeeld voor ${bevestiging.dagNaam.toLowerCase()} op ${formatShortDate(bevestiging.datum)}.`,
+    `Je bent ingeschreven voor ${bevestiging.dagNaam.toLowerCase()} op ${formatShortDate(bevestiging.datum)}${
+      bevestiging.locatie ? ` in ${bevestiging.locatie}` : ""
+    }. Dit zijn jouw workshops:`,
     "",
   ];
 
@@ -63,8 +68,20 @@ function alsTekst(bevestiging: NonNullable<Awaited<ReturnType<typeof getBevestig
     for (const ronde of spullen) regels.push(`- ${ronde.workshop}: ${ronde.spullen}`);
   }
 
-  regels.push("", "Veel plezier!", "", "Met vriendelijke groet,", "Team Skool Workshop");
+  regels.push("", "Veel plezier!");
   return regels.join("\n");
+}
+
+/** De bevestiging als complete mail in de huisstijl. */
+export async function bevestigingsBericht(bevestiging: Planning, naar: string): Promise<string> {
+  return huisstijlBericht({
+    van: `Skool Workshop <${serverEnv.google.mailbox}>`,
+    naar: [naar],
+    onderwerp: `Jouw workshops op ${formatShortDate(bevestiging.datum)}`,
+    naam: bevestiging.deelnemer,
+    tekst: planningTekst(bevestiging),
+    reden: `Je krijgt deze mail omdat je je hebt ingeschreven voor ${bevestiging.dagNaam.toLowerCase()} van ${bevestiging.organisatie}.`,
+  });
 }
 
 export async function verstuurBevestigingen(params: {
@@ -84,16 +101,24 @@ export async function verstuurBevestigingen(params: {
 
   let vraag = supabase
     .from("enrollment_participants")
-    .select("id, display_name, email, confirmation_sent_at, exempt")
+    .select("id, display_name, email, contact_email, confirmation_sent_at, exempt")
     .eq("event_id", params.dagId)
-    .not("email", "is", null)
     .eq("exempt", false)
     .limit(2000);
 
   if (!params.opnieuw) vraag = vraag.is("confirmation_sent_at", null);
 
   const { data: deelnemers } = await vraag;
-  const lijst = (deelnemers ?? []) as unknown as { id: string; display_name: string; email: string }[];
+  // Het adres van de school gaat voor. Heeft de school er geen, dan het adres
+  // dat de leerling zelf opgaf bij het inschrijven.
+  const lijst = ((deelnemers ?? []) as unknown as {
+    id: string;
+    display_name: string;
+    email: string | null;
+    contact_email: string | null;
+  }[])
+    .map((rij) => ({ id: rij.id, display_name: rij.display_name, email: rij.email ?? rij.contact_email }))
+    .filter((rij): rij is { id: string; display_name: string; email: string } => Boolean(rij.email));
 
   if (lijst.length === 0) {
     return { ok: false, fout: "Er is niemand om een bevestiging naar te sturen." };
@@ -117,14 +142,7 @@ export async function verstuurBevestigingen(params: {
     }
 
     try {
-      await client.sendRaw(
-        maakBericht({
-          van: `Skool Workshop <${serverEnv.google.mailbox}>`,
-          naar: [deelnemer.email],
-          onderwerp: `Jouw workshops op ${formatShortDate(bevestiging.datum)}`,
-          tekst: alsTekst(bevestiging),
-        }),
-      );
+      await client.sendRaw(await bevestigingsBericht(bevestiging, deelnemer.email));
       await supabase
         .from("enrollment_participants")
         .update({ confirmation_sent_at: new Date().toISOString() })

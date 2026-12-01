@@ -1,6 +1,7 @@
 import "server-only";
 
-import { buildMessageMime, GmailClient } from "@/lib/integrations/gmail/client";
+import { GmailClient } from "@/lib/integrations/gmail/client";
+import { huisstijlBericht } from "@/lib/mail/huisstijl";
 import { integrationMode, serverEnv } from "@/lib/env";
 import { formatCentsPlain } from "@/lib/tegoed/regels";
 import { getSettingsWithServiceRole } from "@/lib/settings";
@@ -38,17 +39,15 @@ export async function notifyNewParkingRequest(
     const regels = [
       `${organizationName} wil CJP-tegoed parkeren bij Skool Workshop.`,
       "",
-      `Bedrag              € ${formatCentsPlain(request.amount_cents)}`,
-      `CJP-schoolnummer    ${request.cjp_school_number}`,
-      `School              ${request.school_name}`,
-      `Budgethouder        ${request.holder_name}`,
-      `E-mail              ${request.holder_email}`,
-      ...(request.holder_phone ? [`Telefoon            ${request.holder_phone}`] : []),
-      ...(request.requested_by_email ? [`Ingediend door      ${request.requested_by_email}`] : []),
+      `Bedrag: € ${formatCentsPlain(request.amount_cents)}`,
+      `CJP-schoolnummer: ${request.cjp_school_number}`,
+      `School: ${request.school_name}`,
+      `Budgethouder: ${request.holder_name}`,
+      `E-mail: ${request.holder_email}`,
+      ...(request.holder_phone ? [`Telefoon: ${request.holder_phone}`] : []),
+      ...(request.requested_by_email ? [`Ingediend door: ${request.requested_by_email}`] : []),
       "",
-      "De aanvraag staat op Aangevraagd. Er is nog geen tegoed bijgeschreven en er",
-      "zijn nog geen bonuspunten toegekend. Dat gebeurt pas zodra jij hem in",
-      "SkoolPartner bevestigt.",
+      "De aanvraag staat op Aangevraagd. Er is nog geen tegoed bijgeschreven en er zijn nog geen bonuspunten toegekend. Dat gebeurt pas zodra jij hem in SkoolPartner bevestigt.",
       "",
       "Bekijken: Admin > CJP-tegoed",
     ];
@@ -65,12 +64,18 @@ export async function notifyNewParkingRequest(
     }
 
     const mailbox = serverEnv.google.mailbox;
+    const portaal = (process.env.NEXT_PUBLIC_SITE_URL ?? "").trim().replace(/\/+$/, "");
     await client.sendRaw(
-      buildMessageMime({
-        from: `SkoolPartner <${mailbox}>`,
-        to: [ontvanger],
-        subject: onderwerp,
-        bodyText: regels.join("\n"),
+      await huisstijlBericht({
+        van: `SkoolPartner <${mailbox}>`,
+        naar: [ontvanger],
+        onderwerp,
+        aanhefTekst: "Hoi team,",
+        tekst: regels.filter((regel) => regel !== "Bekijken: Admin > CJP-tegoed").join("\n"),
+        knop: portaal.startsWith("https://")
+          ? { tekst: "Bekijk de aanvraag", url: `${portaal}/admin/cjp-tegoed` }
+          : null,
+        reden: "Interne melding uit SkoolPartner.",
       })
     );
 

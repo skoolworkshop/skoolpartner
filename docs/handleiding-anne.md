@@ -277,6 +277,18 @@ inschrijven: er valt geen klas of naam te kiezen. Wie de link dan opent, ziet
 "De inschrijving is nog niet klaar". Bij een open dag zonder lijst staat
 bovenaan in het beheer een waarschuwing.
 
+**Hoe het voor de leerling gaat.** Hij vult de toegangscode van de dag in,
+kiest zijn klas, typt zijn naam en vult zijn e-mailadres in. Dat adres is
+verplicht. Daarna kiest hij per ronde een workshop uit een keuzelijst, alles op
+één scherm. Een keuze staat meteen vast, zodat niemand anders zijn plek inpikt.
+Heeft hij in elke ronde iets, dan drukt hij op **Bevestigen** en krijgt hij zijn
+planning per mail, in de huisstijl van Skool Workshop. Zolang de inschrijving
+open staat, kan hij nog wisselen. Staat de dag op schoolmail, dan vult hij geen
+adres in: de bevestiging gaat dan naar zijn schoolmail.
+
+Het adres dat een leerling zelf intypt, wordt apart bewaard en geeft nergens
+toegang toe. Het verdwijnt samen met de rest als de bewaartermijn voorbij is.
+
 Zo ziet de leerling het op zijn telefoon (voorbeeld met verzonnen gegevens):
 
 ![De inschrijving zoals een leerling hem op de telefoon ziet](schermen/leerling-mobiel-voorbeeld.png)
@@ -299,6 +311,11 @@ Heeft de school een account in het klantportaal, dan staat daar het menu-item
 **Inschrijvingen** zodra de dag openstaat. De contactpersonen zien wie er
 meedoet, wie nog niet klaar is en wat iedereen heeft gekozen, en ze kunnen de
 klassen- en workshoplijsten downloaden.
+
+De workshoplijsten hebben het logo van Skool Workshop en per leerling een vakje
+**Aanwezig**, zodat de workshopdocent kan afvinken wie er is. Onderaan staat
+ruimte voor het aantal aanwezigen en de naam van de docent. In de Excel-versie
+staat dezelfde kolom.
 
 Staat de dag nog op concept, of heeft de school geen inschrijfdag, dan ziet
 ze in het portaal niets van dit onderdeel. Een school zonder account gebruikt

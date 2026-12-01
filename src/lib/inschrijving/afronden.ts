@@ -26,6 +26,7 @@ import {
   STANDAARD_HANDTEKENING,
 } from "@/lib/inschrijving/handtekening";
 import { maakBericht, type Bijlage } from "@/lib/inschrijving/mail";
+import { aanhef as maakAanhef } from "@/lib/mail/aanhef";
 import { createServiceSupabase } from "@/lib/supabase/server";
 import type {
   EnrollmentEventRow,
@@ -376,7 +377,7 @@ export async function maakMailVoorbeeld(params: {
   const gegevens = await getLijstGegevens(params.dagId);
   if (!gegevens) return null;
 
-  const aanhef = params.naam.trim() ? `Beste ${params.naam.trim().split(" ")[0]},` : "Beste,";
+  const aanhef = maakAanhef(params.naam);
 
   const heeftExcel = params.soorten.some((soort) => soort.endsWith("xlsx"));
 
@@ -419,6 +420,7 @@ export async function maakMailVoorbeeld(params: {
     naschrift: params.toegangsLink
       ? { tekst: "Bekijk de actuele indeling online", url: params.toegangsLink }
       : null,
+    reden: `Je krijgt deze mail als contactpersoon van ${gegevens.dag.organisatie} voor ${gegevens.dag.naam.toLowerCase()}.`,
   });
 
   // Waar de school straks over belt, staat liever hier dan daar.

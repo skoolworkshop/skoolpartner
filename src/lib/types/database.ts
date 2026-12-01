@@ -706,6 +706,8 @@ export type EnrollmentParticipantRow = {
    * school heeft aangeleverd, nooit een adres dat iemand zelf intypt.
    */
   claim_email: string | null;
+  /** Door de leerling zelf opgegeven, voor de bevestiging. Geeft nergens toegang toe. */
+  contact_email?: string | null;
   claimed_at: string | null;
   confirmation_sent_at: string | null;
   created_at: string;

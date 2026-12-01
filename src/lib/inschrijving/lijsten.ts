@@ -1,5 +1,6 @@
 import { toonCode } from "@/lib/inschrijving/codes";
-import { maakPdf, type PdfBlok } from "@/lib/inschrijving/pdf-maken";
+import { LOGO_JPEG } from "@/lib/inschrijving/logo-jpeg";
+import { maakPdf, type PdfBlok, type PdfLogo } from "@/lib/inschrijving/pdf-maken";
 import { maakXlsx, type XlsxBlad } from "@/lib/inschrijving/xlsx-maken";
 
 /**
@@ -276,7 +277,7 @@ export function workshopsXlsx(gegevens: LijstGegevens): Uint8Array {
 
   const bladen: XlsxBlad[] = lijsten.map((lijst) => ({
     naam: `${lijst.rondeLabel} ${lijst.workshop}`,
-    breedtes: [6, 32, 16],
+    breedtes: [6, 32, 16, 11],
     rijen: [
       [kopregel(gegevens.dag)],
       [`${lijst.rondeLabel} · ${lijst.tijd} · ${lijst.workshop}`],
@@ -287,8 +288,8 @@ export function workshopsXlsx(gegevens: LijstGegevens): Uint8Array {
       ],
       [`Totaal: ${lijst.deelnemers.length} van ${lijst.maximum} plaatsen`],
       [],
-      ["Nr", "Leerling", "Klas"],
-      ...lijst.deelnemers.map((deelnemer, index) => [index + 1, deelnemer.naam, deelnemer.klas]),
+      ["Nr", "Leerling", "Klas", "Aanwezig"],
+      ...lijst.deelnemers.map((deelnemer, index) => [index + 1, deelnemer.naam, deelnemer.klas, VAKJE]),
     ],
   }));
 
@@ -320,6 +321,7 @@ export function klassenPdf(gegevens: LijstGegevens): Uint8Array {
     titel: `Klassenlijsten · ${gegevens.dag.organisatie}`,
     voettekst: kopregel(gegevens.dag),
     blokken,
+    logo: logo(),
   });
 }
 
@@ -341,19 +343,26 @@ export function workshopsPdf(gegevens: LijstGegevens): Uint8Array {
     blokken.push({ soort: "ruimte" });
     blokken.push({
       soort: "tabel",
+      // Ruimere regels en een vakje per leerling: de docent vinkt hier met
+      // de hand af wie er is.
+      regelhoogte: 19,
       kolommen: [
-        { titel: "Nr", breedte: 30 },
-        { titel: "Leerling", breedte: 220 },
-        { titel: "Klas", breedte: 120 },
+        { titel: "Nr", breedte: 28 },
+        { titel: "Leerling", breedte: 250 },
+        { titel: "Klas", breedte: 130 },
+        { titel: "Aanwezig", breedte: 60, vakje: true },
       ],
-      rijen: lijst.deelnemers.map((deelnemer, nummer) => [String(nummer + 1), deelnemer.naam, deelnemer.klas]),
+      rijen: lijst.deelnemers.map((deelnemer, nummer) => [String(nummer + 1), deelnemer.naam, deelnemer.klas, ""]),
     });
+    blokken.push({ soort: "ruimte", hoogte: 8 });
+    blokken.push({ soort: "regel", tekst: "Aantal aanwezig: ________        Naam docent: ______________________" });
   });
 
   return maakPdf({
     titel: `Workshoplijsten · ${gegevens.dag.organisatie}`,
     voettekst: kopregel(gegevens.dag),
     blokken,
+    logo: logo(),
   });
 }
 
@@ -406,6 +415,21 @@ export function codesPdf(gegevens: LijstGegevens): Uint8Array {
     voettekst: kopregel(gegevens.dag),
     blokken,
   });
+}
+
+/** Een leeg vakje om af te vinken, in de Excel-versie. */
+const VAKJE = "\u2610";
+
+/** Het logo voor bovenaan de lijsten. Eén keer omgezet, daarna hergebruikt. */
+let logoCache: PdfLogo | null = null;
+function logo(): PdfLogo {
+  if (!logoCache) {
+    const binair = atob(LOGO_JPEG.base64);
+    const data = new Uint8Array(binair.length);
+    for (let i = 0; i < binair.length; i += 1) data[i] = binair.charCodeAt(i);
+    logoCache = { data, breedte: LOGO_JPEG.breedte, hoogte: LOGO_JPEG.hoogte };
+  }
+  return logoCache;
 }
 
 /** De breedte die een tabel op een A4 met marges overhoudt. */

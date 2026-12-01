@@ -42,7 +42,8 @@ import {
 } from "@/lib/results/service";
 import { resolveSiteUrl } from "@/lib/site-url";
 import { integrationMode, publicEnv, serverEnv } from "@/lib/env";
-import { buildMessageMime, GmailClient } from "@/lib/integrations/gmail/client";
+import { GmailClient } from "@/lib/integrations/gmail/client";
+import { huisstijlBericht } from "@/lib/mail/huisstijl";
 import { SETTING_DEFAULTS, type SettingKey } from "@/lib/settings";
 import type { Json } from "@/lib/types/database";
 
@@ -300,11 +301,17 @@ export async function inviteMemberAction(
   if (error) return { status: "error", message: "Uitnodiging kon niet worden aangemaakt." };
 
   const inviteUrl = `${publicEnv.siteUrl}/uitnodiging/${token}`;
-  const { data: organization } = await supabase
-    .from("organizations")
-    .select("name")
-    .eq("id", organizationId)
-    .maybeSingle();
+  const [{ data: organization }, { data: contact }] = await Promise.all([
+    supabase.from("organizations").select("name").eq("id", organizationId).maybeSingle(),
+    // Voor de aanhef: kennen we deze persoon al als contactpersoon van de school?
+    supabase
+      .from("organization_contacts")
+      .select("full_name")
+      .eq("organization_id", organizationId)
+      .eq("email", email)
+      .limit(1)
+      .maybeSingle(),
+  ]);
 
   let mailMessage = "De unieke link staat hieronder om te kopiëren.";
   if (integrationMode("gmail") === "live") {
@@ -312,22 +319,18 @@ export async function inviteMemberAction(
       const client = await GmailClient.create();
       if (!client) throw new Error("Gmail is nog niet gekoppeld");
       await client.sendRaw(
-        buildMessageMime({
-          from: `Skool Workshop <${serverEnv.google.mailbox}>`,
-          to: [email],
-          subject: `Uitnodiging voor ${organization?.name ?? "SkoolPartner"}`,
-          bodyText: [
-            "Beste,",
+        await huisstijlBericht({
+          van: `Skool Workshop <${serverEnv.google.mailbox}>`,
+          naar: [email],
+          onderwerp: `Uitnodiging voor ${organization?.name ?? "SkoolPartner"}`,
+          naam: (contact as { full_name?: string | null } | null)?.full_name ?? null,
+          tekst: [
+            `Je bent uitgenodigd voor ${organization?.name ?? "jullie school"} in SkoolPartner, het klantportaal van Skool Workshop.`,
             "",
-            `U bent uitgenodigd voor ${organization?.name ?? "uw organisatie"} in SkoolPartner.`,
-            "Open de persoonlijke link om uw account te activeren:",
-            inviteUrl,
-            "",
-            "Deze link is 14 dagen geldig en kan maar één keer worden gebruikt.",
-            "",
-            "Met vriendelijke groet,",
-            "Team Skool Workshop",
+            "Met de knop hieronder activeer je je account. De link is 14 dagen geldig en werkt maar één keer.",
           ].join("\n"),
+          knop: { tekst: "Account activeren", url: inviteUrl },
+          reden: "Je krijgt deze mail omdat Skool Workshop je heeft uitgenodigd voor SkoolPartner.",
         })
       );
       mailMessage = `De uitnodiging is automatisch gemaild naar ${email}. De unieke link staat ook hieronder.`;

@@ -37,13 +37,43 @@ function kolommen(select: string): { lijst: string; embeds: Embed[] } {
   return { lijst: delen.length === 0 ? "*" : delen.map((d) => (d === "*" ? "*" : `"${d}"`)).join(", "), embeds };
 }
 
-/** Welke kolom in de brontabel naar de ingesloten tabel wijst. */
-function fkKolom(bron: string, embed: Embed): string {
+/**
+ * Welke kolom in de brontabel naar de ingesloten tabel wijst.
+ *
+ * Eerst de naam van de foreign key als die erbij staat. Anders de enkelvoudige
+ * tabelnaam met _id, en als die kolom niet bestaat dezelfde zonder het
+ * gedeelde voorvoegsel: enrollment_groups vanuit enrollment_participants
+ * wordt dan group_id.
+ */
+function fkKolom(bron: string, embed: Embed, kolommenVanBron?: Set<string>): string {
   if (embed.fk) {
     const prefix = `${bron}_`;
     if (embed.fk.startsWith(prefix) && embed.fk.endsWith("_fkey")) return embed.fk.slice(prefix.length, -"_fkey".length);
   }
-  return `${embed.tabel.replace(/s$/, "")}_id`;
+  const enkelvoud = embed.tabel.replace(/s$/, "");
+  const standaard = `${enkelvoud}_id`;
+  if (!kolommenVanBron || kolommenVanBron.has(standaard)) return standaard;
+  const voorvoegsel = bron.split("_")[0];
+  const zonder = enkelvoud.startsWith(`${voorvoegsel}_`) ? `${enkelvoud.slice(voorvoegsel.length + 1)}_id` : standaard;
+  return kolommenVanBron.has(zonder) ? zonder : standaard;
+}
+
+const kolomCache = new WeakMap<PGlite, Map<string, Set<string>>>();
+async function kolommenVan(db: PGlite, tabel: string): Promise<Set<string>> {
+  let perDb = kolomCache.get(db);
+  if (!perDb) {
+    perDb = new Map();
+    kolomCache.set(db, perDb);
+  }
+  const bekend = perDb.get(tabel);
+  if (bekend) return bekend;
+  const r = await db.query<{ column_name: string }>(
+    "select column_name from information_schema.columns where table_schema = 'public' and table_name = $1",
+    [tabel],
+  );
+  const set = new Set(r.rows.map((rij) => rij.column_name));
+  perDb.set(tabel, set);
+  return set;
 }
 
 class Vraag
@@ -145,7 +175,8 @@ class Vraag
       }
       if (this.alleenTellen) return { data: null, count };
       // De kolommen waarmee ingesloten tabellen worden opgezocht, altijd mee ophalen.
-      const fkKolommen = this.embeds.map((embed) => fkKolom(this.tabel, embed));
+      const bronKolommen = this.embeds.length > 0 ? await kolommenVan(this.db, this.tabel) : undefined;
+      const fkKolommen = this.embeds.map((embed) => fkKolom(this.tabel, embed, bronKolommen));
       const cols =
         this.cols === "*" || fkKolommen.length === 0
           ? this.cols
@@ -159,7 +190,7 @@ class Vraag
         const kopie: Record<string, unknown> = { ...rij };
         for (const embed of this.embeds) {
           // Alleen veel-op-een: de kolom in deze rij wijst naar één rij daar.
-          const kolom = fkKolom(this.tabel, embed);
+          const kolom = fkKolom(this.tabel, embed, bronKolommen);
           const waarde = kopie[kolom];
           if (waarde === null || waarde === undefined) {
             kopie[embed.sleutel] = null;

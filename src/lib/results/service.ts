@@ -2,7 +2,8 @@ import "server-only";
 
 import { integrationMode, serverEnv } from "@/lib/env";
 import { recordAudit } from "@/lib/audit";
-import { buildMessageMime, GmailClient } from "@/lib/integrations/gmail/client";
+import { GmailClient } from "@/lib/integrations/gmail/client";
+import { huisstijlBericht } from "@/lib/mail/huisstijl";
 import { getSettingsWithServiceRole } from "@/lib/settings";
 import { createServiceSupabase } from "@/lib/supabase/server";
 import type {
@@ -287,32 +288,19 @@ export async function createDownloadUrl(params: {
 /* Publiceren                                                                  */
 /* -------------------------------------------------------------------------- */
 
-function buildEmailBody(params: {
-  contactName: string | null;
+/** De tekst van de resultatenmail, zonder aanhef en groet: die komen uit de huisstijl. */
+export function buildEmailBody(params: {
   title: string;
-  organizationName: string;
   availableDays: number;
   expiresOn: string;
-  portalUrl: string;
   supportEmail: string;
 }): string {
-  const aanhef = params.contactName ? `Beste ${params.contactName},` : "Beste,";
   return [
-    aanhef,
+    `De resultaten van ${params.title} staan voor je klaar in SkoolPartner.`,
     "",
-    `De resultaten van ${params.title} staan klaar in SkoolPartner.`,
-    "",
-    `U kunt ze ${params.availableDays} dagen downloaden, tot en met ${params.expiresOn}.`,
-    "Daarna verwijderen wij de bestanden van onze servers.",
-    "",
-    `Bekijk en download ze hier: ${params.portalUrl}/resultaten`,
-    "",
-    "Sla de bestanden op een eigen plek op, dan heeft u ze altijd bij de hand.",
+    `Je kunt ze ${params.availableDays} dagen downloaden, tot en met ${params.expiresOn}. Daarna verwijderen wij de bestanden van onze servers. Sla ze dus op een eigen plek op, dan heb je ze altijd bij de hand.`,
     "",
     `Vragen? Mail ons gerust op ${params.supportEmail}.`,
-    "",
-    "Met vriendelijke groet,",
-    "Team Skool Workshop",
   ].join("\n");
 }
 
@@ -406,18 +394,16 @@ export async function publishResult(params: {
   }
 
   const body = buildEmailBody({
-    contactName,
     title: result.title,
-    organizationName: organization?.name ?? "uw organisatie",
     availableDays: beschikbaar,
     expiresOn: new Intl.DateTimeFormat("nl-NL", {
       day: "numeric",
       month: "long",
       timeZone: "Europe/Amsterdam",
     }).format(new Date(expiresAt)),
-    portalUrl: params.portalUrl.replace(/\/+$/, ""),
     supportEmail: settings.support_email,
   });
+  const resultatenUrl = `${params.portalUrl.replace(/\/+$/, "")}/resultaten`;
 
   if (integrationMode("gmail") === "mock") {
     await supabase
@@ -438,11 +424,14 @@ export async function publishResult(params: {
     const client = await GmailClient.create();
     if (!client) throw new Error("Gmail is nog niet geautoriseerd");
 
-    const raw = buildMessageMime({
-      from: `Skool Workshop <${serverEnv.google.mailbox}>`,
-      to: [contactEmail],
-      subject: settings.results_email_subject,
-      bodyText: body,
+    const raw = await huisstijlBericht({
+      van: `Skool Workshop <${serverEnv.google.mailbox}>`,
+      naar: [contactEmail],
+      onderwerp: settings.results_email_subject,
+      naam: contactName,
+      tekst: body,
+      knop: { tekst: "Bekijk de resultaten", url: resultatenUrl },
+      reden: `Je krijgt deze mail omdat je contactpersoon bent van ${organization?.name ?? "deze workshop"}.`,
     });
 
     await client.sendRaw(raw);

@@ -139,7 +139,8 @@ describe("de bestanden", () => {
     expect(bladen).toHaveLength(3);
     expect(bladen[0].naam).toContain("Ghetto Drums");
     expect(bladen[0].rijen[3][0]).toBe("Totaal: 2 van 25 plaatsen");
-    expect(bladen[0].rijen[6]).toEqual(["1", "Jan-Peter Bakker", "2 VWO"]);
+    expect(bladen[0].rijen[5]).toEqual(["Nr", "Leerling", "Klas", "Aanwezig"]);
+    expect(bladen[0].rijen[6]).toEqual(["1", "Jan-Peter Bakker", "2 VWO", "\u2610"]);
   });
 
   it("maakt een leesbare PDF met de klassenlijsten", async () => {
@@ -162,6 +163,17 @@ describe("de bestanden", () => {
     expect(tekst).toContain("Ruimte: Aula");
     expect(tekst).toContain("Docent: Dathen");
     expect(tekst).toContain("Totaal: 2 van 25 plaatsen");
+    // De docent vinkt af wie er is.
+    expect(tekst).toContain("Aanwezig");
+    expect(tekst).toContain("Aantal aanwezig");
+  });
+
+  it("zet het logo van Skool Workshop in de workshoplijsten", () => {
+    const bytes = workshopsPdf(dag());
+    const rauw = new TextDecoder("latin1").decode(bytes);
+    expect(rauw).toContain("/Subtype /Image");
+    expect(rauw).toContain("/DCTDecode");
+    expect(rauw).toContain("/Im1 Do");
   });
 
   it("gebruikt de bestandsnamen die scholen gewend zijn", () => {

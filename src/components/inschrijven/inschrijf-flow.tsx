@@ -10,6 +10,7 @@ import type { AanbodRonde, PubliekeDag } from "@/lib/inschrijving/publiek";
 import type { Stand } from "@/app/inschrijven/[slug]/actions";
 import {
   bevestigCodeAction,
+  bevestigInschrijvingAction,
   bevestigNaamAction,
   codeAction,
   kiesAction,
@@ -58,12 +59,24 @@ import {
  *   gewoon eerder was.
  */
 
-type Stap = "poort" | "wie" | "mailcode" | "kiezen";
+type Stap = "poort" | "wie" | "mailcode" | "kiezen" | "klaar";
+
+const MAILVORM = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+/** Hoeveel rondes nog een keuze nodig hebben. Zelfde regel als op de server. */
+export function telOpen(aanbod: AanbodRonde[]): number {
+  return aanbod.filter(
+    (ronde) => !ronde.pauze && ronde.mogelijkheden.length > 0 && !ronde.mogelijkheden.some((optie) => optie.gekozen),
+  ).length;
+}
+
+type MailStatus = "verstuurd" | "al-verstuurd" | "uit";
 
 export function InschrijfFlow({
   slug,
   dag,
   beginStap = "poort",
+  voorbeeld,
 }: {
   slug: string;
   dag: PubliekeDag;
@@ -73,20 +86,34 @@ export function InschrijfFlow({
    * worden. In de app begint het altijd bij de toegangscode van de dag.
    */
   beginStap?: Stap;
+  /** Alleen voor de visuele controle: een leerling die al binnen is. */
+  voorbeeld?: {
+    naam: string;
+    groep: string;
+    email?: string;
+    stand: Stand;
+    klaar?: { adres: string; mail: MailStatus };
+  };
 }) {
   const [stap, setStap] = useState<Stap>(beginStap);
   const [toegang, setToegang] = useState("");
   const [poortCode, setPoortCode] = useState("");
   const [groepId, setGroepId] = useState("");
-  const [groepNaam, setGroepNaam] = useState("");
+  const [groepNaam, setGroepNaam] = useState(voorbeeld?.groep ?? "");
   const [code, setCode] = useState("");
   const [naam, setNaam] = useState("");
+  const [email, setEmail] = useState(voorbeeld?.email ?? "");
+  const [klaarInfo, setKlaarInfo] = useState<{ adres: string; mail: MailStatus } | null>(
+    voorbeeld?.klaar ?? null,
+  );
   const [melding, setMelding] = useState<string | null>(null);
   const [suggesties, setSuggesties] = useState<{ id: string; naam: string }[]>([]);
   const [wachtOpMail, setWachtOpMail] = useState<{ id: string; naam: string; adres: string } | null>(null);
   const [mailCode, setMailCode] = useState("");
-  const [deelnemer, setDeelnemer] = useState<{ id: string; claim: string; naam: string } | null>(null);
-  const [stand, setStand] = useState<Stand | null>(null);
+  const [deelnemer, setDeelnemer] = useState<{ id: string; claim: string; naam: string } | null>(
+    voorbeeld ? { id: "voorbeeld", claim: "voorbeeld", naam: voorbeeld.naam } : null,
+  );
+  const [stand, setStand] = useState<Stand | null>(voorbeeld?.stand ?? null);
   const [bezig, start] = useTransition();
 
   function opnieuw() {
@@ -99,6 +126,30 @@ export function InschrijfFlow({
     setMelding(null);
     setNaam("");
     setCode("");
+    setEmail("");
+    setKlaarInfo(null);
+  }
+
+  /**
+   * Bevestigen: de keuzes staan al vast, dit stuurt de bevestiging naar je
+   * mail en laat het overzicht zien.
+   */
+  async function bevestig() {
+    if (!deelnemer) return;
+    setMelding(null);
+    const uitkomst = await bevestigInschrijvingAction({
+      slug,
+      toegang,
+      deelnemerId: deelnemer.id,
+      claim: deelnemer.claim,
+      email,
+    });
+    if (!uitkomst.ok) {
+      setMelding(uitkomst.reden);
+      return;
+    }
+    setKlaarInfo({ adres: uitkomst.adres, mail: uitkomst.mail });
+    setStap("klaar");
   }
 
   /**
@@ -333,22 +384,28 @@ export function InschrijfFlow({
     if (!uitkomst.ok) setMelding(uitkomst.fout ?? "Dat lukte niet.");
   }
 
-  const klaar = stand?.bevestiging ? stand.bevestiging.openRondes === 0 : false;
+  // Klaar is: in elke ronde waarin iets voor jouw klas draait, heb je gekozen.
+  // Een ronde zonder aanbod houdt de knop niet tegen; die meldt de docent.
+  const klaar = Boolean(stand) && telOpen(stand?.aanbod ?? []) === 0;
 
   const opNaam = dag.toegangswijze === "naam" || dag.toegangswijze === "schoolmail";
+  // Op een schoolmaildag gaat de bevestiging naar het schooladres. Anders naar
+  // het adres dat de leerling hier zelf invult.
+  const eigenMail = dag.toegangswijze !== "schoolmail";
+  const mailKlopt = !eigenMail || MAILVORM.test(email.trim());
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {stap === "poort" ? (
         <section className="rounded-card border border-line-soft bg-white p-5 shadow-card">
           {dag.gedeeldeCodeNodig ? (
             <>
               <h2 className="text-[22px]">Toegangscode van de dag</h2>
               <p className="mt-1 text-sm text-muted">
-                Deze code heeft je docent gekregen. Hij is voor je hele klas hetzelfde.
+                Deze code heeft je docent gekregen. Hij is voor iedereen hetzelfde.
               </p>
 
-              <div className="mt-4 space-y-3">
+              <div className="mt-4 flex flex-wrap items-end gap-3">
                 <Field label="Toegangscode" htmlFor="poort" required>
                   <Input
                     id="poort"
@@ -370,7 +427,7 @@ export function InschrijfFlow({
 
                 <Button
                   type="button"
-                  variant="ink"
+                  variant="accent"
                   disabled={bezig || poortCode.trim().length < 6}
                   onClick={() => start(() => void doePoort())}
                 >
@@ -393,6 +450,8 @@ export function InschrijfFlow({
               {melding}
             </Alert>
           ) : null}
+
+          <Programma rondes={dag.rondes} />
         </section>
       ) : null}
 
@@ -427,7 +486,7 @@ export function InschrijfFlow({
 
             <Button
               type="button"
-              variant="ink"
+              variant="accent"
               disabled={bezig || code.trim().length < 6}
               onClick={() => start(() => void meldAanMetCode())}
             >
@@ -451,13 +510,12 @@ export function InschrijfFlow({
         <section className="rounded-card border border-line-soft bg-white p-5 shadow-card">
           <h2 className="text-[22px]">Wie ben je?</h2>
           <p className="mt-1 text-sm text-muted">
-            Kies je klas en typ je naam zoals hij op school bekend is.
             {dag.toegangswijze === "schoolmail"
-              ? " Je krijgt daarna een cijfercode op je schoolmail."
-              : ""}
+              ? "Kies je klas en typ je naam zoals hij op school bekend is. Je krijgt daarna een cijfercode op je schoolmail."
+              : "Kies je klas, typ je naam zoals hij op school bekend is en vul je e-mailadres in. Daar sturen we je bevestiging naartoe."}
           </p>
 
-          <div className="mt-4 space-y-3">
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <Field label="Klas" htmlFor="groep" required>
               <Select id="groep" value={groepId} onChange={(event) => setGroepId(event.target.value)}>
                 <option value="">Kies je klas</option>
@@ -476,24 +534,41 @@ export function InschrijfFlow({
                 autoComplete="off"
                 placeholder="Bijvoorbeeld Lissa van der Velde"
                 onChange={(event) => setNaam(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && groepId && naam.trim().length >= 2) {
-                    event.preventDefault();
-                    start(() => void (dag.toegangswijze === "schoolmail" ? zoekVoorMail() : zoek()));
-                  }
-                }}
               />
             </Field>
 
-            <Button
-              type="button"
-              variant="ink"
-              disabled={bezig || !groepId || naam.trim().length < 2}
-              onClick={() => start(() => void (dag.toegangswijze === "schoolmail" ? zoekVoorMail() : zoek()))}
-            >
-              {bezig ? "Bezig…" : "Verder"}
-            </Button>
+            {eigenMail ? (
+              <Field label="Je e-mailadres" htmlFor="email" required className="sm:col-span-2">
+                <Input
+                  id="email"
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  value={email}
+                  placeholder="naam@voorbeeld.nl"
+                  onChange={(event) => setEmail(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && groepId && naam.trim().length >= 2 && mailKlopt) {
+                      event.preventDefault();
+                      start(() => void zoek());
+                    }
+                  }}
+                />
+              </Field>
+            ) : null}
           </div>
+
+          <Button
+            type="button"
+            variant="accent"
+            className="mt-4"
+            disabled={bezig || !groepId || naam.trim().length < 2 || !mailKlopt}
+            onClick={() => start(() => void (dag.toegangswijze === "schoolmail" ? zoekVoorMail() : zoek()))}
+          >
+            {bezig ? "Bezig…" : "Verder"}
+          </Button>
 
           {melding ? (
             <Alert tone={suggesties.length > 0 ? "info" : "warning"} className="mt-4">
@@ -502,12 +577,13 @@ export function InschrijfFlow({
           ) : null}
 
           {suggesties.length > 0 ? (
-            <ul className="mt-3 space-y-2">
+            <ul className="mt-3 flex flex-wrap gap-2">
               {suggesties.map((suggestie) => (
                 <li key={suggestie.id}>
                   <Button
                     type="button"
                     variant="secondary"
+                    size="sm"
                     disabled={bezig}
                     onClick={() =>
                       start(() =>
@@ -538,7 +614,7 @@ export function InschrijfFlow({
               <summary className="cursor-pointer list-none text-sm font-semibold underline">
                 Ik kan niet bij mijn schoolmail
               </summary>
-              <div className="mt-3 space-y-3 border-l-2 border-line-soft pl-3">
+              <div className="mt-3 space-y-3 border-l-2 border-accent pl-3">
                 <p className="text-sm text-muted">
                   Vraag je mentor om je persoonlijke code. Daarmee kun je ook naar binnen.
                 </p>
@@ -599,52 +675,106 @@ export function InschrijfFlow({
         />
       ) : null}
 
+      {/*
+        Kiezen, op één scherm.
+
+        Per ronde één regel met een keuzelijst. Een keuze staat meteen vast,
+        zodat niemand je plek inpikt terwijl je nog de rest kiest. Onderaan de
+        knop Bevestigen: die wordt pas actief als elke ronde iets heeft.
+      */}
       {stap === "kiezen" && deelnemer ? (
-        <>
-          <section className="rounded-card border border-line-soft bg-white p-5 shadow-card">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <h2 className="text-[22px]">Hoi {deelnemer.naam.split(" ")[0]}</h2>
-                <p className="text-sm text-muted">
-                  {groepNaam ? `${groepNaam} · ` : ""}
-                  {formatShortDate(dag.datum)}
-                </p>
-              </div>
-              <Button type="button" variant="ghost" size="sm" onClick={opnieuw}>
-                Ik ben iemand anders
-              </Button>
+        <section className="rounded-card border border-line-soft bg-white shadow-card">
+          <div className="flex items-start justify-between gap-3 border-b border-line-soft px-4 py-3 sm:px-5">
+            <div className="min-w-0">
+              <h2 className="truncate text-[20px] leading-tight">Hoi {deelnemer.naam.split(" ")[0]}</h2>
+              <p className="text-sm text-muted">
+                {groepNaam ? `${groepNaam} · ` : ""}Kies per ronde een workshop
+              </p>
             </div>
+            <button
+              type="button"
+              onClick={opnieuw}
+              className="shrink-0 text-sm font-semibold text-muted underline underline-offset-4 hover:text-ink"
+            >
+              Ik ben iemand anders
+            </button>
+          </div>
 
-            {klaar ? (
-              <Alert tone="success" className="mt-4">
-                Je bent ingeschreven voor alle rondes. Je kunt je keuze nog wijzigen zolang de inschrijving open
-                staat.
-              </Alert>
-            ) : (
-              <Alert tone="info" className="mt-4">
-                Kies per ronde een workshop. Je kunt later nog wisselen zolang de inschrijving open staat.
-              </Alert>
-            )}
-
-            {melding ? (
-              <Alert tone="warning" className="mt-3">
-                {melding}
-              </Alert>
+          <ul className="divide-y divide-line-soft">
+            {(stand?.aanbod ?? []).map((ronde) => (
+              <RondeRij
+                key={ronde.id}
+                ronde={ronde}
+                bezig={bezig}
+                onKies={(sessieId) => start(() => void kies(sessieId))}
+              />
+            ))}
+            {stand === null ? (
+              <li className="px-4 py-4 text-sm text-muted sm:px-5">Even laden…</li>
             ) : null}
-          </section>
+          </ul>
 
-          {(stand?.aanbod ?? []).map((ronde) => (
-            <RondeKaart
-              key={ronde.id}
-              ronde={ronde}
-              bezig={bezig}
-              onKies={(sessieId) => start(() => void kies(sessieId))}
-            />
-          ))}
-
-          {stand?.bevestiging ? <Bevestigingsblok bevestiging={stand.bevestiging} /> : null}
-        </>
+          <div className="space-y-3 border-t border-line-soft bg-accent-wash px-4 py-4 sm:px-5">
+            {melding ? <Alert tone="warning">{melding}</Alert> : null}
+            <Button
+              type="button"
+              variant="accent"
+              size="lg"
+              className="w-full"
+              disabled={bezig || !klaar}
+              onClick={() => start(() => void bevestig())}
+            >
+              {bezig ? "Bezig…" : "Bevestigen"}
+            </Button>
+            <p className="text-center text-sm text-muted">
+              {klaar
+                ? eigenMail
+                  ? `Je krijgt een bevestiging op ${email.trim()}.`
+                  : "Je krijgt een bevestiging op je schoolmail."
+                : "Kies eerst in elke ronde een workshop."}
+            </p>
+          </div>
+        </section>
       ) : null}
+
+      {stap === "klaar" && deelnemer && stand?.bevestiging ? (
+        <KlaarKaart
+          bevestiging={stand.bevestiging}
+          info={klaarInfo}
+          onWijzig={() => {
+            setMelding(null);
+            setStap("kiezen");
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Het programma van de dag, klein onder de toegangscode.
+ *
+ * Hier staat geen enkele naam en geen enkele keuze: alleen hoe laat de rondes
+ * zijn en waar de pauze valt. Dat haalt de onzekerheid weg of je wel op de
+ * goede pagina zit.
+ */
+export function Programma({ rondes }: { rondes: PubliekeDag["rondes"] }) {
+  if (rondes.length === 0) return null;
+  return (
+    <div className="mt-5 rounded-card bg-surface-2 px-4 py-3">
+      <h3 className="font-display text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+        Het programma
+      </h3>
+      <ul className="mt-1.5 space-y-0.5 text-sm">
+        {rondes.map((ronde) => (
+          <li key={ronde.id} className={`flex justify-between gap-4 ${ronde.pauze ? "text-muted" : ""}`}>
+            <span className={ronde.pauze ? "" : "font-medium"}>{ronde.label}</span>
+            <span className="shrink-0 tabular-nums">
+              {formatTime(ronde.begin)}–{formatTime(ronde.eind)}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -706,7 +836,7 @@ export function MailCodeKaart({
           />
         </Field>
 
-        <Button type="button" variant="ink" disabled={bezig || code.length !== 6} onClick={onVerder}>
+        <Button type="button" variant="accent" disabled={bezig || code.length !== 6} onClick={onVerder}>
           {bezig ? "Bezig…" : "Verder"}
         </Button>
 
@@ -730,13 +860,17 @@ export function MailCodeKaart({
 }
 
 /**
- * Eén ronde met zijn mogelijkheden.
+ * Eén ronde als één regel, met een keuzelijst.
+ *
+ * Een keuzelijst is op een telefoon het kleinst en het duidelijkst: het
+ * toestel laat zelf een lijst zien die je met je duim bedient. Wat vol is of
+ * wat je al in een andere ronde doet, staat er wel in maar kan niet gekozen
+ * worden. Weghalen zou verwarrender zijn.
  *
  * Los van de rest, zodat de visuele controle in tools/harness hem kan tonen
- * met verzonnen gegevens: een volle workshop, een workshop die je al doet, en
- * een ronde waarin niets voor jouw klas draait.
+ * met verzonnen gegevens.
  */
-export function RondeKaart({
+export function RondeRij({
   ronde,
   bezig = false,
   onKies,
@@ -745,70 +879,114 @@ export function RondeKaart({
   bezig?: boolean;
   onKies: (sessieId: string) => void;
 }) {
-  return (
-    <section className="rounded-card border border-line-soft bg-white p-5 shadow-card">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-lg font-bold">{ronde.label}</h3>
-        <span className="text-sm text-muted">
-          {formatTime(ronde.begin)} tot {formatTime(ronde.eind)}
-        </span>
-      </div>
+  const tijd = `${formatTime(ronde.begin)}–${formatTime(ronde.eind)}`;
 
-      {ronde.pauze ? (
-        <p className="mt-2 text-sm text-muted">Pauze. Hier hoef je niets te kiezen.</p>
-      ) : ronde.mogelijkheden.length === 0 ? (
-        <p className="mt-2 text-sm text-muted">
-          Er is in deze ronde niets voor jouw klas. Laat dit even weten aan je docent.
-        </p>
+  if (ronde.pauze) {
+    return (
+      <li className="flex items-center justify-between gap-3 bg-surface-2 px-4 py-2 text-sm text-muted sm:px-5">
+        <span>{ronde.label}</span>
+        <span className="tabular-nums">{tijd}</span>
+      </li>
+    );
+  }
+
+  const gekozen = ronde.mogelijkheden.find((optie) => optie.gekozen) ?? null;
+  const id = `ronde-${ronde.id}`;
+
+  return (
+    <li className="grid gap-1.5 px-4 py-3 sm:grid-cols-[11.5rem_1fr] sm:items-center sm:gap-4 sm:px-5">
+      <label htmlFor={id} className="flex items-baseline justify-between gap-2 sm:block">
+        <span className="flex items-center gap-1.5 font-display font-semibold">
+          <span
+            aria-hidden
+            className={`inline-block size-2.5 rounded-full ${gekozen ? "bg-success" : "bg-accent"}`}
+          />
+          {ronde.label}
+        </span>
+        <span className="text-sm tabular-nums text-muted sm:block sm:pl-4">{tijd}</span>
+      </label>
+
+      {ronde.mogelijkheden.length === 0 ? (
+        <p className="text-sm text-muted">Er is in deze ronde niets voor jouw klas. Laat het je docent weten.</p>
       ) : (
-        <ul className="mt-3 space-y-2">
+        <Select
+          id={id}
+          value={gekozen?.id ?? ""}
+          disabled={bezig}
+          className={gekozen ? "border-success font-semibold" : ""}
+          onChange={(event) => {
+            if (event.target.value) onKies(event.target.value);
+          }}
+        >
+          {gekozen ? null : <option value="">Kies een workshop</option>}
           {ronde.mogelijkheden.map((optie) => {
             const vol = optie.vrij <= 0 && !optie.gekozen;
-            const geblokkeerd = vol || optie.alGekozen;
-
+            const naam = `${optie.naam}${optie.label ? ` · ${optie.label}` : ""}`;
+            const staat = optie.gekozen
+              ? ""
+              : optie.alGekozen
+                ? " (doe je al)"
+                : vol
+                  ? " (vol)"
+                  : ` (nog ${optie.vrij})`;
             return (
-              <li key={optie.id}>
-                <button
-                  type="button"
-                  disabled={bezig || geblokkeerd || optie.gekozen}
-                  onClick={() => onKies(optie.id)}
-                  className={[
-                    "flex w-full items-center justify-between gap-3 rounded-card border px-4 py-3 text-left transition-colors",
-                    optie.gekozen
-                      ? "border-ink bg-ink text-white"
-                      : geblokkeerd
-                        ? "cursor-not-allowed border-line-soft bg-surface-2 text-muted"
-                        : "border-line bg-white hover:bg-surface-2",
-                  ].join(" ")}
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate font-semibold">
-                      {optie.naam}
-                      {optie.label ? ` · ${optie.label}` : ""}
-                    </span>
-                    <span className={["block text-xs", optie.gekozen ? "text-white/80" : "text-muted"].join(" ")}>
-                      {optie.ruimte ? `${optie.ruimte} · ` : ""}
-                      {optie.gekozen
-                        ? "Dit heb je gekozen"
-                        : optie.alGekozen
-                          ? "Deze doe je al in een andere ronde"
-                          : vol
-                            ? "Vol"
-                            : `nog ${optie.vrij} ${optie.vrij === 1 ? "plek" : "plekken"}`}
-                    </span>
-                  </span>
-                  {optie.gekozen ? <span aria-hidden>✓</span> : null}
-                </button>
-              </li>
+              <option key={optie.id} value={optie.id} disabled={!optie.gekozen && (vol || optie.alGekozen)}>
+                {naam}
+                {optie.ruimte ? ` · ${optie.ruimte}` : ""}
+                {staat}
+              </option>
             );
           })}
-        </ul>
+        </Select>
       )}
+    </li>
+  );
+}
+
+/** Na Bevestigen: gelukt, en waar de mail naartoe ging. */
+export function KlaarKaart({
+  bevestiging,
+  info,
+  onWijzig,
+}: {
+  bevestiging: NonNullable<Stand["bevestiging"]>;
+  info: { adres: string; mail: "verstuurd" | "al-verstuurd" | "uit" } | null;
+  onWijzig: () => void;
+}) {
+  return (
+    <section className="overflow-hidden rounded-card border border-line-soft bg-white shadow-card">
+      <div className="flex items-center gap-3 bg-ink px-4 py-4 text-white sm:px-5">
+        <span
+          aria-hidden
+          className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-xl font-bold text-ink"
+        >
+          ✓
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-[22px] leading-tight text-white">Je bent ingeschreven!</h2>
+          <p className="text-sm text-white/75">
+            {info?.mail === "uit"
+              ? "De mail kon nu niet verstuurd worden, maar je inschrijving staat vast."
+              : info
+                ? `De bevestiging is gestuurd naar ${info.adres}.`
+                : "Je inschrijving staat vast."}
+          </p>
+        </div>
+      </div>
+
+      <Bevestigingsblok bevestiging={bevestiging} />
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-soft px-4 py-3 text-sm sm:px-5">
+        <span className="text-muted">Zolang de inschrijving open staat, kun je nog wisselen.</span>
+        <button type="button" onClick={onWijzig} className="font-semibold underline underline-offset-4">
+          Keuze wijzigen
+        </button>
+      </div>
     </section>
   );
 }
 
-/** De persoonlijke planning, zoals die ook in de mail en de pdf komt. */
+/** De persoonlijke planning, zoals die ook in de mail komt. */
 export function Bevestigingsblok({ bevestiging }: { bevestiging: NonNullable<Stand["bevestiging"]> }) {
   const gekozen = bevestiging.rondes.filter((ronde) => ronde.workshop !== null);
   if (gekozen.length === 0) return null;
@@ -817,24 +995,21 @@ export function Bevestigingsblok({ bevestiging }: { bevestiging: NonNullable<Sta
   const spullen = gekozen.filter((ronde) => ronde.spullen);
 
   return (
-    <section className="rounded-card border border-line-soft bg-white p-5 shadow-card print:border-0 print:shadow-none">
-      <h3 className="text-lg font-bold">Jouw dag</h3>
+    <div className="px-4 py-3 sm:px-5">
       <p className="text-sm text-muted">
-        {bevestiging.deelnemer} · {bevestiging.groep} · {bevestiging.organisatie} ·{" "}
-        {formatShortDate(bevestiging.datum)}
+        {bevestiging.deelnemer} · {bevestiging.groep} · {formatShortDate(bevestiging.datum)}
         {bevestiging.locatie ? ` · ${bevestiging.locatie}` : ""}
       </p>
 
-      <ul className="mt-3 divide-y divide-line-soft">
+      <ul className="mt-2 divide-y divide-line-soft text-sm">
         {bevestiging.rondes.map((ronde) => (
-          <li key={ronde.label} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2 text-sm">
-            <span className="font-semibold">{ronde.label}</span>
-            <span className="text-muted">
-              {formatTime(ronde.begin)} tot {formatTime(ronde.eind)}
+          <li key={ronde.label} className="grid grid-cols-[6.5rem_1fr] gap-x-3 py-1.5 sm:grid-cols-[11.5rem_1fr]">
+            <span className={`tabular-nums ${ronde.pauze ? "text-muted" : "font-semibold"}`}>
+              {formatTime(ronde.begin)}–{formatTime(ronde.eind)}
             </span>
-            <span className="w-full sm:w-auto">
+            <span className={ronde.pauze ? "text-muted" : ""}>
               {ronde.pauze
-                ? "Pauze"
+                ? ronde.label
                 : ronde.workshop
                   ? `${ronde.workshop}${ronde.uitvoering ? ` · ${ronde.uitvoering}` : ""}${
                       ronde.ruimte ? ` · ${ronde.ruimte}` : ""
@@ -846,15 +1021,15 @@ export function Bevestigingsblok({ bevestiging }: { bevestiging: NonNullable<Sta
       </ul>
 
       {apps.length > 0 ? (
-        <div className="mt-4 rounded-card bg-surface-2 p-4">
-          <h4 className="font-semibold">Installeer dit vooraf</h4>
+        <div className="mt-3 rounded-card bg-accent-wash p-3 text-sm">
+          <h3 className="font-semibold">Installeer dit vooraf</h3>
           {apps.map((ronde) => (
-            <div key={ronde.label} className="mt-2 text-sm">
-              <p className="font-semibold">
-                {ronde.workshop}: {ronde.app?.naam}
+            <div key={ronde.label} className="mt-1">
+              <p>
+                <span className="font-semibold">{ronde.workshop}:</span> {ronde.app?.naam}
+                {ronde.app?.uitleg ? <span className="text-muted"> · {ronde.app.uitleg}</span> : null}
               </p>
-              {ronde.app?.uitleg ? <p className="text-muted">{ronde.app.uitleg}</p> : null}
-              <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+              <p className="flex flex-wrap gap-x-4">
                 {ronde.app?.android ? (
                   <a className="font-semibold underline" href={ronde.app.android} rel="noreferrer noopener" target="_blank">
                     Android
@@ -877,9 +1052,9 @@ export function Bevestigingsblok({ bevestiging }: { bevestiging: NonNullable<Sta
       ) : null}
 
       {spullen.length > 0 ? (
-        <div className="mt-3 rounded-card bg-surface-2 p-4 text-sm">
-          <h4 className="font-semibold">Neem mee</h4>
-          <ul className="mt-1 list-disc pl-5">
+        <div className="mt-2 rounded-card bg-surface-2 p-3 text-sm">
+          <h3 className="font-semibold">Neem mee</h3>
+          <ul className="list-disc pl-5">
             {spullen.map((ronde) => (
               <li key={ronde.label}>
                 {ronde.workshop}: {ronde.spullen}
@@ -888,12 +1063,6 @@ export function Bevestigingsblok({ bevestiging }: { bevestiging: NonNullable<Sta
           </ul>
         </div>
       ) : null}
-
-      <div className="mt-4 print:hidden">
-        <Button type="button" variant="secondary" size="sm" onClick={() => window.print()}>
-          Opslaan of printen
-        </Button>
-      </div>
-    </section>
+    </div>
   );
 }

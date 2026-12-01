@@ -129,7 +129,11 @@ function link(url: string, tekst: string, kleur = INKT, vet = false): string {
  * rechts de contactgegevens met een oranje streep ertussen, en daaronder het
  * logo met de socialmedialinks.
  */
-export function maakHandtekening(gegevens: Handtekening = STANDAARD_HANDTEKENING): string {
+export function maakHandtekening(
+  gegevens: Handtekening = STANDAARD_HANDTEKENING,
+  opties: { logoRij?: boolean } = {},
+): string {
+  const logoRij = opties.logoRij ?? true;
   const regels: { icoon: string; inhoud: string }[] = [];
 
   if (gegevens.telefoon) {
@@ -205,6 +209,9 @@ export function maakHandtekening(gegevens: Handtekening = STANDAARD_HANDTEKENING
       </table>
     </td>
   </tr>
+${
+    logoRij
+      ? `
   <tr>
     <td style="padding:16px 0 0 0;border-top:1px solid ${LIJN};"></td>
   </tr>
@@ -225,8 +232,25 @@ export function maakHandtekening(gegevens: Handtekening = STANDAARD_HANDTEKENING
         </tr>
       </table>
     </td>
-  </tr>
+  </tr>`
+      : ""
+  }
 </table>`.trim();
+}
+
+/** De ronde knoppen naar onze kanalen, los, voor onderaan de mail. */
+function socialRij(gegevens: Handtekening): string {
+  return gegevens.social
+    .map((item) => {
+      const url = veiligeUrl(item.url);
+      if (!url) return "";
+      return `<td style="padding:0 4px;">
+                <a href="${veilig(url)}" style="display:inline-block;padding:0 10px;background:${ORANJE};border-radius:14px;font:bold 12px/26px ${LETTERS};color:#FFFFFF;text-decoration:none;">${veilig(
+                  item.label,
+                )}</a>
+              </td>`;
+    })
+    .join("");
 }
 
 /** Dezelfde gegevens als platte tekst, voor wie geen HTML krijgt of wil. */
@@ -260,38 +284,68 @@ export function metDomein(gegevens: Handtekening, siteUrl: string): Handtekening
 export function maakMailHtml(params: {
   tekst: string;
   handtekening?: Handtekening;
-  /** Een regel onderaan, bijvoorbeeld een link naar de online indeling. */
+  /**
+   * Een knop onder de tekst, bijvoorbeeld naar de online indeling of het
+   * portaal. Komt als oranje knop in de mail en als gewone link in de tekst.
+   */
   naschrift?: { tekst: string; url: string } | null;
+  /** Een korte regel onderaan: waarom iemand deze mail krijgt. */
+  reden?: string | null;
 }): string {
+  const gegevens = params.handtekening ?? STANDAARD_HANDTEKENING;
+
   const alineas = params.tekst
     .split(/\n\s*\n/)
     .map((stuk) => stuk.trim())
     .filter(Boolean)
     .map(
       (stuk) =>
-        `<p style="margin:0 0 14px 0;font:15px/22px ${LETTERS};color:${INKT};">${veilig(stuk).replace(
+        `<p style="margin:0 0 14px 0;font:15px/23px ${LETTERS};color:${INKT};">${veilig(stuk).replace(
           /\n/g,
           "<br />",
         )}</p>`,
     )
-    .join("\n      ");
+    .join("\n              ");
 
-  const naschrift =
-    params.naschrift && veiligeUrl(params.naschrift.url)
-      ? `<p style="margin:0 0 14px 0;font:15px/22px ${LETTERS};color:${INKT};">${link(
-          params.naschrift.url,
-          params.naschrift.tekst,
-          ORANJE,
-          true,
-        )}</p>`
+  const knopUrl = params.naschrift ? veiligeUrl(params.naschrift.url) : null;
+  const knop =
+    params.naschrift && knopUrl
+      ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 8px 0;">
+                <tr>
+                  <td style="background:${ORANJE};border-radius:24px;">
+                    <a href="${veilig(knopUrl)}" style="display:inline-block;padding:12px 22px;font:bold 15px/20px ${LETTERS};color:#FFFFFF;text-decoration:none;">${veilig(
+                      params.naschrift.tekst,
+                    )}</a>
+                  </td>
+                </tr>
+              </table>`
       : "";
+
+  const logo = gegevens.logo && veiligeUrl(gegevens.logo);
+  const kop = logo
+    ? `<img src="${veilig(logo)}" width="170" alt="${veilig(
+        gegevens.bedrijf,
+      )}" style="display:block;border:0;width:170px;max-width:100%;height:auto;" />`
+    : `<span style="font:bold 20px/24px ${LETTERS};color:${INKT};">${veilig(gegevens.bedrijf)}</span>`;
+
+  const contact = [
+    gegevens.adres ? veilig(gegevens.adres) : null,
+    gegevens.telefoon ? link(gegevens.telefoonLink, gegevens.telefoon, GRIJS) : null,
+    gegevens.website ? link(gegevens.website, gegevens.websiteLabel, GRIJS) : null,
+  ]
+    .filter(Boolean)
+    .join(" &middot; ");
+
+  const reden = params.reden?.trim()
+    ? `<div style="font:11px/16px ${LETTERS};color:${GRIJS};padding:8px 0 0 0;">${veilig(params.reden.trim())}</div>`
+    : "";
 
   return `<!doctype html>
 <html lang="nl">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Skool Workshop</title>
+<title>${veilig(gegevens.bedrijf)}</title>
 </head>
 <body style="margin:0;padding:0;background:#F6F6F6;">
   <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background:#F6F6F6;">
@@ -299,16 +353,34 @@ export function maakMailHtml(params: {
       <td align="center" style="padding:24px 12px;">
         <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="width:600px;max-width:100%;background:#FFFFFF;border-radius:12px;">
           <tr>
-            <td style="padding:28px 28px 24px 28px;">
-      ${alineas}
-      ${naschrift}
-      ${maakHandtekening(params.handtekening)}
+            <td style="height:6px;line-height:6px;font-size:0;background:${ORANJE};border-radius:12px 12px 0 0;">&nbsp;</td>
+          </tr>
+          <tr>
+            <td style="padding:22px 28px 6px 28px;">
+              ${kop}
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:16px 28px 24px 28px;">
+              ${alineas}
+              ${knop}
+              ${maakHandtekening(gegevens, { logoRij: false })}
             </td>
           </tr>
         </table>
-        <div style="font:11px/16px ${LETTERS};color:${GRIJS};padding:12px 0 0 0;">
-          Deze mail komt uit SkoolPartner, het inschrijfsysteem van Skool Workshop.
-        </div>
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="width:600px;max-width:100%;">
+          <tr>
+            <td align="center" style="padding:18px 12px 0 12px;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>${socialRij(gegevens)}</tr></table>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding:12px 12px 0 12px;font:12px/18px ${LETTERS};color:${GRIJS};">
+              <strong style="color:${INKT};">${veilig(gegevens.bedrijf)}</strong> &middot; ${contact}
+              ${reden}
+            </td>
+          </tr>
+        </table>
       </td>
     </tr>
   </table>

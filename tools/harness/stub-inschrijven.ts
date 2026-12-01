@@ -13,3 +13,4 @@ export const zoekAction = async () => ({ soort: "niets" as const });
 export const bevestigNaamAction = async () => ({ ok: false as const });
 export const standAction = async () => null;
 export const kiesAction = async () => ({ ok: false, stand: null });
+export const bevestigInschrijvingAction = async () => ({ ok: false as const, reden: "Geen server." });

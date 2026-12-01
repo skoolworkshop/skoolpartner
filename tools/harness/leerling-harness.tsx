@@ -1,9 +1,4 @@
-import {
-  Bevestigingsblok,
-  InschrijfFlow,
-  MailCodeKaart,
-  RondeKaart,
-} from "@/components/inschrijven/inschrijf-flow";
+import { InschrijfFlow, MailCodeKaart } from "@/components/inschrijven/inschrijf-flow";
 import type { AanbodRonde, Bevestiging, PubliekeDag } from "@/lib/inschrijving/publiek";
 
 /**
@@ -197,50 +192,141 @@ const dag: PubliekeDag = {
   codeModus: true,
 };
 
+/** Een leerling die alles heeft gekozen: dan wordt Bevestigen actief. */
+const rondesKlaar: AanbodRonde[] = rondes.map((regel) =>
+  regel.id === "r3"
+    ? {
+        ...regel,
+        mogelijkheden: regel.mogelijkheden.map((optie) => ({ ...optie, gekozen: optie.id === "s5" })),
+      }
+    : regel.id === "r4"
+      ? {
+          ...regel,
+          mogelijkheden: [
+            {
+              id: "s6",
+              workshopId: "w3",
+              naam: "Workshop Hiphop",
+              label: null,
+              ruimte: "Danszaal",
+              vrij: 4,
+              maximum: 30,
+              alGekozen: false,
+              gekozen: true,
+            },
+          ],
+        }
+      : regel,
+);
+
+const bevestigingKlaar: Bevestiging = {
+  ...bevestiging,
+  openRondes: 0,
+  rondes: bevestiging.rondes.map((regel) =>
+    regel.label === "Workshopronde 3" ? { ...regel, workshop: "Workshop Hiphop", ruimte: "Danszaal" } : regel,
+  ),
+};
+
+const slug = "cultuurdag-2027-05-31-a71f3c9d";
+
+function Pagina({ id, children }: { id: string; children: React.ReactNode }) {
+  return (
+    <div id={id} data-stap className="min-h-dvh bg-surface-2">
+      <header className="bg-ink">
+        <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="../public/brand/skool-workshop-logo-wit.png" alt="Skool Workshop" style={{ height: 26 }} />
+          <span className="font-display text-xs font-semibold uppercase tracking-[0.16em] text-accent">
+            Inschrijven
+          </span>
+        </div>
+        <div className="h-1 bg-accent" />
+      </header>
+      <main className="mx-auto w-full max-w-2xl px-4 py-4 sm:px-6 sm:py-6">
+        <div className="mb-4">
+          <p className="font-display text-xs font-semibold uppercase tracking-[0.12em] text-accent-strong">
+            Scholengemeenschap De Rotonde
+          </p>
+          <h1 className="text-[26px] leading-tight sm:text-[30px]">Cultuurdag</h1>
+          <p className="text-sm text-muted">31 mei 2027 · Breda</p>
+        </div>
+        {children}
+      </main>
+    </div>
+  );
+}
+
+const naamDag: PubliekeDag = { ...dag, toegangswijze: "naam", codeModus: false };
+
 export function Harness() {
   return (
-    <main className="mx-auto w-full max-w-2xl space-y-5 px-4 py-8 sm:px-6">
-      <header>
-        <p className="text-sm font-semibold text-muted">Scholengemeenschap De Rotonde</p>
-        <h1 className="text-[30px]">Cultuurdag</h1>
-        <p className="text-[15px] text-muted">31 mei 2027 · Breda</p>
-      </header>
+    <>
+      <Pagina id="poort">
+        <InschrijfFlow slug={slug} dag={naamDag} />
+      </Pagina>
 
-      {/* Stap 1: de gedeelde toegangscode van de dag. */}
-      <InschrijfFlow slug="cultuurdag-2027-05-31-a71f3c9d" dag={dag} />
+      <Pagina id="wie">
+        <InschrijfFlow slug={slug} dag={naamDag} beginStap="wie" />
+      </Pagina>
 
-      {/* Stap 2a: de persoonlijke code van de mentor. */}
-      <InschrijfFlow slug="cultuurdag-2027-05-31-a71f3c9d" dag={dag} beginStap="wie" />
+      <Pagina id="schoolmail">
+        <InschrijfFlow slug={slug} dag={{ ...naamDag, toegangswijze: "schoolmail" }} beginStap="wie" />
+      </Pagina>
 
-      {/* Stap 2b: klas en naam, als de school adressen heeft aangeleverd. */}
-      <InschrijfFlow
-        slug="cultuurdag-2027-05-31-a71f3c9d"
-        dag={{ ...dag, toegangswijze: "schoolmail", codeModus: false }}
-        beginStap="wie"
-      />
+      <Pagina id="mailcode">
+        <MailCodeKaart
+          adres="li••••••@scholengemeenschap-de-rotonde.test"
+          code="12"
+          melding="Die code klopt niet. Kijk de mail nog een keer na."
+          onCode={() => {}}
+          onVerder={() => {}}
+          onNogmaals={() => {}}
+          onAnder={() => {}}
+        />
+      </Pagina>
 
-      {/* Stap 3: de cijfercode uit de mail. */}
-      <MailCodeKaart
-        adres="li••••••@scholengemeenschap-de-rotonde.test"
-        code="12"
-        melding="Die code klopt niet. Kijk de mail nog een keer na."
-        onCode={() => {}}
-        onVerder={() => {}}
-        onNogmaals={() => {}}
-        onAnder={() => {}}
-      />
+      <Pagina id="kiezen">
+        <InschrijfFlow
+          slug={slug}
+          dag={naamDag}
+          beginStap="kiezen"
+          voorbeeld={{
+            naam: "Lissa van der Velde",
+            groep: "1 HAVO",
+            email: "lissa@voorbeeld.test",
+            stand: { aanbod: rondes, bevestiging },
+          }}
+        />
+      </Pagina>
 
-      {/* En hoe het eruitziet als er nog geen toegangscode klaarstaat. */}
-      <InschrijfFlow
-        slug="cultuurdag-2027-05-31-a71f3c9d"
-        dag={{ ...dag, gedeeldeCodeNodig: false }}
-      />
+      <Pagina id="kiezen-klaar">
+        <InschrijfFlow
+          slug={slug}
+          dag={naamDag}
+          beginStap="kiezen"
+          voorbeeld={{
+            naam: "Lissa van der Velde",
+            groep: "1 HAVO",
+            email: "lissa@voorbeeld.test",
+            stand: { aanbod: rondesKlaar, bevestiging: bevestigingKlaar },
+          }}
+        />
+      </Pagina>
 
-      {rondes.map((regel) => (
-        <RondeKaart key={regel.id} ronde={regel} onKies={() => {}} />
-      ))}
-
-      <Bevestigingsblok bevestiging={bevestiging} />
-    </main>
+      <Pagina id="klaar">
+        <InschrijfFlow
+          slug={slug}
+          dag={naamDag}
+          beginStap="klaar"
+          voorbeeld={{
+            naam: "Lissa van der Velde",
+            groep: "1 HAVO",
+            email: "lissa@voorbeeld.test",
+            stand: { aanbod: rondesKlaar, bevestiging: bevestigingKlaar },
+            klaar: { adres: "lissa@voorbeeld.test", mail: "verstuurd" },
+          }}
+        />
+      </Pagina>
+    </>
   );
 }

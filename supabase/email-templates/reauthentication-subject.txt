@@ -1,1 +1,1 @@
-{{ .Token }} is uw verificatiecode voor SkoolPartner
+{{ .Token }} is je verificatiecode voor SkoolPartner

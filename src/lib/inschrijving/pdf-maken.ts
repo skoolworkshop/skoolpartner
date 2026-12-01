@@ -22,20 +22,50 @@
  *   een vraagteken in plaats van het bestand stuk te maken.
  */
 
+export interface PdfKolom {
+  titel: string;
+  breedte: number;
+  /** Een leeg vakje om af te vinken, bijvoorbeeld voor aanwezigheid. */
+  vakje?: boolean;
+}
+
 export type PdfBlok =
   | { soort: "kop"; tekst: string }
   | { soort: "subkop"; tekst: string }
   | { soort: "regel"; tekst: string; vet?: boolean }
-  | { soort: "tabel"; kolommen: { titel: string; breedte: number }[]; rijen: string[][] }
+  | {
+      soort: "tabel";
+      kolommen: PdfKolom[];
+      rijen: string[][];
+      /** Hoger dan standaard als er met de hand in geschreven of afgevinkt wordt. */
+      regelhoogte?: number;
+    }
   | { soort: "ruimte"; hoogte?: number }
   | { soort: "nieuwePagina" };
+
+export interface PdfLogo {
+  /** Een JPEG. Die neemt een PDF ongewijzigd over. */
+  data: Uint8Array;
+  breedte: number;
+  hoogte: number;
+}
 
 export interface PdfOpties {
   titel: string;
   /** Komt onderaan elke pagina te staan, met het paginanummer erachter. */
   voettekst?: string;
   blokken: PdfBlok[];
+  /**
+   * De huisstijl van Skool Workshop: het logo bovenaan elke pagina, een oranje
+   * streep eronder en een oranje kopregel in tabellen.
+   */
+  logo?: PdfLogo | null;
 }
+
+/** Het oranje van Skool Workshop, #F49700, als RGB tussen 0 en 1. */
+const ORANJE = "0.957 0.592 0";
+/** Het lichte oranje onder een kopregel, #FFF1DC. */
+const ORANJE_LICHT = "1 0.945 0.863";
 
 const BREEDTE = 595.28;
 const HOOGTE = 841.89;
@@ -128,8 +158,20 @@ export function maakPdf(opties: PdfOpties): Uint8Array {
     if (y < ONDERGRENS) nieuwePagina();
   };
 
+  const huisstijl = Boolean(opties.logo);
+
   // De titel staat op elke pagina, zodat een losgeraakt vel nog te plaatsen is.
+  // In de huisstijl staat het logo erboven met een oranje streep eronder.
   const titelOpPagina = () => {
+    if (opties.logo) {
+      const hoogte = 26;
+      const breedte = (opties.logo.breedte / opties.logo.hoogte) * hoogte;
+      const onder = y - hoogte + 6;
+      huidige.push(`q ${breedte.toFixed(2)} 0 0 ${hoogte} ${MARGE} ${onder.toFixed(2)} cm /Im1 Do Q`);
+      y = onder - 10;
+      huidige.push(`q ${ORANJE} rg ${MARGE} ${y.toFixed(2)} ${(BREEDTE - 2 * MARGE).toFixed(2)} 3 re f Q`);
+      y -= 20;
+    }
     schrijf(opties.titel, MARGE, 14, true);
     y -= 22;
   };
@@ -172,9 +214,16 @@ export function maakPdf(opties: PdfOpties): Uint8Array {
 
     // Een tabel. De kopregel komt op elke pagina opnieuw.
     const grootte = 9;
-    const regelhoogte = 14;
+    const regelhoogte = blok.regelhoogte ?? 14;
+    const tabelBreedte = blok.kolommen.reduce((som, kolom) => som + kolom.breedte, 0);
 
     const kopregel = () => {
+      if (huisstijl) {
+        // Een licht oranje balk achter de kopregel, met een oranje lijn eronder.
+        huidige.push(
+          `q ${ORANJE_LICHT} rg ${MARGE - 4} ${(y - 5).toFixed(2)} ${(tabelBreedte + 8).toFixed(2)} 17 re f Q`,
+        );
+      }
       let x = MARGE;
       for (const kolom of blok.kolommen) {
         schrijf(kortAf(kolom.titel, kolom.breedte, grootte), x, grootte, true);
@@ -183,7 +232,9 @@ export function maakPdf(opties: PdfOpties): Uint8Array {
       y -= regelhoogte;
       // Een lijn onder de kopregel.
       huidige.push(
-        `0.75 w 0.6 G ${MARGE} ${(y + 4).toFixed(2)} m ${(BREEDTE - MARGE).toFixed(2)} ${(y + 4).toFixed(2)} l S`,
+        huisstijl
+          ? `q 1 w ${ORANJE} RG ${MARGE - 4} ${(y + 4).toFixed(2)} m ${(MARGE + tabelBreedte + 4).toFixed(2)} ${(y + 4).toFixed(2)} l S Q`
+          : `0.75 w 0.6 G ${MARGE} ${(y + 4).toFixed(2)} m ${(BREEDTE - MARGE).toFixed(2)} ${(y + 4).toFixed(2)} l S`,
       );
       y -= 4;
     };
@@ -202,9 +253,21 @@ export function maakPdf(opties: PdfOpties): Uint8Array {
       }
       let x = MARGE;
       for (const [index, kolom] of blok.kolommen.entries()) {
-        const waarde = rij[index] ?? "";
-        schrijf(kortAf(waarde, kolom.breedte, grootte), x, grootte, false);
+        if (kolom.vakje) {
+          // Een leeg vakje van 10 bij 10, op de tekstregel.
+          huidige.push(`q 0.8 w 0.2 G ${(x + 2).toFixed(2)} ${(y - 2).toFixed(2)} 10 10 re S Q`);
+        } else {
+          const waarde = rij[index] ?? "";
+          schrijf(kortAf(waarde, kolom.breedte, grootte), x, grootte, false);
+        }
         x += kolom.breedte;
+      }
+      if (huisstijl) {
+        // Een dunne lijn tussen de rijen: wie afvinkt, schiet zo niet een regel mis.
+        const lijn = y - (regelhoogte - grootte) / 2 - 1;
+        huidige.push(
+          `q 0.5 w 0.85 G ${MARGE - 4} ${lijn.toFixed(2)} m ${(MARGE + tabelBreedte + 4).toFixed(2)} ${lijn.toFixed(2)} l S Q`,
+        );
       }
       y -= regelhoogte;
     }
@@ -225,11 +288,11 @@ export function maakPdf(opties: PdfOpties): Uint8Array {
     });
   }
 
-  return bouwPdf(paginas);
+  return bouwPdf(paginas, opties.logo ?? null);
 }
 
 /** De objecten, de verwijzingen en de tabel achteraan. */
-function bouwPdf(paginas: Pagina[]): Uint8Array {
+function bouwPdf(paginas: Pagina[], logo: PdfLogo | null): Uint8Array {
   const codeerder = new TextEncoder();
   const delen: Uint8Array[] = [];
   const posities: number[] = [];
@@ -259,9 +322,12 @@ function bouwPdf(paginas: Pagina[]): Uint8Array {
     2,
     `<< /Type /Pages /Count ${paginas.length} /Kids [${paginaIds.map((id) => `${id} 0 R`).join(" ")}] >>`,
   );
+  const logoId = logo ? totaalObjecten + 1 : null;
   object(
     3,
-    `<< /Font << /F1 ${totaalObjecten - 1} 0 R /F2 ${totaalObjecten} 0 R >> /ProcSet [/PDF /Text] >>`,
+    `<< /Font << /F1 ${totaalObjecten - 1} 0 R /F2 ${totaalObjecten} 0 R >>${
+      logoId ? ` /XObject << /Im1 ${logoId} 0 R >>` : ""
+    } /ProcSet [/PDF /Text${logoId ? " /ImageC" : ""}] >>`,
   );
 
   paginas.forEach((pagina, index) => {
@@ -281,13 +347,23 @@ function bouwPdf(paginas: Pagina[]): Uint8Array {
   object(totaalObjecten - 1, `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>`);
   object(totaalObjecten, `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>`);
 
+  if (logo && logoId) {
+    posities[logoId] = lengte;
+    zet(
+      `${logoId} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${logo.breedte} /Height ${logo.hoogte} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${logo.data.length} >>\nstream\n`,
+    );
+    zet(logo.data);
+    zet("\nendstream\nendobj\n");
+  }
+
+  const laatste = logoId ?? totaalObjecten;
   const xref = lengte;
-  let tabel = `xref\n0 ${totaalObjecten + 1}\n0000000000 65535 f \n`;
-  for (let i = 1; i <= totaalObjecten; i += 1) {
+  let tabel = `xref\n0 ${laatste + 1}\n0000000000 65535 f \n`;
+  for (let i = 1; i <= laatste; i += 1) {
     tabel += `${String(posities[i] ?? 0).padStart(10, "0")} 00000 n \n`;
   }
   zet(tabel);
-  zet(`trailer\n<< /Size ${totaalObjecten + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  zet(`trailer\n<< /Size ${laatste + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
 
   const uit = new Uint8Array(lengte);
   let wijzer = 0;

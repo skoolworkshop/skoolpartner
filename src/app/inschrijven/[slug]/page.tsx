@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { Logo } from "@/components/brand/logo";
 import { InschrijfFlow } from "@/components/inschrijven/inschrijf-flow";
 import { publiekeInschrijvingAan } from "@/lib/env";
-import { formatShortDate, formatTime } from "@/lib/format";
+import { formatShortDate } from "@/lib/format";
 import { getPubliekeDag } from "@/lib/inschrijving/publiek";
 
 export const metadata: Metadata = { title: "Inschrijven" };
@@ -36,55 +37,41 @@ export default async function InschrijvenPage({ params }: { params: Promise<{ sl
   if (!dag) notFound();
 
   return (
-    <main className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6">
-      <header className="mb-6">
-        <p className="text-sm font-semibold text-muted">{dag.organisatieNaam}</p>
-        <h1 className="text-[30px]">{dag.naam}</h1>
-        <p className="text-[15px] text-muted">
-          {formatShortDate(dag.datum)}
-          {dag.locatie ? ` · ${dag.locatie}` : ""}
-        </p>
+    <div className="min-h-dvh bg-surface-2">
+      {/* De balk van Skool Workshop: zwart met het witte logo en een oranje streep, zoals op de website. */}
+      <header className="bg-ink">
+        <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <Logo tone="light" showPortalName={false} height={26} />
+          <span className="font-display text-xs font-semibold uppercase tracking-[0.16em] text-accent">
+            Inschrijven
+          </span>
+        </div>
+        <div className="h-1 bg-accent" />
       </header>
 
-      {/*
-        Het programma van de dag, voordat je je meldt.
-
-        Hier staat geen enkele naam en geen enkele keuze: alleen hoe laat de
-        rondes zijn en waar de pauze valt. Dat mag iedereen met de link zien,
-        en het haalt de onzekerheid weg of je wel op de goede pagina zit.
-      */}
-      {dag.rondes.length > 0 ? (
-        <section className="mb-5 rounded-card border border-line-soft bg-white p-5 shadow-card">
-          <h2 className="text-lg font-bold">Het programma</h2>
-          <ul className="mt-2 divide-y divide-line-soft text-sm">
-            {dag.rondes.map((ronde) => (
-              <li
-                key={ronde.id}
-                className={`flex flex-wrap justify-between gap-x-4 py-1.5 ${ronde.pauze ? "text-muted" : ""}`}
-              >
-                <span className={ronde.pauze ? "" : "font-medium"}>
-                  {ronde.label}
-                  {ronde.pauze ? " · hier hoef je niets te kiezen" : ""}
-                </span>
-                <span className="tabular-nums">
-                  {formatTime(ronde.begin)} tot {formatTime(ronde.eind)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      {dag.open ? (
-        <InschrijfFlow slug={slug} dag={dag} />
-      ) : (
-        <div className="rounded-card border border-line-soft bg-white p-5 shadow-card">
-          <h2 className="text-[22px]">{dag.reden}</h2>
-          <p className="mt-1 text-sm text-muted">
-            Je docent weet wanneer je je kunt inschrijven, en krijgt van ons de indeling.
+      <main className="mx-auto w-full max-w-2xl px-4 py-4 sm:px-6 sm:py-6">
+        <div className="mb-4">
+          <p className="font-display text-xs font-semibold uppercase tracking-[0.12em] text-accent-strong">
+            {dag.organisatieNaam}
+          </p>
+          <h1 className="text-[26px] leading-tight sm:text-[30px]">{dag.naam}</h1>
+          <p className="text-sm text-muted">
+            {formatShortDate(dag.datum)}
+            {dag.locatie ? ` · ${dag.locatie}` : ""}
           </p>
         </div>
-      )}
-    </main>
+
+        {dag.open ? (
+          <InschrijfFlow slug={slug} dag={dag} />
+        ) : (
+          <div className="rounded-card border border-line-soft bg-white p-5 shadow-card">
+            <h2 className="text-[22px]">{dag.reden}</h2>
+            <p className="mt-1 text-sm text-muted">
+              Je docent weet wanneer je je kunt inschrijven, en krijgt van ons de indeling.
+            </p>
+          </div>
+        )}
+      </main>
+    </div>
   );
 }

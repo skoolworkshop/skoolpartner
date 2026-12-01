@@ -22,6 +22,7 @@ import {
   type ZoekUitkomst,
 } from "@/lib/inschrijving/publiek";
 import { bevestigVerificatie, stuurVerificatie } from "@/lib/inschrijving/verificatie";
+import { bevestigZelf } from "@/lib/inschrijving/zelf-bevestigen";
 
 /**
  * De serveracties van de inschrijfpagina.
@@ -352,4 +353,48 @@ export async function kiesAction(input: {
   // was, moet je meteen zien dat die plek weg is.
   const stand = await standAction(input);
   return uitkomst.ok ? { ok: true, stand } : { ok: false, fout: uitkomst.fout, stand };
+}
+
+/**
+ * Bevestigen: controleren dat elke ronde gekozen is en de planning mailen.
+ *
+ * De keuzes zelf staan al vast. Dit stuurt alleen de bevestiging, naar het
+ * schooladres op een schoolmaildag en anders naar het adres dat de leerling
+ * zelf invulde.
+ */
+export async function bevestigInschrijvingAction(input: {
+  slug: string;
+  toegang: string;
+  deelnemerId: string;
+  claim: string;
+  email: string;
+}): Promise<{ ok: true; adres: string; mail: "verstuurd" | "al-verstuurd" | "uit" } | { ok: false; reden: string }> {
+  const poort = await dagAchterPoort(input.slug, input.toegang);
+  if ("fout" in poort) {
+    return {
+      ok: false,
+      reden:
+        poort.fout === "tevaak"
+          ? "Even wachten. Er zijn te veel pogingen gedaan."
+          : "De inschrijving is inmiddels gesloten.",
+    };
+  }
+
+  const uitkomst = await bevestigZelf({
+    dagId: poort.dag.id,
+    toegangswijze: poort.dag.toegangswijze,
+    deelnemerId: input.deelnemerId,
+    claim: input.claim,
+    email: input.email,
+  });
+
+  if (uitkomst.ok) return uitkomst;
+
+  const meldingen: Record<typeof uitkomst.reden, string> = {
+    onbekend: "Dat lukte niet. Begin opnieuw.",
+    adres: "Vul een geldig e-mailadres in.",
+    "niet-klaar": "Kies eerst in elke ronde een workshop.",
+    mislukt: "Het bevestigen lukte niet. Probeer het over een paar minuten opnieuw.",
+  };
+  return { ok: false, reden: meldingen[uitkomst.reden] };
 }
