@@ -8,7 +8,7 @@ export const metadata: Metadata = {
     template: "%s · SkoolPartner",
   },
   description:
-    "De klantomgeving van Skool Workshop. Bekijk uw boekingen, facturen, berichten en SkoolPoints op één plek.",
+    "De klantomgeving van Skool Workshop. Bekijk uw boekingen, facturen en SkoolPoints op één plek.",
   robots: { index: false, follow: false },
   applicationName: "SkoolPartner",
 };

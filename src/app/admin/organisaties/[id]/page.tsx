@@ -497,7 +497,7 @@ export default async function OrganizationDetailPage({
         </Card>
 
         <Card>
-          <CardHeader title="Geverifieerde contactpersonen" description="Bepaalt welke e-mailthreads zichtbaar zijn." />
+          <CardHeader title="Geverifieerde contactpersonen" description="Hiermee koppelt het systeem boekingsbevestigingen aan deze school." />
           <ul className="divide-y divide-line-soft">
             {detail.contacts.map((contact) => (
               <li key={contact.id} className="flex items-center justify-between px-5 py-3">

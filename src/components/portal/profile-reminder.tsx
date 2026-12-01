@@ -6,7 +6,7 @@ import { missingLabel, type ProfileCompleteness } from "@/lib/account";
 /**
  * Nette herinnering om het account compleet te maken.
  *
- * Bewust géén blokkade: boekingen, facturen en berichten blijven gewoon
+ * Bewust géén blokkade: boekingen en facturen blijven gewoon
  * bereikbaar. Iemand die snel een factuur wil opzoeken moet daar niet eerst
  * een formulier voor hoeven invullen.
  *

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, FileText, MessageSquare } from "lucide-react";
+import { ArrowRight, CalendarDays, FileText } from "lucide-react";
 
 import { DashboardHighlight } from "@/components/portal/dashboard-highlight";
 import { PageHeader } from "@/components/portal/page-header";
@@ -34,7 +34,7 @@ export const metadata: Metadata = { title: "Dashboard" };
 export default async function DashboardPage() {
   const session = await requireMember();
   const settings = await getSettings();
-  const { balance, upcoming, invoices, threads } = await getDashboardData(
+  const { balance, upcoming, invoices } = await getDashboardData(
     session.activeOrganizationId
   );
 
@@ -44,7 +44,6 @@ export default async function DashboardPage() {
     : null;
   const nextBooking = upcoming[0];
   const latestInvoice = invoices[0];
-  const latestThread = threads[0];
 
   const workshopImages = parseWorkshopImages(settings.workshop_images);
 
@@ -261,50 +260,6 @@ export default async function DashboardPage() {
           )}
         </Card>
 
-        {/* Recente berichten */}
-        <Card className="lg:col-span-2">
-          <CardHeader
-            title="Recente berichten"
-            action={
-              <Link
-                href="/berichten"
-                className="text-sm font-semibold text-ink underline underline-offset-4"
-              >
-                Naar berichten
-              </Link>
-            }
-          />
-          {latestThread ? (
-            <ul className="divide-y divide-line-soft">
-              {threads.map((thread) => (
-                <li key={thread.id}>
-                  <Link
-                    href={`/berichten/${thread.id}`}
-                    className="flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-surface-2"
-                  >
-                    <span className="min-w-0">
-                      <span className="block truncate font-semibold">
-                        {thread.subject ?? "Zonder onderwerp"}
-                      </span>
-                      <span className="block text-sm text-muted">
-                        {thread.message_count} bericht{thread.message_count === 1 ? "" : "en"}
-                      </span>
-                    </span>
-                    <span className="shrink-0 text-sm text-muted">
-                      {relativeDay(thread.last_message_at)}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <EmptyState
-              icon={MessageSquare}
-              title="Nog geen berichten"
-              description="Zodra er contact is over een boeking, vindt u de e-mailwisseling hier terug."
-            />
-          )}
-        </Card>
       </div>
     </>
   );

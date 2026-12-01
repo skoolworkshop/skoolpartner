@@ -68,6 +68,15 @@ export class MoneybirdError extends Error {
  * Moneybird is de primaire financiële bron. Alle aanroepen gebeuren
  * server-side; de klantbrowser krijgt nooit het API-token te zien.
  */
+export interface MoneybirdWebhook {
+  id: string;
+  url: string;
+  token?: string | null;
+  enabled_events?: string[];
+  last_http_status?: number | null;
+  last_http_body?: string | null;
+}
+
 export class MoneybirdClient {
   private token: string;
   private administrationId: string;
@@ -138,6 +147,32 @@ export class MoneybirdClient {
     if (params.page) search.set("page", String(params.page));
     if (params.updatedAfter) search.set("filter", `updated_after:${params.updatedAfter}`);
     return this.request<MoneybirdSalesInvoice[]>(`/sales_invoices.json?${search.toString()}`);
+  }
+
+  /** De webhooks die bij deze administratie zijn aangemeld. Puur lezen. */
+  async listWebhooks() {
+    return this.request<MoneybirdWebhook[]>(`/webhooks.json`);
+  }
+
+  /**
+   * Meldt een webhook aan. Bewust zonder automatisch opnieuw proberen: bij
+   * een time-out zou dat een tweede webhook kunnen opleveren.
+   *
+   * Zonder enabled_events stuurt Moneybird alle gebeurtenissen; de ontvanger
+   * negeert alles wat geen verkoopfactuur is.
+   */
+  async createWebhook(url: string): Promise<MoneybirdWebhook> {
+    const response = await fetch(`${BASE_URL}/${this.administrationId}/webhooks.json`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${this.token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ url }),
+      cache: "no-store",
+    });
+    if (!response.ok) {
+      const body = await response.text().catch(() => "");
+      throw new MoneybirdError(`Moneybird ${response.status}: ${body.slice(0, 200)}`, response.status);
+    }
+    return (await response.json()) as MoneybirdWebhook;
   }
 
   async getSalesInvoice(id: string) {

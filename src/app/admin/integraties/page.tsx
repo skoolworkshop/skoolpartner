@@ -11,14 +11,15 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Alert } from "@/components/ui/feedback";
 import { requireAdmin } from "@/lib/auth/session";
-import { integrationMode, missingCredentials, publicEnv } from "@/lib/env";
+import { integrationMode, missingCredentials, publicEnv, serverEnv } from "@/lib/env";
 import { getSyncStates } from "@/lib/integrations/sync-state";
 import { getGmailStatus } from "@/lib/integrations/health";
 import { diagnoseGmail } from "@/lib/integrations/gmail/diagnose";
 import { GmailDiagnose } from "@/components/admin/gmail-diagnose";
 import { koppelfout } from "@/lib/integrations/gmail/koppelfouten";
 import { formatDateTime } from "@/lib/format";
-import { runSyncAction, testIntegrationAction } from "../actions";
+import { meldMoneybirdWebhookAanAction, runSyncAction, testIntegrationAction } from "../actions";
+import { webhookStatus } from "@/lib/integrations/moneybird/webhook";
 import type { IntegrationSyncStateRow } from "@/lib/types/database";
 
 export const metadata: Metadata = { title: "Integraties" };
@@ -43,9 +44,10 @@ export default async function AdminIntegrationsPage({
 }) {
   await requireAdmin();
   const params = await searchParams;
-  const [states, gmail] = await Promise.all([
+  const [states, gmail, webhook] = await Promise.all([
     getSyncStates() as Promise<IntegrationSyncStateRow[]>,
     getGmailStatus(),
+    webhookStatus(),
   ]);
   // Pas hierna, want de diagnose wil weten met welk account is gekoppeld.
   const diagnose = await diagnoseGmail(gmail.accountEmail);
@@ -53,6 +55,19 @@ export default async function AdminIntegrationsPage({
   return (
     <>
       <h1 className="mb-6 text-[30px]">Integraties</h1>
+
+      {/*
+        Zonder CRON_SECRET weigeren alle geplande taken: geen nachtelijke
+        synchronisatie, geen opruimen. Dat moet bovenaan opvallen.
+      */}
+      {!serverEnv.cronSecret ? (
+        <Alert tone="danger" title="De automatische taken draaien niet" className="mb-5">
+          In Vercel ontbreekt de omgevingsvariabele CRON_SECRET. Daardoor worden boekingen en facturen niet
+          automatisch opgehaald en worden leerlinggegevens niet opgeruimd. Voeg CRON_SECRET toe bij Vercel,
+          Settings, Environment Variables (een lange willekeurige waarde, alleen Production) en zet daarna
+          de laatste versie opnieuw live.
+        </Alert>
+      ) : null}
 
       {params.gekoppeld === "gmail" ? (
         <Alert tone="success" className="mb-5">
@@ -178,10 +193,28 @@ export default async function AdminIntegrationsPage({
                   </p>
                 ) : null}
                 {name === "moneybird" ? (
-                  <p className="text-xs text-muted">
-                    Webhook-URL voor Moneybird:{" "}
-                    <code className="break-all">{publicEnv.siteUrl}/api/webhooks/moneybird</code>
-                  </p>
+                  <div className="space-y-2 border-t border-line-soft pt-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold">Facturen meteen binnen (webhook)</span>
+                      <Badge tone={webhook.aangemeld ? "success" : "warning"}>
+                        {webhook.aangemeld ? "Aan" : "Uit"}
+                      </Badge>
+                    </div>
+                    <p className="text-sm text-muted">
+                      {webhook.aangemeld
+                        ? `Moneybird meldt elke nieuwe of gewijzigde factuur meteen.${
+                            webhook.laatsteHttpStatus ? ` Laatste antwoord van ons: ${webhook.laatsteHttpStatus}.` : ""
+                          }`
+                        : "Nu komen facturen alleen binnen bij de synchronisatie. Met de webhook staat een factuur direct bij de klant."}
+                    </p>
+                    {webhook.fout ? <p className="text-sm text-danger">{webhook.fout}</p> : null}
+                    {!webhook.aangemeld && webhook.ingesteld ? (
+                      <ActionForm action={meldMoneybirdWebhookAanAction} submitLabel="Webhook aanzetten" />
+                    ) : null}
+                    <p className="text-xs text-muted">
+                      Adres: <code className="break-all">{webhook.url}</code>
+                    </p>
+                  </div>
                 ) : null}
               </CardBody>
             </Card>

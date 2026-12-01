@@ -139,6 +139,11 @@ function withinPeriod(rows: BookingRow[] | null, enrolledAt: string): BookingRow
   return (rows ?? []).filter((booking) => bookingQualifiesForPoints(booking, enrolledAt));
 }
 
+/**
+ * Eerdere workshops. Net als bij de aankomende: alleen wat bevestigd was of
+ * gegeven is. Een concept of een annulering hoort niet in het overzicht van
+ * de klant.
+ */
 export async function getPastBookings(organizationId: string, limit = 50) {
   const supabase = await createServerSupabase();
   const enrolledAt = await getEnrolledAt(organizationId);
@@ -149,7 +154,8 @@ export async function getPastBookings(organizationId: string, limit = 50) {
     .from("bookings")
     .select("*")
     .eq("organization_id", organizationId)
-    .or(`scheduled_date.lt.${today},status.eq.completed,status.eq.cancelled`)
+    .in("status", ["confirmed", "completed"])
+    .or(`scheduled_date.lt.${today},status.eq.completed`)
     .order("scheduled_date", { ascending: false })
     .limit(limit + 25);
 
@@ -300,12 +306,11 @@ export async function getWelcomeBonus(organizationId: string) {
 }
 
 export async function getDashboardData(organizationId: string) {
-  const [balance, upcoming, invoices, threads] = await Promise.all([
+  const [balance, upcoming, invoices] = await Promise.all([
     getLoyaltyBalance(organizationId),
     getUpcomingBookings(organizationId, 3),
     getInvoices(organizationId, 3),
-    getMessageThreads(organizationId, 3),
   ]);
 
-  return { balance, upcoming, invoices, threads };
+  return { balance, upcoming, invoices };
 }

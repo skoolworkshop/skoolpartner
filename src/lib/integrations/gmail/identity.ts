@@ -170,9 +170,7 @@ export const RELEVANTE_HEADERS = [
 /**
  * Hoort dit bericht aantoonbaar bij het boekingenadres?
  *
- * Dit is de eerste van twee sloten. Het tweede slot is de geverifieerde
- * contactpersoon in resolveThreadVisibility. Een bericht moet door beide heen
- * voordat een klant het ooit te zien krijgt.
+ * Alleen dan kijkt de synchronisatie of het een boekingsbevestiging is.
  *
  * Let op: het Google-account zelf telt hier NIET mee. Persoonlijke mail aan
  * clinten@skoolworkshop.nl hoort niet in SkoolPartner, ook niet als die van een
@@ -224,8 +222,8 @@ export function betreftMailboxReden(
  * Door de beperking al in de zoekopdracht te zetten, verlaat die post Google
  * niet eens.
  *
- * Het blijft een eerste zeef, geen bewijs: in storeEmail wordt per bericht
- * nog een keer gecontroleerd.
+ * Het blijft een eerste zeef, geen bewijs: in syncGmail wordt per bericht
+ * nog een keer gecontroleerd met betreftMailbox.
  */
 export function buildScopedQuery(mailbox: string, gebruikersQuery: string): string {
   const adres = normalizeEmail(mailbox);

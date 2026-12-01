@@ -98,7 +98,7 @@ export function LeaveOrganizationForm({
       {state.status === "ok" ? <Alert tone="success">{state.message}</Alert> : null}
       {state.status === "error" ? <Alert tone="danger">{state.message}</Alert> : null}
       <p className="text-sm text-muted">
-        U verliest hiermee de toegang tot de boekingen, facturen en berichten van{" "}
+        U verliest hiermee de toegang tot de boekingen en facturen van{" "}
         {organizationName}. De gegevens van de organisatie zelf blijven bestaan.
       </p>
       <Button type="submit" variant="secondary">

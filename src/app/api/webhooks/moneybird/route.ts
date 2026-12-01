@@ -6,6 +6,7 @@ import { serverEnv } from "@/lib/env";
 import { createServiceSupabase } from "@/lib/supabase/server";
 import { MoneybirdClient } from "@/lib/integrations/moneybird/client";
 import { upsertInvoice } from "@/lib/integrations/moneybird/sync";
+import { geldigeWebhookTokens } from "@/lib/integrations/moneybird/webhook";
 import type { Json } from "@/lib/types/database";
 
 export const dynamic = "force-dynamic";
@@ -26,9 +27,9 @@ interface MoneybirdWebhookPayload {
  *
  * Beveiliging, twee lagen:
  *
- *   1. De webhook_token uit de payload moet overeenkomen met
- *      MONEYBIRD_WEBHOOK_TOKEN. Die token krijg je van Moneybird bij het
- *      aanmaken van de webhook.
+ *   1. De webhook_token uit de payload moet overeenkomen met de token die
+ *      Moneybird bij het aanmelden gaf. Die staat versleuteld in de database
+ *      (aanmelden via Beheer > Integraties), of in MONEYBIRD_WEBHOOK_TOKEN.
  *   2. Staat MONEYBIRD_WEBHOOK_SECRET ingevuld, dan controleren wij daarbovenop
  *      de Moneybird-Signature. Dat is de sterkere controle, want die bewijst
  *      ook dat de inhoud onderweg niet is aangepast. Ontbreekt het secret, dan
@@ -44,13 +45,14 @@ export async function POST(request: NextRequest) {
     const rawBody = await request.text();
     const payload = JSON.parse(rawBody) as MoneybirdWebhookPayload;
 
-    if (!serverEnv.moneybird.webhookToken) {
+    const tokens = await geldigeWebhookTokens();
+    if (tokens.length === 0) {
       return NextResponse.json(
         { ok: false, error: "Webhook is nog niet geconfigureerd" },
         { status: 503 }
       );
     }
-    if (!safeEqual(payload.webhook_token ?? null, serverEnv.moneybird.webhookToken)) {
+    if (!tokens.some((token) => safeEqual(payload.webhook_token ?? null, token))) {
       return NextResponse.json({ ok: false, error: "Niet geautoriseerd" }, { status: 401 });
     }
 

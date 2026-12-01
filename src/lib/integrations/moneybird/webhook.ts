@@ -1,0 +1,130 @@
+import "server-only";
+
+import { decryptSecret, encryptSecret } from "@/lib/crypto";
+import { publicEnv, serverEnv } from "@/lib/env";
+import { createServiceSupabase } from "@/lib/supabase/server";
+import { MoneybirdClient, type MoneybirdWebhook } from "./client";
+
+/**
+ * De Moneybird-webhook: zodra er in Moneybird een factuur verandert, meldt
+ * Moneybird dat meteen hier. Dan staat de factuur direct bij de klant, in
+ * plaats van pas na de nachtelijke synchronisatie.
+ *
+ * DE TOKEN
+ *
+ *   Moneybird stuurt bij elke melding een token mee. Die krijg je één keer,
+ *   bij het aanmelden. Wij bewaren hem versleuteld in de database, zodat er
+ *   niets met de hand in Vercel hoeft. Een token in MONEYBIRD_WEBHOOK_TOKEN
+ *   blijft ook geldig.
+ */
+
+const LABEL = "webhook";
+
+export function webhookUrl(): string {
+  return `${publicEnv.siteUrl.replace(/\/$/, "")}/api/webhooks/moneybird`;
+}
+
+/** De tokens waarmee een melding van Moneybird binnen mag komen. */
+export async function geldigeWebhookTokens(): Promise<string[]> {
+  const tokens: string[] = [];
+  if (serverEnv.moneybird.webhookToken) tokens.push(serverEnv.moneybird.webhookToken);
+
+  const { data } = await createServiceSupabase()
+    .from("integration_credentials")
+    .select("encrypted_payload")
+    .eq("integration", "moneybird")
+    .eq("label", LABEL)
+    .maybeSingle();
+  if (data?.encrypted_payload) {
+    try {
+      tokens.push(decryptSecret(data.encrypted_payload));
+    } catch (error) {
+      console.error("[moneybird] webhooktoken kon niet worden ontsleuteld", error);
+    }
+  }
+  return tokens;
+}
+
+export interface WebhookStatus {
+  ingesteld: boolean;
+  aangemeld: boolean;
+  url: string;
+  laatsteHttpStatus: number | null;
+  fout?: string;
+}
+
+/** Staat onze webhook bij Moneybird? Leest alleen. */
+export async function webhookStatus(): Promise<WebhookStatus> {
+  const url = webhookUrl();
+  const client = MoneybirdClient.fromEnv();
+  if (!client) return { ingesteld: false, aangemeld: false, url, laatsteHttpStatus: null };
+
+  try {
+    const lijst = await client.listWebhooks();
+    const ons = lijst.find((webhook) => webhook.url === url);
+    return {
+      ingesteld: true,
+      aangemeld: Boolean(ons),
+      url,
+      laatsteHttpStatus: ons?.last_http_status ?? null,
+    };
+  } catch (error) {
+    return {
+      ingesteld: true,
+      aangemeld: false,
+      url,
+      laatsteHttpStatus: null,
+      fout: error instanceof Error ? error.message : "Onbekende fout",
+    };
+  }
+}
+
+/**
+ * Meldt de webhook aan bij Moneybird en bewaart de token versleuteld.
+ *
+ * Staat er al een webhook met onze URL, dan maken we geen tweede aan. Gaf
+ * Moneybird de token van die bestaande webhook mee, dan bewaren we die.
+ */
+export async function meldWebhookAan(): Promise<{ ok: boolean; melding: string }> {
+  const client = MoneybirdClient.fromEnv();
+  if (!client) return { ok: false, melding: "Moneybird is niet gekoppeld." };
+
+  const url = webhookUrl();
+  if (!url.startsWith("https://")) {
+    return { ok: false, melding: `Moneybird kan alleen naar https melden. Het adres is nu ${url}.` };
+  }
+
+  let webhook: MoneybirdWebhook | undefined;
+  try {
+    webhook = (await client.listWebhooks()).find((item) => item.url === url);
+    if (!webhook) webhook = await client.createWebhook(url);
+  } catch (error) {
+    return {
+      ok: false,
+      melding: `Moneybird weigerde het aanmelden: ${error instanceof Error ? error.message : "onbekende fout"}`,
+    };
+  }
+
+  if (!webhook.token) {
+    return {
+      ok: true,
+      melding:
+        "De webhook staat al bij Moneybird, maar Moneybird gaf de token niet opnieuw mee. Die moet dan in MONEYBIRD_WEBHOOK_TOKEN staan.",
+    };
+  }
+
+  const { error } = await createServiceSupabase()
+    .from("integration_credentials")
+    .upsert(
+      {
+        integration: "moneybird",
+        label: LABEL,
+        encrypted_payload: encryptSecret(webhook.token),
+        scopes: [],
+      },
+      { onConflict: "integration,label" },
+    );
+  if (error) return { ok: false, melding: "De webhook staat bij Moneybird, maar de token kon niet worden bewaard." };
+
+  return { ok: true, melding: "De webhook staat aan. Nieuwe en gewijzigde facturen komen nu meteen binnen." };
+}

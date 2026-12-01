@@ -1176,6 +1176,25 @@ export async function runSyncAction(_prev: AdminState, formData: FormData): Prom
     : { status: "error", message: result.message ?? "Synchronisatie mislukt." };
 }
 
+/** Meldt de Moneybird-webhook aan, zodat facturen meteen binnenkomen. */
+export async function meldMoneybirdWebhookAanAction(): Promise<AdminState> {
+  const session = await requireAdmin();
+  const { meldWebhookAan } = await import("@/lib/integrations/moneybird/webhook");
+  const uitkomst = await meldWebhookAan();
+
+  await recordAudit({
+    actorId: session.userId,
+    actorEmail: session.email,
+    action: "integration.moneybird_webhook",
+    entityType: "integration",
+    entityId: "moneybird",
+    after: { ok: uitkomst.ok } as unknown as Json,
+  });
+
+  revalidatePath("/admin/integraties");
+  return { status: uitkomst.ok ? "ok" : "error", message: uitkomst.melding };
+}
+
 /* -------------------------------------------------------------------------- */
 /* Resultaten van workshops                                                    */
 /* -------------------------------------------------------------------------- */

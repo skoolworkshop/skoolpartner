@@ -130,7 +130,9 @@ describe("wanneer de school het onderdeel ziet", () => {
     expect(navVoor(false).map((item) => item.href)).not.toContain("/inschrijvingen");
     const metDag = navVoor(true).map((item) => item.href);
     expect(metDag.indexOf("/inschrijvingen")).toBe(metDag.indexOf("/boekingen") + 1);
-    expect(metDag).toHaveLength(8);
+    // Berichten is vervallen, dus één item minder dan voorheen.
+    expect(metDag).toHaveLength(7);
+    expect(metDag).not.toContain("/berichten");
   });
 });
 
