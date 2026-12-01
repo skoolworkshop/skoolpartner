@@ -1,4 +1,7 @@
+import { ChevronDown } from "lucide-react";
+
 import { ActionForm } from "@/components/admin/action-form";
+import { OpenBijAnker } from "@/components/admin/open-bij-anker";
 import { BevestigForm } from "@/components/admin/bevestig-form";
 import { BezettingBadge } from "@/components/admin/inschrijving-badges";
 import { Badge } from "@/components/ui/badge";
@@ -195,21 +198,30 @@ export function RoosterBord({
 
       {/* ---------------------------------------------------------------
           Per workshop: wat er in elke ronde gebeurt, met de instellingen.
+
+          Standaard ingeklapt: het overzicht hierboven laat al zien wat waar
+          draait. Een klik op de naam in het overzicht klapt de goede open.
       --------------------------------------------------------------- */}
+      <OpenBijAnker />
+      <h3 className="pt-2 text-[17px] font-semibold">Instellen per workshop</h3>
       {workshops.map((workshop) => (
-        <Card key={workshop.id} id={`workshop-${workshop.id}`} className="scroll-mt-4">
-          <CardHeader
-            title={workshop.naam}
-            description={`Standaard ${workshop.standaardMaximum} per uitvoering`}
-            action={
+        <Card key={workshop.id} className="overflow-hidden">
+          <details id={`workshop-${workshop.id}`} className="group scroll-mt-4">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 hover:bg-surface-2">
+            <span className="min-w-0">
+              <span className="block font-semibold">{workshop.naam}</span>
+              <span className="block text-xs text-muted">Standaard {workshop.standaardMaximum} per uitvoering</span>
+            </span>
+            <span className="flex shrink-0 items-center gap-2">
               <Badge tone={workshop.uitvoeringen.some((u) => u.actief) ? "neutral" : "warning"}>
                 {new Set(workshop.uitvoeringen.filter((u) => u.actief).map((u) => u.rondeId)).size} van{" "}
                 {rondes.length} rondes
               </Badge>
-            }
-          />
+              <ChevronDown aria-hidden className="size-4 text-muted transition-transform group-open:rotate-180" />
+            </span>
+          </summary>
 
-          <CardBody className="space-y-3">
+          <CardBody className="space-y-3 border-t border-line-soft">
             {rondes.map((ronde) => {
               const uitvoeringen = workshop.uitvoeringen.filter((u) => u.rondeId === ronde.id);
 
@@ -531,6 +543,7 @@ export function RoosterBord({
               </div>
             </details>
           </CardBody>
+          </details>
         </Card>
       ))}
     </div>

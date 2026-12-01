@@ -37,6 +37,7 @@ export function DeelnemerZoeken({
   zoek,
   zetVrijstelling,
   nieuweCode,
+  metCodes = false,
   maakClaimVrij,
   verwijder,
 }: {
@@ -45,6 +46,11 @@ export function DeelnemerZoeken({
   zoek: (input: { dagId: string; term: string }) => Promise<DeelnemerRegel[]>;
   zetVrijstelling: (prev: AdminState, formData: FormData) => Promise<AdminState>;
   nieuweCode: (prev: AdminState, formData: FormData) => Promise<AdminState>;
+  /**
+   * Persoonlijke codes zijn alleen nog de achtervang op een schoolmaildag,
+   * voor wie niet bij zijn mail kan. Anders staan ze nergens.
+   */
+  metCodes?: boolean;
   maakClaimVrij: (prev: AdminState, formData: FormData) => Promise<AdminState>;
   verwijder: (prev: AdminState, formData: FormData) => Promise<AdminState>;
 }) {
@@ -60,12 +66,17 @@ export function DeelnemerZoeken({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-2">
-        <Field label={`Naam of code van de ${woord}`} htmlFor="zoek_deelnemer" className="min-w-56 flex-1">
+        <Field
+          label={metCodes ? `Naam of code van de ${woord}` : `Naam van de ${woord}`}
+          htmlFor="zoek_deelnemer"
+          showOptional={false}
+          className="min-w-56 flex-1"
+        >
           <Input
             id="zoek_deelnemer"
             value={term}
             autoComplete="off"
-            placeholder="Lissa, of ABCD-2345"
+            placeholder={metCodes ? "Lissa, of ABCD-2345" : "Lissa"}
             onChange={(event) => setTerm(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === "Enter") {
@@ -95,9 +106,11 @@ export function DeelnemerZoeken({
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <code className="rounded-pill bg-surface-2 px-2.5 py-1 font-mono text-sm tracking-wider">
-                    {regel.code}
-                  </code>
+                  {metCodes ? (
+                    <code className="rounded-pill bg-surface-2 px-2.5 py-1 font-mono text-sm tracking-wider">
+                      {regel.code}
+                    </code>
+                  ) : null}
                   {regel.geclaimdDoor ? <Badge tone="info">Bevestigd</Badge> : null}
                   {regel.vrijgesteld ? <Badge tone="warning">Vrijgesteld</Badge> : null}
                 </div>
@@ -114,10 +127,12 @@ export function DeelnemerZoeken({
               ) : null}
 
               <div className="flex flex-wrap items-start gap-2">
-                <BevestigForm action={nieuweCode} submitLabel="Nieuwe code" variant="secondary" inline>
-                  <input type="hidden" name="event_id" value={dagId} />
-                  <input type="hidden" name="participant_id" value={regel.id} />
-                </BevestigForm>
+                {metCodes ? (
+                  <BevestigForm action={nieuweCode} submitLabel="Nieuwe code" variant="secondary" inline>
+                    <input type="hidden" name="event_id" value={dagId} />
+                    <input type="hidden" name="participant_id" value={regel.id} />
+                  </BevestigForm>
+                ) : null}
 
                 <BevestigForm
                   action={zetVrijstelling}

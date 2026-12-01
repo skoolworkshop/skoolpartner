@@ -85,10 +85,49 @@ const VOLGENDE: Record<EnrollmentStatus, { status: EnrollmentStatus; label: stri
 
 function Blok({ label, waarde }: { label: string; waarde: string }) {
   return (
-    <div className="min-w-24">
-      <div className="text-[22px] font-bold tabular-nums">{waarde}</div>
+    <div>
+      <div className="text-[20px] font-bold leading-tight tabular-nums">{waarde}</div>
       <div className="text-xs text-muted">{label}</div>
     </div>
+  );
+}
+
+/** De tabbladen van een inschrijfdag. Staat in het adres, zodat verversen op hetzelfde blijft. */
+export const TABBLADEN = [
+  { sleutel: "overzicht", label: "Overzicht" },
+  { sleutel: "rooster", label: "Rooster" },
+  { sleutel: "klassen", label: "Klassen en leerlingen" },
+  { sleutel: "afronden", label: "Afronden" },
+  { sleutel: "gegevens", label: "Gegevens" },
+] as const;
+
+export type Tabblad = (typeof TABBLADEN)[number]["sleutel"];
+
+export function leesTabblad(waarde: string | undefined): Tabblad {
+  return TABBLADEN.some((tab) => tab.sleutel === waarde) ? (waarde as Tabblad) : "overzicht";
+}
+
+/** Een eenvoudig openklapblok met een kop, zonder uitleg eromheen. */
+function Klap({
+  titel,
+  open,
+  children,
+  gevaar,
+}: {
+  titel: string;
+  open?: boolean;
+  children: React.ReactNode;
+  gevaar?: boolean;
+}) {
+  return (
+    <details className="border-t border-line-soft" open={open}>
+      <summary
+        className={`cursor-pointer list-none px-5 py-3 text-sm font-semibold hover:bg-surface-2 ${gevaar ? "text-danger" : ""}`}
+      >
+        {titel}
+      </summary>
+      <CardBody className="border-t border-line-soft">{children}</CardBody>
+    </details>
   );
 }
 
@@ -97,14 +136,24 @@ export interface DagExtra {
   inschrijflink: string;
   ontbrekend: Ontbrekend;
   /** Naar wie de lijsten waarschijnlijk moeten, en waar dat adres vandaan komt. */
-  ontvanger: { naam: string; email: string; bron: "dag" | "organisatie" | "geen" };
+  ontvanger: {
+    naam: string;
+    email: string;
+    bron: "dag" | "organisatie" | "geen";
+  };
   toegangen: ToegangRegel[];
-  verzendingen: { id: string; to_email: string; to_name: string | null; formats: string[]; sent_at: string }[];
+  verzendingen: {
+    id: string;
+    to_email: string;
+    to_name: string | null;
+    formats: string[];
+    sent_at: string;
+  }[];
   /** Per klas wie erin zit en wat ze gekozen hebben, voor de pop-up. */
   perKlas: Record<string, KlasInhoud>;
 }
 
-export function DagScherm({ detail, extra }: { detail: DagDetail; extra: DagExtra }) {
+export function DagScherm({ detail, extra, tab = "overzicht" }: { detail: DagDetail; extra: DagExtra; tab?: Tabblad }) {
   const { dag, rondes, groepen, workshops, waarschuwingen } = detail;
   // Een pauze staat op het rooster maar telt nergens in mee: niet in het
   // aantal rondes, niet in het rooster met workshops, en niet in de vraag of
@@ -114,93 +163,42 @@ export function DagScherm({ detail, extra }: { detail: DagDetail; extra: DagExtr
   const open = dag.status === "open";
   const blokkades = waarschuwingen.filter((melding) => melding.soort === "blokkade");
   const letOp = waarschuwingen.filter((melding) => melding.soort === "let op");
+  const Groepen = taal.groepen.charAt(0).toUpperCase() + taal.groepen.slice(1);
+  const Deelnemers = taal.deelnemers.charAt(0).toUpperCase() + taal.deelnemers.slice(1);
+  const nogNiet = extra.ontbrekend.nietIngedeeld.length;
 
   return (
     <>
       <Link
         href="/admin/inschrijvingen"
-        className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-ink"
+        className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-ink"
       >
         <ArrowLeft aria-hidden className="size-4" />
         Alle inschrijvingen
       </Link>
 
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-[30px]">{dag.name}</h1>
-          <p className="text-[15px] text-muted">
-            {detail.organisatieNaam} · {formatShortDate(dag.event_date)}
-            {dag.location ? ` · ${dag.location}` : ""}
-          </p>
-        </div>
-        <StatusBadge status={dag.status} />
-      </div>
+      {/* -----------------------------------------------------------------
+          Altijd bovenaan: welke dag, de stand en de volgende stap.
 
-      <div className="space-y-5">
-        {/* -------------------------------------------------------------------
-            Status, cijfers en wat er nog niet klopt
-
-            De blokkades staan hier en niet onderin: het zijn precies de dingen
-            die een leerling straks laten vastlopen, en ze houden het
-            openzetten tegen.
-        ------------------------------------------------------------------- */}
-        <Card>
-          <CardHeader title="Status" description="Wat er nu kan, en wat de volgende stap is." />
-          <CardBody className="space-y-4">
-            <div className="flex flex-wrap gap-x-8 gap-y-3">
-              <Blok label={taal.deelnemers} waarde={String(detail.aantalDeelnemers)} />
-              <Blok label="helemaal klaar" waarde={String(detail.aantalKlaar)} />
-              <Blok label="nog niets gekozen" waarde={String(detail.aantalNietBegonnen)} />
-              <Blok
-                label={workshopRondes.length === 1 ? "workshopronde" : "workshoprondes"}
-                waarde={String(workshopRondes.length)}
-              />
-              <Blok label={workshops.length === 1 ? "workshop" : "workshops"} waarde={String(workshops.length)} />
+          De blokkades staan hier: het zijn precies de dingen die een
+          leerling straks laten vastlopen, en ze houden het openzetten tegen.
+      ----------------------------------------------------------------- */}
+      <Card className="mb-4">
+        <CardBody className="space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h1 className="text-[26px] leading-tight">{dag.name}</h1>
+              <p className="text-sm text-muted">
+                {detail.organisatieNaam} · {formatShortDate(dag.event_date)}
+                {dag.location ? ` · ${dag.location}` : ""}
+              </p>
             </div>
-
-            {blokkades.length > 0 ? (
-              <Alert tone="danger">
-                <p className="font-semibold">Zo kan de inschrijving niet open:</p>
-                <ul className="mt-1 list-disc space-y-0.5 pl-5">
-                  {blokkades.map((melding) => (
-                    <li key={melding.tekst}>{melding.tekst}</li>
-                  ))}
-                </ul>
-              </Alert>
-            ) : null}
-
-            {detail.aantalDeelnemers === 0 && dag.status === "open" ? (
-              <Alert tone="warning" title={`Er staat geen ${taal.deelnemer}lijst in deze open dag`}>
-                Zonder lijst kan niemand zich inschrijven: er valt geen {taal.groep} of naam te kiezen. Wie de link
-                opent, ziet daarom &quot;De inschrijving is nog niet klaar&quot;. Lees de goede lijst in; daarna staat
-                de inschrijfwijze vanzelf op &quot;Door de eigen naam op te zoeken&quot;.
-              </Alert>
-            ) : null}
-
-            {letOp.length > 0 ? (
-              <Alert tone="warning">
-                <ul className="list-disc space-y-0.5 pl-5">
-                  {letOp.map((melding) => (
-                    <li key={melding.tekst}>{melding.tekst}</li>
-                  ))}
-                </ul>
-              </Alert>
-            ) : null}
-
-
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusBadge status={dag.status} />
               {VOLGENDE[dag.status].map((stap) => (
                 /*
-                  De sleutel bevat de stand van de dag.
-
-                  Een foutmelding uit een eerdere poging blijft anders op het
-                  scherm staan: React onthoudt het antwoord van een
-                  serveractie tot de volgende keer dat je op die knop drukt.
-                  Wie "Zet eerst minstens één ronde klaar" kreeg en daarna
-                  rondes aanmaakte, zag die melding dus nog staan terwijl het
-                  probleem al verholpen was. Verandert het aantal rondes,
-                  workshops of klassen, dan begint dit formulier opnieuw en is
-                  de oude melding weg.
+                  De sleutel bevat de stand van de dag, zodat een oude
+                  foutmelding verdwijnt zodra het probleem is opgelost.
                 */
                 <ActionForm
                   key={`${stap.status}-${workshopRondes.length}-${workshops.length}-${groepen.length}`}
@@ -214,121 +212,171 @@ export function DagScherm({ detail, extra }: { detail: DagDetail; extra: DagExtr
                 </ActionForm>
               ))}
             </div>
-          </CardBody>
-        </Card>
+          </div>
 
-        {/* -------------------------------------------------------------------
-            De inschrijflink voor de school
-        ------------------------------------------------------------------- */}
-        <Card>
-          <CardHeader
-            title="Inschrijflink"
-            description={`Eén link en één toegangscode voor de hele dag. De school deelt ze met alle ${taal.deelnemers}.`}
-          />
-          <CardBody>
-            <Inschrijflink
-              dagId={dag.id}
-              link={extra.inschrijflink}
-              open={open}
-              woorden={{ deelnemer: taal.deelnemer, deelnemers: taal.deelnemers }}
-              gedeeldeCode={dag.shared_code}
-              codeActief={dag.shared_code_active}
-              toegangswijze={leesToegangswijze(dag.access_mode)}
-              nieuweLink={nieuweLinkAction}
-              nieuweGedeeldeCode={nieuweGedeeldeCodeAction}
-              zetGedeeldeCode={zetGedeeldeCodeAction}
-            />
-          </CardBody>
-        </Card>
+          <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
+            <Blok label={taal.deelnemers} waarde={String(detail.aantalDeelnemers)} />
+            <Blok label="klaar" waarde={String(detail.aantalKlaar)} />
+            <Blok label="nog niets" waarde={String(detail.aantalNietBegonnen)} />
+            <Blok label={workshopRondes.length === 1 ? "ronde" : "rondes"} waarde={String(workshopRondes.length)} />
+            <Blok label={workshops.length === 1 ? "workshop" : "workshops"} waarde={String(workshops.length)} />
+          </div>
 
-        {/* -------------------------------------------------------------------
-            De rondes: hoeveel, hoe laat, hoe heten ze
-        ------------------------------------------------------------------- */}
-        <section>
-          <h2 className="mb-3 text-[22px]">Rondes</h2>
-
-          <Card>
-            {rondes.length === 0 ? (
-              <EmptyState
-                title="Nog geen rondes"
-                description="Een ronde is een blok op de dag waarin alle workshops tegelijk draaien. Een nieuwe workshop komt automatisch in elke ronde te staan."
-              />
-            ) : (
-              <ul className="divide-y divide-line-soft">
-                {rondes.map((ronde) => (
-                  <li key={ronde.id} className={`px-5 py-3 ${ronde.pauze ? "bg-surface-2" : ""}`}>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className={ronde.pauze ? "text-muted" : "font-semibold"}>
-                        {ronde.label}
-                        {ronde.pauze ? (
-                          <Badge tone="neutral" className="ml-2">
-                            Pauze
-                          </Badge>
-                        ) : null}
-                      </span>
-                      <span className="text-sm text-muted">
-                        {formatTime(ronde.begin)} tot {formatTime(ronde.eind)}
-                      </span>
-                    </div>
-
-                    <details className="mt-1">
-                      <summary className="cursor-pointer list-none text-xs font-semibold text-muted hover:text-ink">
-                        Aanpassen
-                      </summary>
-                      <div className="mt-2 space-y-2 border-l-2 border-line-soft pl-3">
-                        <ActionForm action={bewaarRondeAction} submitLabel="Opslaan" inline>
-                          <input type="hidden" name="event_id" value={dag.id} />
-                          <input type="hidden" name="round_id" value={ronde.id} />
-                          <Field label="Naam" htmlFor={`rlabel-${ronde.id}`} required>
-                            <Input id={`rlabel-${ronde.id}`} name="label" defaultValue={ronde.label} />
-                          </Field>
-                          <Field label="Begint" htmlFor={`rbegin-${ronde.id}`} required>
-                            <Input
-                              id={`rbegin-${ronde.id}`}
-                              name="starts_at"
-                              type="time"
-                              defaultValue={formatTime(ronde.begin)}
-                            />
-                          </Field>
-                          <Field label="Eindigt" htmlFor={`reind-${ronde.id}`} required>
-                            <Input
-                              id={`reind-${ronde.id}`}
-                              name="ends_at"
-                              type="time"
-                              defaultValue={formatTime(ronde.eind)}
-                            />
-                          </Field>
-                        </ActionForm>
-                        <ActionForm
-                          action={verwijderRondeAction}
-                          submitLabel="Ronde verwijderen"
-                          variant="danger"
-                          inline
-                        >
-                          <input type="hidden" name="event_id" value={dag.id} />
-                          <input type="hidden" name="round_id" value={ronde.id} />
-                        </ActionForm>
-                      </div>
-                    </details>
-                  </li>
+          {blokkades.length > 0 ? (
+            <Alert tone="danger">
+              <p className="font-semibold">Zo kan de inschrijving niet open:</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                {blokkades.map((melding) => (
+                  <li key={melding.tekst}>{melding.tekst}</li>
                 ))}
               </ul>
-            )}
+            </Alert>
+          ) : null}
 
-            <details className="border-t border-line-soft" open={rondes.length === 0}>
-              <summary className="cursor-pointer list-none px-5 py-4 text-sm font-semibold hover:bg-surface-2">
-                Rooster in één keer maken
-              </summary>
-              <CardBody className="border-t border-line-soft">
-                <RoosterMaker dagId={dag.id} aantalBestaand={rondes.length} action={genereerRondesAction} />
+          {detail.aantalDeelnemers === 0 && dag.status === "open" ? (
+            <Alert tone="warning" title={`Er staat geen ${taal.deelnemer}lijst in deze open dag`}>
+              Zonder lijst kan niemand zich inschrijven. Lees de lijst in bij {Groepen} en {taal.deelnemers}.
+            </Alert>
+          ) : null}
+
+          {letOp.length > 0 ? (
+            <Alert tone="warning">
+              <ul className="list-disc space-y-0.5 pl-5">
+                {letOp.map((melding) => (
+                  <li key={melding.tekst}>{melding.tekst}</li>
+                ))}
+              </ul>
+            </Alert>
+          ) : null}
+        </CardBody>
+      </Card>
+
+      {/* De tabbladen. Gewone links, dus het werkt ook zonder javascript. */}
+      <nav aria-label="Onderdelen van deze dag" className="mb-4 overflow-x-auto">
+        <ul className="flex min-w-max gap-1 rounded-pill bg-surface-3 p-1">
+          {TABBLADEN.map((item) => {
+            const actief = item.sleutel === tab;
+            const teller =
+              item.sleutel === "klassen" ? groepen.length : item.sleutel === "afronden" && nogNiet > 0 ? nogNiet : null;
+            return (
+              <li key={item.sleutel}>
+                <Link
+                  href={`?tab=${item.sleutel}`}
+                  scroll={false}
+                  aria-current={actief ? "page" : undefined}
+                  className={`inline-flex min-h-10 items-center gap-1.5 rounded-pill px-4 text-sm font-semibold whitespace-nowrap ${
+                    actief ? "bg-ink text-white" : "text-muted hover:bg-white hover:text-ink"
+                  }`}
+                >
+                  {item.label}
+                  {teller !== null ? (
+                    <span
+                      className={`rounded-pill px-1.5 text-xs tabular-nums ${
+                        actief ? "bg-white/20" : "bg-white text-ink"
+                      }`}
+                    >
+                      {teller}
+                    </span>
+                  ) : null}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      <div className="space-y-4">
+        {/* ===================== Overzicht ===================== */}
+        {tab === "overzicht" ? (
+          <>
+            <Card>
+              <CardHeader title="Inschrijflink en toegangscode" />
+              <CardBody>
+                <Inschrijflink
+                  dagId={dag.id}
+                  link={extra.inschrijflink}
+                  open={open}
+                  woorden={{
+                    deelnemer: taal.deelnemer,
+                    deelnemers: taal.deelnemers,
+                  }}
+                  gedeeldeCode={dag.shared_code}
+                  codeActief={dag.shared_code_active}
+                  toegangswijze={leesToegangswijze(dag.access_mode)}
+                  nieuweLink={nieuweLinkAction}
+                  nieuweGedeeldeCode={nieuweGedeeldeCodeAction}
+                  zetGedeeldeCode={zetGedeeldeCodeAction}
+                />
               </CardBody>
-            </details>
+            </Card>
 
-            <details className="border-t border-line-soft">
-              <summary className="cursor-pointer list-none px-5 py-4 text-sm font-semibold hover:bg-surface-2">
-                Losse ronde toevoegen
-              </summary>
-              <CardBody className="border-t border-line-soft">
+            <OntbrekendKaart ontbrekend={extra.ontbrekend} taal={taal} />
+          </>
+        ) : null}
+
+        {/* ===================== Rooster ===================== */}
+        {tab === "rooster" ? (
+          <>
+            <Card>
+              <CardHeader title="Rondes" />
+              {rondes.length === 0 ? (
+                <EmptyState title="Nog geen rondes" description="Maak het rooster hieronder in één keer." />
+              ) : (
+                <ul className="divide-y divide-line-soft">
+                  {rondes.map((ronde) => (
+                    <li key={ronde.id} className={ronde.pauze ? "bg-surface-2" : ""}>
+                      <details>
+                        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-5 py-2.5 hover:bg-surface-2">
+                          <span className={ronde.pauze ? "text-muted" : "font-semibold"}>{ronde.label}</span>
+                          <span className="text-sm tabular-nums text-muted">
+                            {formatTime(ronde.begin)} tot {formatTime(ronde.eind)}
+                          </span>
+                        </summary>
+                        <div className="space-y-2 px-5 pb-3">
+                          <ActionForm action={bewaarRondeAction} submitLabel="Opslaan" inline>
+                            <input type="hidden" name="event_id" value={dag.id} />
+                            <input type="hidden" name="round_id" value={ronde.id} />
+                            <Field label="Naam" htmlFor={`rlabel-${ronde.id}`} required>
+                              <Input id={`rlabel-${ronde.id}`} name="label" defaultValue={ronde.label} />
+                            </Field>
+                            <Field label="Begint" htmlFor={`rbegin-${ronde.id}`} required>
+                              <Input
+                                id={`rbegin-${ronde.id}`}
+                                name="starts_at"
+                                type="time"
+                                defaultValue={formatTime(ronde.begin)}
+                              />
+                            </Field>
+                            <Field label="Eindigt" htmlFor={`reind-${ronde.id}`} required>
+                              <Input
+                                id={`reind-${ronde.id}`}
+                                name="ends_at"
+                                type="time"
+                                defaultValue={formatTime(ronde.eind)}
+                              />
+                            </Field>
+                          </ActionForm>
+                          <ActionForm
+                            action={verwijderRondeAction}
+                            submitLabel="Ronde verwijderen"
+                            variant="danger"
+                            inline
+                          >
+                            <input type="hidden" name="event_id" value={dag.id} />
+                            <input type="hidden" name="round_id" value={ronde.id} />
+                          </ActionForm>
+                        </div>
+                      </details>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <Klap titel="Rooster in één keer maken" open={rondes.length === 0}>
+                <RoosterMaker dagId={dag.id} aantalBestaand={rondes.length} action={genereerRondesAction} />
+              </Klap>
+
+              <Klap titel="Losse ronde toevoegen">
                 <ActionForm action={voegRondeToeAction} submitLabel="Ronde toevoegen">
                   <input type="hidden" name="event_id" value={dag.id} />
                   <div className="grid gap-3 sm:grid-cols-3">
@@ -343,70 +391,34 @@ export function DagScherm({ detail, extra }: { detail: DagDetail; extra: DagExtr
                     </Field>
                   </div>
                 </ActionForm>
-              </CardBody>
-            </details>
-          </Card>
-        </section>
+              </Klap>
+            </Card>
 
-        {/* -------------------------------------------------------------------
-            Het rooster: workshops, rondes, klassen en capaciteit
-        ------------------------------------------------------------------- */}
-        <section>
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[22px]">Rooster</h2>
-            {dag.allow_repeat ? <Badge tone="info">Herhaling toegestaan</Badge> : null}
-          </div>
-
-          <div className="space-y-4">
             <Card>
-              <details open={workshops.length === 0}>
-                <summary className="cursor-pointer list-none px-5 py-4 text-sm font-semibold hover:bg-surface-2">
-                  Workshops kiezen uit ons aanbod
-                </summary>
-                <CardBody className="border-t border-line-soft">
-                  <WorkshopKiezer
-                    dagId={dag.id}
-                    bestaande={workshops.map((workshop) => workshop.naam)}
-                    action={voegWorkshopsToeAction}
-                  />
-                </CardBody>
-              </details>
-
-              <details className="border-t border-line-soft">
-                <summary className="cursor-pointer list-none px-5 py-4 text-sm font-semibold hover:bg-surface-2">
-                  Een andere workshop toevoegen
-                </summary>
-                <CardBody className="border-t border-line-soft">
-                  <ActionForm action={voegWorkshopToeAction} submitLabel="Toevoegen">
-                    <input type="hidden" name="event_id" value={dag.id} />
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      <Field label="Workshop" htmlFor="workshop_name" required className="sm:col-span-2">
-                        <Input id="workshop_name" name="name" placeholder="Workshop Graffiti" required />
-                      </Field>
-                      <Field
-                        label="Maximum"
-                        htmlFor="workshop_capacity"
-                        hint="Per uitvoering aan te passen."
-                        required
-                      >
-                        <Input
-                          id="workshop_capacity"
-                          name="capacity"
-                          type="number"
-                          min={1}
-                          max={500}
-                          defaultValue={25}
-                        />
-                      </Field>
-                    </div>
-                    <p className="text-xs text-muted">
-                      De workshop komt meteen in alle {workshopRondes.length}{" "}
-                      {workshopRondes.length === 1 ? "ronde" : "rondes"} te
-                      draaien. Daarna zet je uit waar hij niet doorgaat.
-                    </p>
-                  </ActionForm>
-                </CardBody>
-              </details>
+              <CardHeader
+                title="Workshops toevoegen"
+                action={dag.allow_repeat ? <Badge tone="info">Herhaling toegestaan</Badge> : undefined}
+              />
+              <Klap titel="Kiezen uit ons aanbod" open={workshops.length === 0}>
+                <WorkshopKiezer
+                  dagId={dag.id}
+                  bestaande={workshops.map((workshop) => workshop.naam)}
+                  action={voegWorkshopsToeAction}
+                />
+              </Klap>
+              <Klap titel="Een andere workshop">
+                <ActionForm action={voegWorkshopToeAction} submitLabel="Toevoegen">
+                  <input type="hidden" name="event_id" value={dag.id} />
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <Field label="Workshop" htmlFor="workshop_name" required className="sm:col-span-2">
+                      <Input id="workshop_name" name="name" placeholder="Workshop Graffiti" required />
+                    </Field>
+                    <Field label="Maximum" htmlFor="workshop_capacity" required>
+                      <Input id="workshop_capacity" name="capacity" type="number" min={1} max={500} defaultValue={25} />
+                    </Field>
+                  </div>
+                </ActionForm>
+              </Klap>
             </Card>
 
             <RoosterBord
@@ -429,66 +441,44 @@ export function DagScherm({ detail, extra }: { detail: DagDetail; extra: DagExtr
                 bewaarAppInfo: bewaarAppInfoAction,
               }}
             />
-          </div>
-        </section>
+          </>
+        ) : null}
 
-        {/* -------------------------------------------------------------------
-            De klassen of teams
-        ------------------------------------------------------------------- */}
-        <section>
-          <h2 className="mb-3 text-[22px]">
-            {taal.groepen.charAt(0).toUpperCase() + taal.groepen.slice(1)}
-          </h2>
-
-          <Card>
-            {groepen.length === 0 ? (
-              <EmptyState
-                title={`Nog geen ${taal.groepen}`}
-                description={`Zet de ${taal.groepen} erin zoals de organisatie ze zelf noemt. Daarna kan de ${taal.deelnemer}lijst erbij.`}
-              />
-            ) : (
-              <ul className="divide-y divide-line-soft">
-                {groepen.map((groep) => (
-                  <li key={groep.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
-                    <KlasPopup
-                      naam={groep.naam}
-                      aantal={aantalMet(groep.aantal, taal.deelnemer, taal.deelnemers)}
-                      inhoud={extra.perKlas[groep.naam] ?? null}
-                    />
-                    <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-sm text-muted">
-                      <span className="whitespace-nowrap">
-                        {aantalMet(groep.aantal, taal.deelnemer, taal.deelnemers)}
-                      </span>
+        {/* ===================== Klassen en leerlingen ===================== */}
+        {tab === "klassen" ? (
+          <>
+            <Card>
+              <CardHeader title={Groepen} description={`Klik op een ${taal.groep} om te zien wie erin zit.`} />
+              {groepen.length === 0 ? (
+                <EmptyState
+                  title={`Nog geen ${taal.groepen}`}
+                  description={`Voeg ze hieronder toe, of lees de ${taal.deelnemer}lijst in.`}
+                />
+              ) : (
+                <ul className="grid grid-cols-2 gap-px bg-line-soft sm:grid-cols-3 lg:grid-cols-4">
+                  {groepen.map((groep) => (
+                    <li key={groep.id} className="flex items-center justify-between gap-2 bg-white px-4 py-2.5">
+                      <KlasPopup
+                        naam={groep.naam}
+                        aantal={aantalMet(groep.aantal, taal.deelnemer, taal.deelnemers)}
+                        inhoud={extra.perKlas[groep.naam] ?? null}
+                      />
                       {groep.aantal === 0 ? (
-                        <ActionForm
-                          action={verwijderGroepAction}
-                          submitLabel="Verwijderen"
-                          variant="ghost"
-                          inline
-                        >
+                        <ActionForm action={verwijderGroepAction} submitLabel="Weg" variant="ghost" inline>
                           <input type="hidden" name="event_id" value={dag.id} />
                           <input type="hidden" name="group_id" value={groep.id} />
                         </ActionForm>
-                      ) : null}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            <details className="border-t border-line-soft">
-              <summary className="cursor-pointer list-none px-5 py-4 text-sm font-semibold hover:bg-surface-2">
-                {taal.groepen.charAt(0).toUpperCase() + taal.groepen.slice(1)} toevoegen
-              </summary>
-              <CardBody className="border-t border-line-soft">
+                      ) : (
+                        <span className="text-xs tabular-nums text-muted">{groep.aantal}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <Klap titel={`${Groepen} toevoegen`}>
                 <ActionForm action={voegGroepenToeAction} submitLabel="Toevoegen">
                   <input type="hidden" name="event_id" value={dag.id} />
-                  <Field
-                    label="Eén per regel"
-                    htmlFor="names"
-                    hint="Namen die er al staan worden overgeslagen, dus je kunt de lijst gewoon nog eens plakken."
-                    required
-                  >
+                  <Field label="Eén per regel" htmlFor="names" required>
                     <Textarea
                       id="names"
                       name="names"
@@ -500,138 +490,67 @@ export function DagScherm({ detail, extra }: { detail: DagDetail; extra: DagExtr
                     />
                   </Field>
                 </ActionForm>
-              </CardBody>
-            </details>
-          </Card>
-        </section>
+              </Klap>
+            </Card>
 
-        {/* -------------------------------------------------------------------
-            De deelnemerslijst
-
-            Staat bewust onder de groepen: zonder klassen heeft een lijst geen
-            plek om te landen, en het voorbeeld laat dat dan ook meteen zien.
-        ------------------------------------------------------------------- */}
-        <section>
-          <h2 className="mb-3 text-[22px]">
-            {taal.deelnemers.charAt(0).toUpperCase() + taal.deelnemers.slice(1)}lijst
-          </h2>
-
-          <Card>
-            <CardHeader
-              title={`${aantalMet(detail.aantalDeelnemers, taal.deelnemer, taal.deelnemers)} in de lijst`}
-              description="Excel, Word, PDF of CSV uit de administratie van de organisatie. Een tabblad of een tabel per klas mag ook. Je ziet eerst wat erin staat, daarna sla je op."
-            />
-            <CardBody>
-              <LijstUpload
-                dagId={dag.id}
-                groepen={groepen.map((groep) => groep.naam)}
-                woorden={taal}
-                action={bewaarLijstAction}
-              />
-            </CardBody>
-
-            {detail.aantalDeelnemers > 0 || groepen.length > 0 ? (
-              <details className="border-t border-line-soft">
-                <summary className="cursor-pointer list-none px-5 py-4 text-sm font-semibold text-danger hover:bg-surface-2">
-                  Verkeerde lijst? Alles verwijderen
-                </summary>
-                <CardBody className="space-y-3 border-t border-line-soft">
-                  <p className="text-sm text-muted">
-                    Haalt alle {taal.deelnemers} en alle {taal.groepen} van deze dag weg, met hun codes en gemaakte
-                    keuzes. De rondes, de workshops en de toegangscode blijven staan, zodat de goede lijst er daarna
-                    meteen in kan. Je krijgt eerst te zien hoeveel er weggaat.
-                  </p>
-                  <BevestigForm
-                    action={verwijderHeleLijstAction}
-                    submitLabel={`Hele ${taal.deelnemer}lijst en alle ${taal.groepen} verwijderen`}
-                    bevestigLabel="Ja, alles verwijderen"
-                    variant="danger"
-                  >
-                    <input type="hidden" name="event_id" value={dag.id} />
-                  </BevestigForm>
-                </CardBody>
-              </details>
-            ) : null}
-          </Card>
-
-          <Card className="mt-4">
-            <CardHeader
-              title={`Eén ${taal.deelnemer} opzoeken`}
-              description="Voor het telefoontje op de ochtend zelf: een code kwijt, iemand die niet meedoet, of een naam die er niet hoort te staan."
-            />
-            <CardBody>
-              <DeelnemerZoeken
-                dagId={dag.id}
-                woord={taal.deelnemer}
-                zoek={zoekDeelnemersAction}
-                zetVrijstelling={zetVrijstellingAction}
-                nieuweCode={nieuweCodeAction}
-                maakClaimVrij={maakClaimVrijAction}
-                verwijder={verwijderDeelnemerAction}
-              />
-            </CardBody>
-          </Card>
-        </section>
-
-        {/* -------------------------------------------------------------------
-            Afronden: wat ontbreekt, indelen, lijsten en versturen
-        ------------------------------------------------------------------- */}
-        <section>
-          <h2 className="mb-3 text-[22px]">Afronden</h2>
-
-          <div className="space-y-4">
             <Card>
               <CardHeader
-                title="Wat er nog niet klopt"
-                description="Het lijstje waarmee je begint als de inschrijving dicht is."
+                title={`${Deelnemers}lijst`}
+                description={aantalMet(detail.aantalDeelnemers, taal.deelnemer, taal.deelnemers)}
               />
-              <CardBody className="space-y-3 text-sm">
-                {extra.ontbrekend.nietIngedeeld.length === 0 ? (
-                  <p className="text-muted">Iedereen heeft elke ronde een workshop.</p>
-                ) : (
-                  <details>
-                    <summary className="cursor-pointer list-none font-semibold text-danger">
-                      {extra.ontbrekend.nietIngedeeld.length} {taal.deelnemers} missen nog een ronde
-                    </summary>
-                    <ul className="mt-2 max-h-56 space-y-0.5 overflow-y-auto">
-                      {extra.ontbrekend.nietIngedeeld.map((regel) => (
-                        <li key={`${regel.klas}-${regel.naam}`} className="flex flex-wrap justify-between gap-x-3">
-                          <span>
-                            {regel.naam} <span className="text-muted">· {regel.klas}</span>
-                          </span>
-                          <span className="text-muted">{regel.rondes.join(", ")}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                )}
+              <Klap
+                titel={detail.aantalDeelnemers > 0 ? "Andere lijst inlezen" : "Lijst inlezen"}
+                open={detail.aantalDeelnemers === 0}
+              >
+                <LijstUpload
+                  dagId={dag.id}
+                  groepen={groepen.map((groep) => groep.naam)}
+                  woorden={taal}
+                  action={bewaarLijstAction}
+                />
+              </Klap>
+              {detail.aantalDeelnemers > 0 || groepen.length > 0 ? (
+                <Klap titel="Verkeerde lijst? Alles verwijderen" gevaar>
+                  <div className="space-y-3">
+                    <p className="text-sm text-muted">
+                      Alle {taal.deelnemers} en {taal.groepen} van deze dag gaan weg, met hun keuzes. Rondes, workshops
+                      en de toegangscode blijven staan.
+                    </p>
+                    <BevestigForm
+                      action={verwijderHeleLijstAction}
+                      submitLabel={`Hele ${taal.deelnemer}lijst en alle ${taal.groepen} verwijderen`}
+                      bevestigLabel="Ja, alles verwijderen"
+                      variant="danger"
+                    >
+                      <input type="hidden" name="event_id" value={dag.id} />
+                    </BevestigForm>
+                  </div>
+                </Klap>
+              ) : null}
+            </Card>
 
-                {extra.ontbrekend.vrijgesteld.length > 0 ? (
-                  <p className="text-muted">
-                    {extra.ontbrekend.vrijgesteld.length} vrijgesteld:{" "}
-                    {extra.ontbrekend.vrijgesteld
-                      .slice(0, 6)
-                      .map((regel) => regel.naam)
-                      .join(", ")}
-                    {extra.ontbrekend.vrijgesteld.length > 6 ? " en meer" : ""}
-                  </p>
-                ) : null}
-
-                {extra.ontbrekend.teVol.length > 0 ? (
-                  <Alert tone="danger">
-                    {extra.ontbrekend.teVol
-                      .map((regel) => `${regel.ronde} · ${regel.workshop}: ${regel.aantal} van ${regel.maximum}`)
-                      .join(" · ")}
-                  </Alert>
-                ) : null}
-
-                {extra.ontbrekend.leeg.length > 0 ? (
-                  <p className="text-muted">
-                    Nog niemand in: {extra.ontbrekend.leeg.map((regel) => `${regel.ronde} · ${regel.workshop}`).join(", ")}
-                  </p>
-                ) : null}
+            <Card>
+              <CardHeader title={`${taal.deelnemer.charAt(0).toUpperCase() + taal.deelnemer.slice(1)} opzoeken`} />
+              <CardBody>
+                <DeelnemerZoeken
+                  dagId={dag.id}
+                  woord={taal.deelnemer}
+                  metCodes={leesToegangswijze(dag.access_mode) === "schoolmail"}
+                  zoek={zoekDeelnemersAction}
+                  zetVrijstelling={zetVrijstellingAction}
+                  nieuweCode={nieuweCodeAction}
+                  maakClaimVrij={maakClaimVrijAction}
+                  verwijder={verwijderDeelnemerAction}
+                />
               </CardBody>
             </Card>
+          </>
+        ) : null}
+
+        {/* ===================== Afronden ===================== */}
+        {tab === "afronden" ? (
+          <>
+            <OntbrekendKaart ontbrekend={extra.ontbrekend} taal={taal} />
 
             <AfrondenBlok
               dagId={dag.id}
@@ -645,7 +564,7 @@ export function DagScherm({ detail, extra }: { detail: DagDetail; extra: DagExtr
             />
 
             <Card>
-              <CardHeader title="Lijsten downloaden" description="Dezelfde bestanden als in de mail." />
+              <CardHeader title="Lijsten downloaden" />
               <CardBody className="flex flex-wrap gap-2">
                 {[
                   { soort: "klassen-xlsx", label: "Klassenlijsten (Excel)" },
@@ -666,15 +585,36 @@ export function DagScherm({ detail, extra }: { detail: DagDetail; extra: DagExtr
 
             <Card>
               <CardHeader
+                title={`Planning mailen naar ${taal.deelnemers}`}
+                description="Naar wie een e-mailadres heeft en nog niets kreeg."
+              />
+              <CardBody className="flex flex-wrap gap-2">
+                <ActionForm action={verstuurBevestigingenAction} submitLabel="Versturen" inline>
+                  <input type="hidden" name="event_id" value={dag.id} />
+                </ActionForm>
+                <ActionForm
+                  action={verstuurBevestigingenAction}
+                  submitLabel="Opnieuw naar iedereen"
+                  variant="secondary"
+                  inline
+                >
+                  <input type="hidden" name="event_id" value={dag.id} />
+                  <input type="hidden" name="opnieuw" value="ja" />
+                </ActionForm>
+              </CardBody>
+            </Card>
+
+            <Card>
+              <CardHeader
                 title="Online inzage voor de school"
-                description="Een link met een losse code, die vanzelf verloopt. Geen openbare lijst met namen."
+                description="Voor een school zonder account in het klantportaal."
               />
               {extra.toegangen.length > 0 ? (
                 <ul className="divide-y divide-line-soft">
                   {extra.toegangen.map((toegang) => {
                     const verlopen = toegang.verlopen;
                     return (
-                      <li key={toegang.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
+                      <li key={toegang.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5">
                         <span>
                           <span className="font-semibold">{toegang.label}</span>
                           <span className="block text-xs text-muted">
@@ -697,43 +637,30 @@ export function DagScherm({ detail, extra }: { detail: DagDetail; extra: DagExtr
                   })}
                 </ul>
               ) : null}
-              <CardBody className="border-t border-line-soft">
+              <Klap titel="Toegang aanmaken" open={extra.toegangen.length === 0}>
                 <ActionForm action={maakToegangAction} submitLabel="Toegang aanmaken" inline>
                   <input type="hidden" name="event_id" value={dag.id} />
                   <Field label="Voor wie" htmlFor="toegang_label" required>
                     <Input id="toegang_label" name="label" defaultValue={dag.contact_name ?? ""} placeholder="Heleen" />
                   </Field>
                   <Field label="Dagen geldig" htmlFor="toegang_dagen" required>
-                    <Input id="toegang_dagen" name="dagen" type="number" min={1} max={180} defaultValue={30} className="w-24" />
+                    <Input
+                      id="toegang_dagen"
+                      name="dagen"
+                      type="number"
+                      min={1}
+                      max={180}
+                      defaultValue={30}
+                      className="w-24"
+                    />
                   </Field>
                 </ActionForm>
-              </CardBody>
-            </Card>
-
-            <Card>
-              <CardHeader
-                title={`Definitieve planning naar ${taal.deelnemers}`}
-                description="Alleen naar wie een e-mailadres heeft en nog niets kreeg. Vooral voor wie automatisch is ingedeeld."
-              />
-              <CardBody className="flex flex-wrap gap-2">
-                <ActionForm action={verstuurBevestigingenAction} submitLabel="Versturen" inline>
-                  <input type="hidden" name="event_id" value={dag.id} />
-                </ActionForm>
-                <ActionForm
-                  action={verstuurBevestigingenAction}
-                  submitLabel="Opnieuw naar iedereen"
-                  variant="secondary"
-                  inline
-                >
-                  <input type="hidden" name="event_id" value={dag.id} />
-                  <input type="hidden" name="opnieuw" value="ja" />
-                </ActionForm>
-              </CardBody>
+              </Klap>
             </Card>
 
             {extra.verzendingen.length > 0 ? (
               <Card>
-                <CardHeader title="Verstuurd" description="Wat is er wanneer naar wie gegaan." />
+                <CardHeader title="Verstuurd" />
                 <ul className="divide-y divide-line-soft text-sm">
                   {extra.verzendingen.map((regel) => (
                     <li key={regel.id} className="flex flex-wrap justify-between gap-x-4 px-5 py-2">
@@ -749,18 +676,14 @@ export function DagScherm({ detail, extra }: { detail: DagDetail; extra: DagExtr
                 </ul>
               </Card>
             ) : null}
-          </div>
-        </section>
+          </>
+        ) : null}
 
-        {/* -------------------------------------------------------------------
-            De gegevens van de dag zelf
-        ------------------------------------------------------------------- */}
-        <Card>
-          <details>
-            <summary className="cursor-pointer list-none px-5 py-4 text-sm font-semibold hover:bg-surface-2">
-              Gegevens van de dag
-            </summary>
-            <CardBody className="border-t border-line-soft">
+        {/* ===================== Gegevens ===================== */}
+        {tab === "gegevens" ? (
+          <Card>
+            <CardHeader title="Gegevens van de dag" />
+            <CardBody>
               <ActionForm action={bewaarDagAction} submitLabel="Opslaan">
                 <input type="hidden" name="event_id" value={dag.id} />
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -773,11 +696,7 @@ export function DagScherm({ detail, extra }: { detail: DagDetail; extra: DagExtr
                   <Field label="Locatie" htmlFor="location">
                     <Input id="location" name="location" defaultValue={dag.location ?? ""} />
                   </Field>
-                  <Field
-                    label="Inschrijving sluit op"
-                    htmlFor="closes_at"
-                    hint="Laat leeg om zelf te sluiten wanneer je wilt."
-                  >
+                  <Field label="Inschrijving sluit op" htmlFor="closes_at" hint="Leeg: je sluit zelf.">
                     <Input
                       id="closes_at"
                       name="closes_at"
@@ -788,11 +707,7 @@ export function DagScherm({ detail, extra }: { detail: DagDetail; extra: DagExtr
                   <Field label="Contactpersoon" htmlFor="contact_name">
                     <Input id="contact_name" name="contact_name" defaultValue={dag.contact_name ?? ""} />
                   </Field>
-                  <Field
-                    label="E-mail contactpersoon"
-                    htmlFor="contact_email"
-                    hint="Hier stel je de lijsten naar voor."
-                  >
+                  <Field label="E-mail contactpersoon" htmlFor="contact_email" hint="Hier gaan de lijsten naartoe.">
                     <Input
                       id="contact_email"
                       name="contact_email"
@@ -800,23 +715,13 @@ export function DagScherm({ detail, extra }: { detail: DagDetail; extra: DagExtr
                       defaultValue={dag.contact_email ?? ""}
                     />
                   </Field>
-                  <Field
-                    label={`Hoe meldt een ${taal.deelnemer} zich aan`}
-                    htmlFor="access_mode"
-                    className="sm:col-span-2"
-                    hint="Dit komt ná de toegangscode van de dag, die voor iedereen hetzelfde is. Met de eigen naam hoeft de school niets uit te delen. Met een cijfercode op het schooladres moet de school de mailadressen aanleveren."
-                  >
+                  <Field label={`Hoe meldt een ${taal.deelnemer} zich aan`} htmlFor="access_mode">
                     <Select id="access_mode" name="access_mode" defaultValue={leesToegangswijze(dag.access_mode)}>
                       <option value="naam">Door de eigen naam op te zoeken</option>
                       <option value="schoolmail">Met een cijfercode op het schooladres</option>
                     </Select>
                   </Field>
-                  <Field
-                    label="Leerlinggegevens bewaren tot"
-                    htmlFor="purge_after"
-                    className="sm:col-span-2"
-                    hint={`${bewaarUitleg(dag)} Leeg laten betekent dertig dagen na de dag. Een andere datum alleen als de school daar een reden voor heeft.`}
-                  >
+                  <Field label="Leerlinggegevens bewaren tot" htmlFor="purge_after" hint={bewaarUitleg(dag)}>
                     <Input
                       id="purge_after"
                       name="purge_after"
@@ -828,20 +733,81 @@ export function DagScherm({ detail, extra }: { detail: DagDetail; extra: DagExtr
                     <Textarea id="note" name="note" rows={3} defaultValue={dag.note ?? ""} />
                   </Field>
                 </div>
-                <label className="flex items-start gap-2 text-sm">
+                <label className="flex items-center gap-2 text-sm">
                   <Checkbox name="allow_repeat" value="ja" defaultChecked={dag.allow_repeat} />
-                  <span>
-                    Dezelfde workshop mag in meerdere rondes gekozen worden.
-                    <span className="block text-xs text-muted">
-                      Normaal uit, zodat iedereen iets anders doet per ronde.
-                    </span>
-                  </span>
+                  Dezelfde workshop mag in meerdere rondes gekozen worden
                 </label>
               </ActionForm>
             </CardBody>
-          </details>
-        </Card>
+          </Card>
+        ) : null}
       </div>
     </>
+  );
+}
+
+/** Wat er nog niet klopt. Staat bij Overzicht en bij Afronden. */
+function OntbrekendKaart({ ontbrekend, taal }: { ontbrekend: Ontbrekend; taal: ReturnType<typeof woorden> }) {
+  const alles =
+    ontbrekend.nietIngedeeld.length === 0 &&
+    ontbrekend.teVol.length === 0 &&
+    ontbrekend.leeg.length === 0 &&
+    ontbrekend.vrijgesteld.length === 0;
+  return (
+    <Card>
+      <CardHeader title="Wat er nog niet klopt" />
+      <CardBody className="space-y-2 text-sm">
+        {alles ? <p className="text-muted">Alles klopt. Iedereen heeft in elke ronde een workshop.</p> : null}
+
+        {ontbrekend.nietIngedeeld.length > 0 ? (
+          <details>
+            <summary className="cursor-pointer list-none font-semibold text-danger">
+              {ontbrekend.nietIngedeeld.length} {taal.deelnemers} missen nog een ronde
+            </summary>
+            <ul className="mt-2 max-h-56 space-y-0.5 overflow-y-auto">
+              {ontbrekend.nietIngedeeld.map((regel) => (
+                <li key={`${regel.klas}-${regel.naam}`} className="flex flex-wrap justify-between gap-x-3">
+                  <span>
+                    {regel.naam} <span className="text-muted">· {regel.klas}</span>
+                  </span>
+                  <span className="text-muted">{regel.rondes.join(", ")}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
+
+        {ontbrekend.teVol.length > 0 ? (
+          <Alert tone="danger">
+            {ontbrekend.teVol
+              .map((regel) => `${regel.ronde} · ${regel.workshop}: ${regel.aantal} van ${regel.maximum}`)
+              .join(" · ")}
+          </Alert>
+        ) : null}
+
+        {ontbrekend.vrijgesteld.length > 0 ? (
+          <p className="text-muted">
+            {ontbrekend.vrijgesteld.length} vrijgesteld:{" "}
+            {ontbrekend.vrijgesteld
+              .slice(0, 6)
+              .map((regel) => regel.naam)
+              .join(", ")}
+            {ontbrekend.vrijgesteld.length > 6 ? " en meer" : ""}
+          </p>
+        ) : null}
+
+        {ontbrekend.leeg.length > 0 ? (
+          <details>
+            <summary className="cursor-pointer list-none text-muted">
+              {ontbrekend.leeg.length} {ontbrekend.leeg.length === 1 ? "uitvoering heeft" : "uitvoeringen hebben"} nog
+              niemand
+            </summary>
+            <p className="mt-1 text-muted">
+              {ontbrekend.leeg.map((regel) => `${regel.ronde} · ${regel.workshop}`).join(", ")}
+            </p>
+          </details>
+        ) : null}
+      </CardBody>
+    </Card>
   );
 }

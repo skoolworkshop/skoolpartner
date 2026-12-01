@@ -1,4 +1,4 @@
-import { DagScherm, type DagExtra } from "@/app/admin/inschrijvingen/[id]/dag-scherm";
+import { DagScherm, TABBLADEN, type DagExtra } from "@/app/admin/inschrijvingen/[id]/dag-scherm";
 import { LijstVoorbeeld } from "@/components/admin/lijst-upload";
 import { leesLijst, maakOverzicht } from "@/lib/inschrijving/lijst";
 import type { DagDetail, UitvoeringRegel } from "@/lib/inschrijving/dagen";
@@ -245,7 +245,11 @@ const voorbeeldLezing = leesLijst(VOORBEELD_LIJST);
 export function Harness() {
   return (
     <main className="mx-auto max-w-[1600px] px-4 py-8 sm:px-6">
-      <DagScherm detail={detail} extra={extra} />
+      {TABBLADEN.map((tab) => (
+        <div key={tab.sleutel} id={`tab-${tab.sleutel}`} data-tab className="mb-10">
+          <DagScherm detail={detail} extra={extra} tab={tab.sleutel} />
+        </div>
+      ))}
 
       <section className="mt-8">
         <h2 className="mb-3 text-[22px]">Voorbeeld van een ingelezen lijst</h2>

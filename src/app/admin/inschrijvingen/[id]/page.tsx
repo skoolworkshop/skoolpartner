@@ -13,13 +13,20 @@ import { getInschrijfdag } from "@/lib/inschrijving/dagen";
 import { klassenLijsten } from "@/lib/inschrijving/lijsten";
 import type { KlasInhoud } from "@/components/admin/klas-popup";
 import { resolveSiteUrl } from "@/lib/site-url";
-import { DagScherm } from "./dag-scherm";
+import { DagScherm, leesTabblad } from "./dag-scherm";
 
 export const metadata: Metadata = { title: "Inschrijfdag" };
 
-export default async function InschrijfdagPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function InschrijfdagPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ tab?: string }>;
+}) {
   await requireAdmin();
   const { id } = await params;
+  const { tab } = await searchParams;
 
   const [detail, ontbrekend, toegangen, verzendingen, ontvanger, lijstGegevens] = await Promise.all([
     getInschrijfdag(id),
@@ -54,6 +61,7 @@ export default async function InschrijfdagPage({ params }: { params: Promise<{ i
     <DagScherm
       detail={detail}
       extra={{ inschrijflink, ontbrekend, ontvanger, toegangen, verzendingen, perKlas }}
+      tab={leesTabblad(tab)}
     />
   );
 }
