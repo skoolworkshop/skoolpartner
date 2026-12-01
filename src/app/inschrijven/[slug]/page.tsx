@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { Logo } from "@/components/brand/logo";
 import { InschrijfFlow } from "@/components/inschrijven/inschrijf-flow";
 import { publiekeInschrijvingAan } from "@/lib/env";
 import { formatShortDate } from "@/lib/format";
-import { getPubliekeDag } from "@/lib/inschrijving/publiek";
+import { getPubliekeDag, huidigeLinkVoor } from "@/lib/inschrijving/publiek";
 
-export const metadata: Metadata = { title: "Inschrijven" };
+// Nooit in Google: de pagina hoort alleen bij wie de link van school krijgt.
+export const metadata: Metadata = { title: "Inschrijven", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 /**
@@ -34,13 +35,18 @@ export default async function InschrijvenPage({ params }: { params: Promise<{ sl
   if (!publiekeInschrijvingAan()) notFound();
 
   const dag = await getPubliekeDag(slug);
-  if (!dag) notFound();
+  if (!dag) {
+    // Een link die al verstuurd was voordat hij kort werd, blijft werken.
+    const huidig = await huidigeLinkVoor(slug);
+    if (huidig && huidig !== slug) redirect(`/inschrijven/${huidig}`);
+    notFound();
+  }
 
   return (
     <div className="min-h-dvh bg-surface-2">
       {/* De balk van Skool Workshop: zwart met het witte logo en een oranje streep, zoals op de website. */}
       <header className="bg-ink">
-        <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex w-full max-w-xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <Logo tone="light" showPortalName={false} height={26} />
           <span className="font-display text-xs font-semibold uppercase tracking-[0.16em] text-accent">
             Inschrijven
@@ -49,14 +55,11 @@ export default async function InschrijvenPage({ params }: { params: Promise<{ sl
         <div className="h-1 bg-accent" />
       </header>
 
-      <main className="mx-auto w-full max-w-2xl px-4 py-4 sm:px-6 sm:py-6">
-        <div className="mb-4">
-          <p className="font-display text-xs font-semibold uppercase tracking-[0.12em] text-accent-strong">
-            {dag.organisatieNaam}
-          </p>
-          <h1 className="text-[26px] leading-tight sm:text-[30px]">{dag.naam}</h1>
+      <main className="mx-auto w-full max-w-xl px-4 py-4 sm:px-6 sm:py-6">
+        <div className="mb-3">
+          <h1 className="text-[24px] leading-tight sm:text-[28px]">{dag.naam}</h1>
           <p className="text-sm text-muted">
-            {formatShortDate(dag.datum)}
+            {dag.organisatieNaam} · {formatShortDate(dag.datum)}
             {dag.locatie ? ` · ${dag.locatie}` : ""}
           </p>
         </div>

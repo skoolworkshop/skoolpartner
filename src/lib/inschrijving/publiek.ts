@@ -1,6 +1,7 @@
 import "server-only";
 
 import { isCode, leesCode } from "@/lib/inschrijving/codes";
+import { linkVerlopen } from "@/lib/inschrijving/korte-link";
 import { createServiceSupabase } from "@/lib/supabase/server";
 import { zoekDeelnemer, type Kandidaat } from "@/lib/inschrijving/naam";
 import {
@@ -113,6 +114,24 @@ export function metLijst(
   return stand;
 }
 
+/**
+ * Een oude link van een dag, van voordat de links kort werden of van voor een
+ * naamswijziging. Geeft de huidige link, zodat de pagina kan doorsturen. Een
+ * ingetrokken link staat hier niet in en werkt dus niet meer.
+ */
+export async function huidigeLinkVoor(oud: string): Promise<string | null> {
+  const supabase = createServiceSupabase();
+  const { data } = await supabase
+    .from("enrollment_events")
+    .select("slug, event_date")
+    .contains("old_slugs", [oud])
+    .limit(1)
+    .maybeSingle();
+  const rij = data as { slug: string; event_date: string } | null;
+  if (!rij || linkVerlopen(rij.event_date)) return null;
+  return rij.slug;
+}
+
 export async function getPubliekeDag(slug: string): Promise<PubliekeDag | null> {
   const supabase = createServiceSupabase();
 
@@ -124,6 +143,10 @@ export async function getPubliekeDag(slug: string): Promise<PubliekeDag | null> 
 
   if (!data) return null;
   const dag = data as unknown as EnrollmentEventRow & { organizations: { name: string } | null };
+
+  // Na de dag zelf bestaat de link niet meer. Wie hem dan nog opent, ziet
+  // hetzelfde als bij een link die nooit heeft bestaan.
+  if (linkVerlopen(dag.event_date)) return null;
 
   const [{ data: rondes }, { data: groepen }, { count: leerlingen }] = await Promise.all([
     supabase.from("enrollment_rounds").select("*").eq("event_id", dag.id).order("position"),

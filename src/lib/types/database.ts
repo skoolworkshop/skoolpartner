@@ -574,6 +574,10 @@ export type EnrollmentEventRow = {
   audience: EnrollmentAudience;
   status: EnrollmentStatus;
   slug: string;
+  /** Vorige links; die sturen door naar de huidige. */
+  old_slugs?: string[];
+  /** Ingetrokken links; die werken nooit meer. */
+  revoked_slugs?: string[];
   opens_at: string | null;
   closes_at: string | null;
   allow_repeat: boolean;

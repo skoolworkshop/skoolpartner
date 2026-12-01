@@ -5,6 +5,7 @@ import { integrationMode, serverEnv } from "@/lib/env";
 import { formatShortDate, formatTime } from "@/lib/format";
 import { GmailClient } from "@/lib/integrations/gmail/client";
 import { getBevestiging } from "@/lib/inschrijving/publiek";
+import type { MailTabelRegel } from "@/lib/inschrijving/handtekening";
 import { huisstijlBericht } from "@/lib/mail/huisstijl";
 import { createServiceSupabase } from "@/lib/supabase/server";
 
@@ -27,59 +28,63 @@ import { createServiceSupabase } from "@/lib/supabase/server";
 type Planning = NonNullable<Awaited<ReturnType<typeof getBevestiging>>>;
 
 /**
- * De planning als tekst, zonder aanhef en groet. Dezelfde gegevens als op het
- * scherm. De aanhef en de handtekening komen uit de huisstijl.
+ * De planning voor in de mail, in drie stukken: een zin vooraf, de tabel met
+ * per regel de tijd en de workshop, en wat er daarna nog bij hoort (apps en
+ * spullen). Een pauze staat er één keer in, grijs: "Pauze", zonder herhaling.
+ * Aanhef en groet komen uit de huisstijl.
  */
-export function planningTekst(bevestiging: Planning): string {
-  const regels = [
-    `Je bent ingeschreven voor ${bevestiging.dagNaam.toLowerCase()} op ${formatShortDate(bevestiging.datum)}${
-      bevestiging.locatie ? ` in ${bevestiging.locatie}` : ""
-    }. Dit zijn jouw workshops:`,
-    "",
-  ];
+export function planningVoorMail(bevestiging: Planning): {
+  intro: string;
+  tabel: MailTabelRegel[];
+  na: string;
+} {
+  const intro = `Je bent ingeschreven voor ${bevestiging.dagNaam.toLowerCase()} op ${formatShortDate(
+    bevestiging.datum,
+  )}${bevestiging.locatie ? ` in ${bevestiging.locatie}` : ""}. Dit zijn jouw workshops:`;
 
-  for (const ronde of bevestiging.rondes) {
+  const tabel: MailTabelRegel[] = bevestiging.rondes.map((ronde) => {
     const tijd = `${formatTime(ronde.begin)} tot ${formatTime(ronde.eind)}`;
-    if (ronde.pauze) {
-      regels.push(`${ronde.label} (${tijd}): pauze`);
-      continue;
-    }
-    const plek = [ronde.workshop ?? "nog niet ingedeeld", ronde.uitvoering, ronde.ruimte]
-      .filter(Boolean)
-      .join(" · ");
-    regels.push(`${ronde.label} (${tijd}): ${plek}`);
-  }
+    if (ronde.pauze) return { tijd, wat: ronde.label || "Pauze", zacht: true };
+    const wat = [ronde.workshop ?? "Nog niet ingedeeld", ronde.uitvoering, ronde.ruimte].filter(Boolean).join(" · ");
+    return { tijd, wat };
+  });
 
+  const regels: string[] = [];
   const apps = bevestiging.rondes.filter((ronde) => ronde.app);
   if (apps.length > 0) {
-    regels.push("", "Installeer dit vooraf:");
+    regels.push("Installeer dit vooraf:");
     for (const ronde of apps) {
-      regels.push(`- ${ronde.workshop}: ${ronde.app?.naam}`);
-      if (ronde.app?.uitleg) regels.push(`  ${ronde.app.uitleg}`);
-      if (ronde.app?.android) regels.push(`  Android: ${ronde.app.android}`);
-      if (ronde.app?.ios) regels.push(`  iPhone: ${ronde.app.ios}`);
-      if (ronde.app?.web) regels.push(`  In de browser: ${ronde.app.web}`);
+      regels.push(`${ronde.workshop}: ${ronde.app?.naam}`);
+      if (ronde.app?.uitleg) regels.push(ronde.app.uitleg);
+      if (ronde.app?.android) regels.push(`Android: ${ronde.app.android}`);
+      if (ronde.app?.ios) regels.push(`iPhone: ${ronde.app.ios}`);
+      if (ronde.app?.web) regels.push(`In de browser: ${ronde.app.web}`);
     }
+    regels.push("");
   }
 
   const spullen = bevestiging.rondes.filter((ronde) => ronde.spullen);
   if (spullen.length > 0) {
-    regels.push("", "Neem mee:");
-    for (const ronde of spullen) regels.push(`- ${ronde.workshop}: ${ronde.spullen}`);
+    regels.push("Neem mee:");
+    for (const ronde of spullen) regels.push(`${ronde.workshop}: ${ronde.spullen}`);
+    regels.push("");
   }
 
-  regels.push("", "Veel plezier!");
-  return regels.join("\n");
+  regels.push("Veel plezier!");
+  return { intro, tabel, na: regels.join("\n") };
 }
 
 /** De bevestiging als complete mail in de huisstijl. */
 export async function bevestigingsBericht(bevestiging: Planning, naar: string): Promise<string> {
+  const planning = planningVoorMail(bevestiging);
   return huisstijlBericht({
-    van: `Skool Workshop <${serverEnv.google.mailbox}>`,
+    van: `Team Skool Workshop <${serverEnv.google.mailbox}>`,
     naar: [naar],
     onderwerp: `Jouw workshops op ${formatShortDate(bevestiging.datum)}`,
     naam: bevestiging.deelnemer,
-    tekst: planningTekst(bevestiging),
+    tekst: planning.intro,
+    tabel: planning.tabel,
+    naTabel: planning.na,
     reden: `Je krijgt deze mail omdat je je hebt ingeschreven voor ${bevestiging.dagNaam.toLowerCase()} van ${bevestiging.organisatie}.`,
   });
 }

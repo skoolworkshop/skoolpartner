@@ -320,7 +320,7 @@ export async function inviteMemberAction(
       if (!client) throw new Error("Gmail is nog niet gekoppeld");
       await client.sendRaw(
         await huisstijlBericht({
-          van: `Skool Workshop <${serverEnv.google.mailbox}>`,
+          van: `Team Skool Workshop <${serverEnv.google.mailbox}>`,
           naar: [email],
           onderwerp: `Uitnodiging voor ${organization?.name ?? "SkoolPartner"}`,
           naam: (contact as { full_name?: string | null } | null)?.full_name ?? null,

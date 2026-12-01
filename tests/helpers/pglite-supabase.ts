@@ -137,6 +137,10 @@ class Vraag
     this.filters.push({ sql: `"${kolom}" = any($)`, waarden: [waarden] });
     return this;
   }
+  contains(kolom: string, waarden: unknown[]) {
+    this.filters.push({ sql: `"${kolom}" @> $`, waarden: [waarden] });
+    return this;
+  }
   order(kolom: string, opties?: { ascending?: boolean }) {
     this.volgorde.push(`"${kolom}" ${opties?.ascending === false ? "desc" : "asc"}`);
     return this;

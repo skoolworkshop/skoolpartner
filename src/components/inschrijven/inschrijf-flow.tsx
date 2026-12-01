@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/feedback";
@@ -63,6 +63,40 @@ type Stap = "poort" | "wie" | "mailcode" | "kiezen" | "klaar";
 
 const MAILVORM = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
+/**
+ * Een keuze meteen op het scherm zetten, voordat de server antwoordt.
+ *
+ * Zo voelt kiezen direct. Het antwoord van de server komt daarna en is
+ * leidend: was iemand je net voor, dan zie je dat alsnog.
+ */
+export function kiesOpScherm(aanbod: AanbodRonde[], sessieId: string): AanbodRonde[] {
+  const ronde = aanbod.find((regel) => regel.mogelijkheden.some((optie) => optie.id === sessieId));
+  if (!ronde) return aanbod;
+  const nieuw = ronde.mogelijkheden.find((optie) => optie.id === sessieId)!;
+  const oud = ronde.mogelijkheden.find((optie) => optie.gekozen) ?? null;
+
+  return aanbod.map((regel) => {
+    if (regel.id === ronde.id) {
+      return {
+        ...regel,
+        mogelijkheden: regel.mogelijkheden.map((optie) => ({
+          ...optie,
+          gekozen: optie.id === sessieId,
+          vrij: optie.id === sessieId ? optie.vrij - 1 : optie.id === oud?.id ? optie.vrij + 1 : optie.vrij,
+        })),
+      };
+    }
+    return {
+      ...regel,
+      mogelijkheden: regel.mogelijkheden.map((optie) => ({
+        ...optie,
+        alGekozen:
+          optie.workshopId === nieuw.workshopId ? true : optie.workshopId === oud?.workshopId ? false : optie.alGekozen,
+      })),
+    };
+  });
+}
+
 /** Hoeveel rondes nog een keuze nodig hebben. Zelfde regel als op de server. */
 export function telOpen(aanbod: AanbodRonde[]): number {
   return aanbod.filter(
@@ -115,6 +149,9 @@ export function InschrijfFlow({
   );
   const [stand, setStand] = useState<Stand | null>(voorbeeld?.stand ?? null);
   const [bezig, start] = useTransition();
+  // Keuzes die nog onderweg zijn naar de server. Bevestigen wacht daarop.
+  const [opslaan, setOpslaan] = useState(0);
+  const laatsteKeuze = useRef(0);
 
   function opnieuw() {
     setStap("wie");
@@ -149,6 +186,7 @@ export function InschrijfFlow({
       return;
     }
     setKlaarInfo({ adres: uitkomst.adres, mail: uitkomst.mail });
+    setStand((huidig) => (huidig ? { ...huidig, bevestiging: uitkomst.planning } : huidig));
     setStap("klaar");
   }
 
@@ -371,17 +409,35 @@ export function InschrijfFlow({
   }
 
   async function kies(sessieId: string) {
-    if (!deelnemer) return;
+    if (!deelnemer || !stand) return;
     setMelding(null);
-    const uitkomst = await kiesAction({
-      slug,
-      toegang,
-      deelnemerId: deelnemer.id,
-      claim: deelnemer.claim,
-      sessieId,
-    });
-    if (uitkomst.stand) setStand(uitkomst.stand);
-    if (!uitkomst.ok) setMelding(uitkomst.fout ?? "Dat lukte niet.");
+
+    const vorige = stand;
+    const volgnummer = ++laatsteKeuze.current;
+    setStand({ ...stand, aanbod: kiesOpScherm(stand.aanbod, sessieId) });
+    setOpslaan((aantal) => aantal + 1);
+
+    try {
+      const uitkomst = await kiesAction({
+        slug,
+        toegang,
+        deelnemerId: deelnemer.id,
+        claim: deelnemer.claim,
+        sessieId,
+      });
+      // Alleen het antwoord op de laatste keuze telt; een trager antwoord op
+      // een eerdere keuze mag het scherm niet terugzetten.
+      if (volgnummer === laatsteKeuze.current) {
+        if (uitkomst.stand) setStand(uitkomst.stand);
+        else if (!uitkomst.ok) setStand(vorige);
+      }
+      if (!uitkomst.ok) setMelding(uitkomst.fout ?? "Dat lukte niet. Kies opnieuw.");
+    } catch {
+      if (volgnummer === laatsteKeuze.current) setStand(vorige);
+      setMelding("Dat lukte niet. Kijk of je internet hebt en kies opnieuw.");
+    } finally {
+      setOpslaan((aantal) => aantal - 1);
+    }
   }
 
   // Klaar is: in elke ronde waarin iets voor jouw klas draait, heb je gekozen.
@@ -683,55 +739,48 @@ export function InschrijfFlow({
         knop Bevestigen: die wordt pas actief als elke ronde iets heeft.
       */}
       {stap === "kiezen" && deelnemer ? (
-        <section className="rounded-card border border-line-soft bg-white shadow-card">
-          <div className="flex items-start justify-between gap-3 border-b border-line-soft px-4 py-3 sm:px-5">
-            <div className="min-w-0">
-              <h2 className="truncate text-[20px] leading-tight">Hoi {deelnemer.naam.split(" ")[0]}</h2>
-              <p className="text-sm text-muted">
-                {groepNaam ? `${groepNaam} · ` : ""}Kies per ronde een workshop
-              </p>
-            </div>
+        <section className="overflow-hidden rounded-card border border-line-soft bg-white shadow-card">
+          <div className="flex items-center justify-between gap-3 bg-ink px-4 py-3 text-white sm:px-5">
+            <p className="min-w-0 truncate">
+              <span className="font-display text-[18px] font-semibold">Hoi {deelnemer.naam.split(" ")[0]}</span>
+              {groepNaam ? <span className="text-sm text-white/70"> · {groepNaam}</span> : null}
+            </p>
             <button
               type="button"
               onClick={opnieuw}
-              className="shrink-0 text-sm font-semibold text-muted underline underline-offset-4 hover:text-ink"
+              className="shrink-0 text-xs font-semibold text-white/70 underline underline-offset-4 hover:text-white"
             >
-              Ik ben iemand anders
+              Niet jij?
             </button>
           </div>
 
           <ul className="divide-y divide-line-soft">
-            {(stand?.aanbod ?? []).map((ronde) => (
-              <RondeRij
-                key={ronde.id}
-                ronde={ronde}
-                bezig={bezig}
-                onKies={(sessieId) => start(() => void kies(sessieId))}
-              />
-            ))}
-            {stand === null ? (
-              <li className="px-4 py-4 text-sm text-muted sm:px-5">Even laden…</li>
-            ) : null}
+            {(stand?.aanbod ?? [])
+              .filter((ronde) => !ronde.pauze)
+              .map((ronde, index) => (
+                <RondeRij key={ronde.id} ronde={ronde} nummer={index + 1} onKies={(sessieId) => void kies(sessieId)} />
+              ))}
+            {stand === null ? <li className="px-4 py-4 text-sm text-muted sm:px-5">Even laden…</li> : null}
           </ul>
 
-          <div className="space-y-3 border-t border-line-soft bg-accent-wash px-4 py-4 sm:px-5">
+          <div className="space-y-2 border-t border-line-soft bg-accent-wash px-4 py-3 sm:px-5">
             {melding ? <Alert tone="warning">{melding}</Alert> : null}
             <Button
               type="button"
               variant="accent"
               size="lg"
               className="w-full"
-              disabled={bezig || !klaar}
+              disabled={bezig || opslaan > 0 || !klaar}
               onClick={() => start(() => void bevestig())}
             >
-              {bezig ? "Bezig…" : "Bevestigen"}
+              {bezig ? "Bezig…" : opslaan > 0 ? "Opslaan…" : "Bevestigen"}
             </Button>
-            <p className="text-center text-sm text-muted">
+            <p className="text-center text-xs text-muted">
               {klaar
                 ? eigenMail
-                  ? `Je krijgt een bevestiging op ${email.trim()}.`
-                  : "Je krijgt een bevestiging op je schoolmail."
-                : "Kies eerst in elke ronde een workshop."}
+                  ? `De bevestiging gaat naar ${email.trim()}.`
+                  : "De bevestiging gaat naar je schoolmail."
+                : "Kies in elke ronde een workshop."}
             </p>
           </div>
         </section>
@@ -766,9 +815,9 @@ export function Programma({ rondes }: { rondes: PubliekeDag["rondes"] }) {
         Het programma
       </h3>
       <ul className="mt-1.5 space-y-0.5 text-sm">
-        {rondes.map((ronde) => (
-          <li key={ronde.id} className={`flex justify-between gap-4 ${ronde.pauze ? "text-muted" : ""}`}>
-            <span className={ronde.pauze ? "" : "font-medium"}>{ronde.label}</span>
+        {rondes.filter((ronde) => !ronde.pauze).map((ronde) => (
+          <li key={ronde.id} className="flex justify-between gap-4">
+            <span className="font-medium">{ronde.label}</span>
             <span className="shrink-0 tabular-nums">
               {formatTime(ronde.begin)}–{formatTime(ronde.eind)}
             </span>
@@ -867,53 +916,45 @@ export function MailCodeKaart({
  * wat je al in een andere ronde doet, staat er wel in maar kan niet gekozen
  * worden. Weghalen zou verwarrender zijn.
  *
- * Los van de rest, zodat de visuele controle in tools/harness hem kan tonen
- * met verzonnen gegevens.
+ * Pauzes staan hier niet: daar valt niets te kiezen.
  */
 export function RondeRij({
   ronde,
-  bezig = false,
+  nummer,
   onKies,
 }: {
   ronde: AanbodRonde;
-  bezig?: boolean;
+  nummer: number;
   onKies: (sessieId: string) => void;
 }) {
-  const tijd = `${formatTime(ronde.begin)}–${formatTime(ronde.eind)}`;
-
-  if (ronde.pauze) {
-    return (
-      <li className="flex items-center justify-between gap-3 bg-surface-2 px-4 py-2 text-sm text-muted sm:px-5">
-        <span>{ronde.label}</span>
-        <span className="tabular-nums">{tijd}</span>
-      </li>
-    );
-  }
-
   const gekozen = ronde.mogelijkheden.find((optie) => optie.gekozen) ?? null;
   const id = `ronde-${ronde.id}`;
 
   return (
-    <li className="grid gap-1.5 px-4 py-3 sm:grid-cols-[11.5rem_1fr] sm:items-center sm:gap-4 sm:px-5">
-      <label htmlFor={id} className="flex items-baseline justify-between gap-2 sm:block">
-        <span className="flex items-center gap-1.5 font-display font-semibold">
+    <li className="flex items-center gap-3 px-4 py-2.5 sm:px-5">
+      <label htmlFor={id} className="w-16 shrink-0 sm:w-24">
+        <span className="flex items-center gap-1.5 font-display text-[15px] font-semibold leading-tight">
           <span
             aria-hidden
-            className={`inline-block size-2.5 rounded-full ${gekozen ? "bg-success" : "bg-accent"}`}
-          />
-          {ronde.label}
+            className={`inline-flex size-5 items-center justify-center rounded-full text-[11px] font-bold ${
+              gekozen ? "bg-success text-white" : "bg-accent text-ink"
+            }`}
+          >
+            {nummer}
+          </span>
+          <span className="sr-only">{ronde.label}</span>
+          <span aria-hidden className="hidden sm:inline">Ronde {nummer}</span>
         </span>
-        <span className="text-sm tabular-nums text-muted sm:block sm:pl-4">{tijd}</span>
+        <span className="block pl-6 text-xs tabular-nums text-muted">{formatTime(ronde.begin)}</span>
       </label>
 
       {ronde.mogelijkheden.length === 0 ? (
-        <p className="text-sm text-muted">Er is in deze ronde niets voor jouw klas. Laat het je docent weten.</p>
+        <p className="text-sm text-muted">Niets voor jouw klas. Laat het je docent weten.</p>
       ) : (
         <Select
           id={id}
           value={gekozen?.id ?? ""}
-          disabled={bezig}
-          className={gekozen ? "border-success font-semibold" : ""}
+          className={`min-w-0 flex-1 ${gekozen ? "border-success font-semibold" : ""}`}
           onChange={(event) => {
             if (event.target.value) onKies(event.target.value);
           }}
@@ -922,17 +963,10 @@ export function RondeRij({
           {ronde.mogelijkheden.map((optie) => {
             const vol = optie.vrij <= 0 && !optie.gekozen;
             const naam = `${optie.naam}${optie.label ? ` · ${optie.label}` : ""}`;
-            const staat = optie.gekozen
-              ? ""
-              : optie.alGekozen
-                ? " (doe je al)"
-                : vol
-                  ? " (vol)"
-                  : ` (nog ${optie.vrij})`;
+            const staat = optie.gekozen ? "" : optie.alGekozen ? " (doe je al)" : vol ? " (vol)" : "";
             return (
               <option key={optie.id} value={optie.id} disabled={!optie.gekozen && (vol || optie.alGekozen)}>
                 {naam}
-                {optie.ruimte ? ` · ${optie.ruimte}` : ""}
                 {staat}
               </option>
             );
@@ -1002,7 +1036,7 @@ export function Bevestigingsblok({ bevestiging }: { bevestiging: NonNullable<Sta
       </p>
 
       <ul className="mt-2 divide-y divide-line-soft text-sm">
-        {bevestiging.rondes.map((ronde) => (
+        {bevestiging.rondes.filter((ronde) => !ronde.pauze).map((ronde) => (
           <li key={ronde.label} className="grid grid-cols-[6.5rem_1fr] gap-x-3 py-1.5 sm:grid-cols-[11.5rem_1fr]">
             <span className={`tabular-nums ${ronde.pauze ? "text-muted" : "font-semibold"}`}>
               {formatTime(ronde.begin)}–{formatTime(ronde.eind)}

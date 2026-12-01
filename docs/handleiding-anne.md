@@ -256,8 +256,14 @@ code, dan maakt hij er zelf een.
 Daarna deel je twee dingen met de school, en je kunt ze in één keer kopiëren met
 de knop **"Link en code kopiëren"**:
 
-1. De **inschrijflink** van de dag.
+1. De **inschrijflink** van de dag. Die is kort: de naam van de school en de
+   naam van de dag, bijvoorbeeld `mijn.skoolworkshop.nl/inschrijven/curio-effent-cultuurdag`.
+   Heeft dezelfde school al een dag met die naam, dan komt het jaartal erachter.
 2. De **toegangscode van de dag**, die voor iedere leerling hetzelfde is.
+
+De link komt niet in Google, en na de dag zelf werkt hij niet meer. Een oude,
+lange link die al verstuurd was, stuurt vanzelf door naar de korte. Trek je
+de link in, dan werken de oude links niet meer en komt er een nieuwe.
 
 Meer is er niet nodig. Een leerling vult de toegangscode in, kiest zijn klas en
 zoekt zijn eigen naam op. Persoonlijke codes per leerling worden niet meer
@@ -280,7 +286,8 @@ bovenaan in het beheer een waarschuwing.
 **Hoe het voor de leerling gaat.** Hij vult de toegangscode van de dag in,
 kiest zijn klas, typt zijn naam en vult zijn e-mailadres in. Dat adres is
 verplicht. Daarna kiest hij per ronde een workshop uit een keuzelijst, alles op
-één scherm. Een keuze staat meteen vast, zodat niemand anders zijn plek inpikt.
+één scherm. Pauzes staan er niet bij, daar valt niets te kiezen. Een keuze
+staat meteen vast, zodat niemand anders zijn plek inpikt.
 Heeft hij in elke ronde iets, dan drukt hij op **Bevestigen** en krijgt hij zijn
 planning per mail, in de huisstijl van Skool Workshop. Zolang de inschrijving
 open staat, kan hij nog wisselen. Staat de dag op schoolmail, dan vult hij geen
@@ -288,6 +295,14 @@ adres in: de bevestiging gaat dan naar zijn schoolmail.
 
 Het adres dat een leerling zelf intypt, wordt apart bewaard en geeft nergens
 toegang toe. Het verdwijnt samen met de rest als de bewaartermijn voorbij is.
+
+De mail komt van **Team Skool Workshop** en is ook zo ondertekend. Dat geldt
+voor alle automatische mails. Alleen de mail met de lijsten aan de school
+houdt de persoonlijke handtekening van Clinten.
+
+**Wie zit er in een klas?** Klik in het beheer bij Klassen op de naam van een
+klas. Je ziet dan in een pop-up alle leerlingen met wat ze per ronde hebben.
+Wie nog niets heeft gekozen, staat in het rood.
 
 Zo ziet de leerling het op zijn telefoon (voorbeeld met verzonnen gegevens):
 

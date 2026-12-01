@@ -7,7 +7,6 @@ import { publiekeInschrijvingAan } from "@/lib/env";
 import {
   controleerGedeeldeCode,
   getAanbod,
-  getBevestiging,
   getPubliekeDag,
   leesDeelnemer,
   maakKeuze,
@@ -318,17 +317,18 @@ export async function standAction(input: {
   // niemand meer iets wijzigen, ook niet wie het scherm nog open heeft staan.
   const poort = await dagAchterPoort(input.slug, input.toegang);
   if ("fout" in poort) return null;
-  const dag = poort.dag;
+  return aanbodVoor(poort.dag.id, input.deelnemerId, input.claim);
+}
 
-  const deelnemer = await leesDeelnemer({ dagId: dag.id, deelnemerId: input.deelnemerId, claim: input.claim });
+/**
+ * Alleen wat er te kiezen is. De planning voor het overzicht komt pas bij
+ * Bevestigen: dat scheelt bij elke keuze een rondgang naar de database.
+ */
+async function aanbodVoor(dagId: string, deelnemerId: string, claim: string): Promise<Stand | null> {
+  const deelnemer = await leesDeelnemer({ dagId, deelnemerId, claim });
   if (!deelnemer) return null;
-
-  const [aanbod, bevestiging] = await Promise.all([
-    getAanbod({ dagId: dag.id, deelnemerId: deelnemer.id, groepId: deelnemer.groepId }),
-    getBevestiging({ dagId: dag.id, deelnemerId: deelnemer.id }),
-  ]);
-
-  return { aanbod, bevestiging };
+  const aanbod = await getAanbod({ dagId, deelnemerId: deelnemer.id, groepId: deelnemer.groepId });
+  return { aanbod, bevestiging: null };
 }
 
 export async function kiesAction(input: {
@@ -350,8 +350,9 @@ export async function kiesAction(input: {
   });
 
   // Ook na een mislukte poging de stand teruggeven: als iemand je net voor
-  // was, moet je meteen zien dat die plek weg is.
-  const stand = await standAction(input);
+  // was, moet je meteen zien dat die plek weg is. Zonder tweede poortcontrole:
+  // die is hierboven net gedaan.
+  const stand = await aanbodVoor(dag.id, input.deelnemerId, input.claim);
   return uitkomst.ok ? { ok: true, stand } : { ok: false, fout: uitkomst.fout, stand };
 }
 
@@ -368,7 +369,10 @@ export async function bevestigInschrijvingAction(input: {
   deelnemerId: string;
   claim: string;
   email: string;
-}): Promise<{ ok: true; adres: string; mail: "verstuurd" | "al-verstuurd" | "uit" } | { ok: false; reden: string }> {
+}): Promise<
+  | { ok: true; adres: string; mail: "verstuurd" | "al-verstuurd" | "uit"; planning: Bevestiging }
+  | { ok: false; reden: string }
+> {
   const poort = await dagAchterPoort(input.slug, input.toegang);
   if ("fout" in poort) {
     return {

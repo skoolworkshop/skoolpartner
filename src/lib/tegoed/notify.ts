@@ -67,7 +67,7 @@ export async function notifyNewParkingRequest(
     const portaal = (process.env.NEXT_PUBLIC_SITE_URL ?? "").trim().replace(/\/+$/, "");
     await client.sendRaw(
       await huisstijlBericht({
-        van: `SkoolPartner <${mailbox}>`,
+        van: `Team Skool Workshop <${mailbox}>`,
         naar: [ontvanger],
         onderwerp,
         aanhefTekst: "Hoi team,",

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { maakMailHtml, metDomein, STANDAARD_HANDTEKENING } from "@/lib/inschrijving/handtekening";
+import {
+  handtekeningTekst,
+  maakMailHtml,
+  metDomein,
+  STANDAARD_HANDTEKENING,
+  TEAM_HANDTEKENING,
+} from "@/lib/inschrijving/handtekening";
 import { aanhef, voornaam } from "@/lib/mail/aanhef";
 
 /**
@@ -72,5 +78,36 @@ describe("de mail in huisstijl", () => {
   it("laat een onveilige knop weg in plaats van hem te tonen", () => {
     const zonder = maakMailHtml({ tekst: "Hoi,", naschrift: { tekst: "Klik", url: "javascript:alert(1)" } });
     expect(zonder).not.toContain("javascript:");
+  });
+});
+
+describe("van het team", () => {
+  const html = maakMailHtml({
+    tekst: "Hoi Fenna,\n\nDit zijn jouw workshops:",
+    handtekening: TEAM_HANDTEKENING,
+    tabel: [
+      { tijd: "09:15 tot 10:15", wat: "Workshop Hiphop · Aula" },
+      { tijd: "10:15 tot 10:30", wat: "Pauze", zacht: true },
+    ],
+    naTabel: "Veel plezier!",
+  });
+
+  it("is ondertekend door Team Skool Workshop, zonder functie", () => {
+    expect(html).toContain("Team Skool Workshop");
+    expect(html).not.toContain("Bedrijfsleider");
+    expect(handtekeningTekst(TEAM_HANDTEKENING)).not.toContain("Bedrijfsleider");
+    expect(handtekeningTekst(TEAM_HANDTEKENING)).toContain("Team Skool Workshop");
+  });
+
+  it("zet de planning in een tabel met de pauze één keer", () => {
+    expect(html).toContain(">09:15 tot 10:15</td>");
+    expect(html).toContain(">Workshop Hiphop · Aula</td>");
+    expect(html.match(/>Pauze</g)).toHaveLength(1);
+    expect(html.indexOf("Veel plezier!")).toBeGreaterThan(html.indexOf("Workshop Hiphop"));
+  });
+
+  it("laat tekst in de tabel geen HTML worden", () => {
+    const stiekem = maakMailHtml({ tekst: "Hoi,", tabel: [{ tijd: "<b>", wat: "<script>x</script>" }] });
+    expect(stiekem).not.toContain("<script>x</script>");
   });
 });

@@ -82,7 +82,7 @@ export async function requestRedemption(
       if (client) {
         const portaal = (process.env.NEXT_PUBLIC_SITE_URL ?? "").trim().replace(/\/+$/, "");
         await client.sendRaw(await huisstijlBericht({
-          van: `SkoolPartner <${serverEnv.google.mailbox}>`,
+          van: `Team Skool Workshop <${serverEnv.google.mailbox}>`,
           naar: [settings.support_email],
           onderwerp: `Nieuw inwisselverzoek van ${organization?.name ?? session.email}`,
           aanhefTekst: "Hoi team,",

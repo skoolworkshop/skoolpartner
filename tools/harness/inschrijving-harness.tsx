@@ -178,7 +178,16 @@ const detail: DagDetail = {
 };
 
 const extra: DagExtra = {
-  inschrijflink: "https://mijn.skoolworkshop.nl/inschrijven/cultuurdag-2027-05-31-a71f3c9d",
+  inschrijflink: "https://mijn.skoolworkshop.nl/inschrijven/scholengemeenschap-de-rotonde-cultuurdag",
+  perKlas: {
+    "1 HAVO": {
+      rondes: ["Workshopronde 1", "Workshopronde 2", "Workshopronde 3"],
+      leerlingen: [
+        { naam: "Anne-Marie de Jong", vrijgesteld: false, perRonde: ["Workshop Hiphop", "Workshop Vloggen", "Nog niet ingedeeld"] },
+        { naam: "Lissa van der Velde", vrijgesteld: false, perRonde: ["Workshop Ghetto Drums", "Workshop Vloggen", "Workshop Hiphop"] },
+      ],
+    },
+  },
   ontvanger: { naam: "Heleen Nijveld", email: "h.nijveld@voorbeeld.nl", bron: "dag" },
   ontbrekend: {
     nietIngedeeld: [

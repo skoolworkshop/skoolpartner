@@ -244,7 +244,7 @@ describe("bevestigen op een dag waar je je naam opzoekt", () => {
       claim: fenna.claim_token,
       email: " Fenna@Voorbeeld.test ",
     });
-    expect(uitkomst).toEqual({ ok: true, adres: "fenna@voorbeeld.test", mail: "verstuurd" });
+    expect(uitkomst).toMatchObject({ ok: true, adres: "fenna@voorbeeld.test", mail: "verstuurd" });
 
     const rij = await een<{ email: string | null; contact_email: string | null; claim_email: string | null; confirmation_sent_at: string | null }>(
       "select email, contact_email, claim_email, confirmation_sent_at from public.enrollment_participants where id = $1",
@@ -259,6 +259,13 @@ describe("bevestigen op een dag waar je je naam opzoekt", () => {
     expect(gedeeld.verstuurd).toHaveLength(1);
     const mail = leesMail(gedeeld.verstuurd[0]);
     expect(mail.kop).toContain("To: fenna@voorbeeld.test");
+    expect(mail.kop).toContain("From: Team Skool Workshop <boekingen@voorbeeld.test>");
+    // Ondertekend door het team, niet door een persoon.
+    expect(mail.html).toContain("Team Skool Workshop");
+    expect(mail.html).not.toContain("Clinten");
+    // De planning als tabel: tijd en workshop, zonder dubbele punt ertussen.
+    expect(mail.html).toContain(">09:15 tot 10:15</td>");
+    expect(mail.html).not.toContain("10:15):");
     expect(mail.html).toContain("Hoi Fenna,");
     expect(mail.html).toContain("Workshop Hiphop");
     expect(mail.html).toContain("https://mijn.skoolworkshop.nl/brand/skool-workshop-logo.png");
@@ -277,7 +284,7 @@ describe("bevestigen op een dag waar je je naam opzoekt", () => {
     };
     expect((await bevestigZelf(invoer)).ok).toBe(true);
     const tweede = await bevestigZelf(invoer);
-    expect(tweede).toEqual({ ok: true, adres: "daan@voorbeeld.test", mail: "al-verstuurd" });
+    expect(tweede).toMatchObject({ ok: true, adres: "daan@voorbeeld.test", mail: "al-verstuurd" });
     expect(gedeeld.verstuurd).toHaveLength(1);
   });
 
@@ -292,7 +299,7 @@ describe("bevestigen op een dag waar je je naam opzoekt", () => {
       claim: mila.claim_token,
       email: "mila@voorbeeld.test",
     });
-    expect(uitkomst).toEqual({ ok: true, adres: "mila@voorbeeld.test", mail: "uit" });
+    expect(uitkomst).toMatchObject({ ok: true, adres: "mila@voorbeeld.test", mail: "uit" });
     expect(gedeeld.verstuurd).toHaveLength(0);
   });
 });

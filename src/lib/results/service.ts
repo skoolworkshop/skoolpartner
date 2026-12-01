@@ -425,7 +425,7 @@ export async function publishResult(params: {
     if (!client) throw new Error("Gmail is nog niet geautoriseerd");
 
     const raw = await huisstijlBericht({
-      van: `Skool Workshop <${serverEnv.google.mailbox}>`,
+      van: `Team Skool Workshop <${serverEnv.google.mailbox}>`,
       naar: [contactEmail],
       onderwerp: settings.results_email_subject,
       naam: contactName,

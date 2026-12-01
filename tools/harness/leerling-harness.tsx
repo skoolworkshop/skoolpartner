@@ -233,7 +233,7 @@ function Pagina({ id, children }: { id: string; children: React.ReactNode }) {
   return (
     <div id={id} data-stap className="min-h-dvh bg-surface-2">
       <header className="bg-ink">
-        <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex w-full max-w-xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="../public/brand/skool-workshop-logo-wit.png" alt="Skool Workshop" style={{ height: 26 }} />
           <span className="font-display text-xs font-semibold uppercase tracking-[0.16em] text-accent">
@@ -242,13 +242,10 @@ function Pagina({ id, children }: { id: string; children: React.ReactNode }) {
         </div>
         <div className="h-1 bg-accent" />
       </header>
-      <main className="mx-auto w-full max-w-2xl px-4 py-4 sm:px-6 sm:py-6">
-        <div className="mb-4">
-          <p className="font-display text-xs font-semibold uppercase tracking-[0.12em] text-accent-strong">
-            Scholengemeenschap De Rotonde
-          </p>
-          <h1 className="text-[26px] leading-tight sm:text-[30px]">Cultuurdag</h1>
-          <p className="text-sm text-muted">31 mei 2027 · Breda</p>
+      <main className="mx-auto w-full max-w-xl px-4 py-4 sm:px-6 sm:py-6">
+        <div className="mb-3">
+          <h1 className="text-[24px] leading-tight sm:text-[28px]">Cultuurdag</h1>
+          <p className="text-sm text-muted">Scholengemeenschap De Rotonde · 31 mei 2027 · Breda</p>
         </div>
         {children}
       </main>

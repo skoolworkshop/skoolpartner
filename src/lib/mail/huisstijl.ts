@@ -4,7 +4,9 @@ import {
   handtekeningTekst,
   maakMailHtml,
   metDomein,
-  STANDAARD_HANDTEKENING,
+  TEAM_HANDTEKENING,
+  type Handtekening,
+  type MailTabelRegel,
 } from "@/lib/inschrijving/handtekening";
 import { maakBericht, type Bijlage } from "@/lib/inschrijving/mail";
 import { resolveSiteUrl } from "@/lib/site-url";
@@ -39,16 +41,28 @@ export async function huisstijlBericht(params: {
   knop?: { tekst: string; url: string } | null;
   reden?: string | null;
   bijlagen?: Bijlage[];
+  /** Een tabel na de tekst, zoals de planning. */
+  tabel?: MailTabelRegel[] | null;
+  /** Tekst na de tabel. */
+  naTabel?: string | null;
+  /** Standaard het team. Alleen een persoonlijke mail heeft een eigen handtekening. */
+  handtekening?: Handtekening;
 }): Promise<string> {
-  const handtekening = metDomein(STANDAARD_HANDTEKENING, await resolveSiteUrl());
+  const handtekening = metDomein(params.handtekening ?? TEAM_HANDTEKENING, await resolveSiteUrl());
   const kern = [params.aanhefTekst ?? aanhef(params.naam), "", params.tekst.trim()].join("\n");
 
   const platteTekst = [
     kern,
+    ...(params.tabel && params.tabel.length > 0
+      ? ["", ...params.tabel.map((regel) => `${regel.tijd}   ${regel.wat}`)]
+      : []),
+    ...(params.naTabel?.trim() ? ["", params.naTabel.trim()] : []),
     ...(params.knop ? ["", `${params.knop.tekst}: ${params.knop.url}`] : []),
     "",
-    handtekeningTekst(),
-  ].join("\n");
+    handtekeningTekst(params.handtekening ?? TEAM_HANDTEKENING),
+  ]
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n");
 
   return maakBericht({
     van: params.van,
@@ -62,6 +76,8 @@ export async function huisstijlBericht(params: {
       handtekening,
       naschrift: params.knop ?? null,
       reden: params.reden ?? null,
+      tabel: params.tabel ?? null,
+      naTabel: params.naTabel ?? null,
     }),
     bijlagen: params.bijlagen,
   });

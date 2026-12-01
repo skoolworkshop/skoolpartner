@@ -22,6 +22,13 @@
  *   plaats van dat er iets plausibels wordt ingevuld.
  */
 
+/** Eén regel in een tabel in de mail. Zacht is grijs, bijvoorbeeld een pauze. */
+export interface MailTabelRegel {
+  tijd: string;
+  wat: string;
+  zacht?: boolean;
+}
+
 export interface SocialLink {
   label: string;
   url: string;
@@ -79,6 +86,16 @@ export const STANDAARD_HANDTEKENING: Handtekening = {
     { label: "Instagram", url: "https://www.instagram.com/skoolworkshop/" },
     { label: "WhatsApp", url: "https://wa.me/31850653923" },
   ],
+};
+
+/**
+ * De handtekening voor automatische mails: van het team, niet van één
+ * persoon. Dezelfde contactgegevens, zonder naam en functie.
+ */
+export const TEAM_HANDTEKENING: Handtekening = {
+  ...STANDAARD_HANDTEKENING,
+  naam: "Team Skool Workshop",
+  functie: "",
 };
 
 const ORANJE = "#F39200";
@@ -196,10 +213,14 @@ export function maakHandtekening(
       <table role="presentation" cellpadding="0" cellspacing="0" border="0">
         <tr>
           <td valign="top" style="padding:0 24px 0 0;">
-            <div style="font:bold 17px/22px ${LETTERS};color:${INKT};">${veilig(gegevens.naam)}</div>
+            <div style="font:bold 17px/22px ${LETTERS};color:${INKT};">${veilig(gegevens.naam)}</div>${
+              gegevens.functie
+                ? `
             <div style="font:14px/20px ${LETTERS};color:${INKT};">${veilig(gegevens.functie)} | ${veilig(
               gegevens.bedrijf,
-            )}</div>
+            )}</div>`
+                : ""
+            }
           </td>
           <td valign="top" style="border-left:2px solid ${ORANJE};padding:0 0 0 24px;">
             <table role="presentation" cellpadding="0" cellspacing="0" border="0">${contactRegels}
@@ -259,7 +280,7 @@ export function handtekeningTekst(gegevens: Handtekening = STANDAARD_HANDTEKENIN
     "Met vriendelijke groet,",
     "",
     gegevens.naam,
-    `${gegevens.functie} | ${gegevens.bedrijf}`,
+    gegevens.functie ? `${gegevens.functie} | ${gegevens.bedrijf}` : "",
     gegevens.telefoon,
     gegevens.email,
     gegevens.websiteLabel,
@@ -291,10 +312,45 @@ export function maakMailHtml(params: {
   naschrift?: { tekst: string; url: string } | null;
   /** Een korte regel onderaan: waarom iemand deze mail krijgt. */
   reden?: string | null;
+  /** Een tabel na de tekst, bijvoorbeeld de planning: tijd links, wat rechts. */
+  tabel?: MailTabelRegel[] | null;
+  /** Tekst na de tabel. */
+  naTabel?: string | null;
 }): string {
   const gegevens = params.handtekening ?? STANDAARD_HANDTEKENING;
 
   const alineas = params.tekst
+    .split(/\n\s*\n/)
+    .map((stuk) => stuk.trim())
+    .filter(Boolean)
+    .map(
+      (stuk) =>
+        `<p style="margin:0 0 14px 0;font:15px/23px ${LETTERS};color:${INKT};">${veilig(stuk).replace(
+          /\n/g,
+          "<br />",
+        )}</p>`,
+    )
+    .join("\n              ");
+
+  const tabel =
+    params.tabel && params.tabel.length > 0
+      ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 16px 0;border-collapse:collapse;">
+                ${params.tabel
+                  .map(
+                    (regel) => `<tr>
+                  <td valign="top" width="130" style="width:130px;padding:8px 14px 8px 0;border-bottom:1px solid ${LIJN};font:${
+                    regel.zacht ? "" : "bold "
+                  }14px/20px ${LETTERS};color:${regel.zacht ? GRIJS : INKT};white-space:nowrap;">${veilig(regel.tijd)}</td>
+                  <td valign="top" style="padding:8px 0;border-bottom:1px solid ${LIJN};font:14px/20px ${LETTERS};color:${
+                    regel.zacht ? GRIJS : INKT
+                  };">${veilig(regel.wat)}</td>
+                </tr>`,
+                  )
+                  .join("")}
+              </table>`
+      : "";
+
+  const naTabel = (params.naTabel ?? "")
     .split(/\n\s*\n/)
     .map((stuk) => stuk.trim())
     .filter(Boolean)
@@ -363,6 +419,8 @@ export function maakMailHtml(params: {
           <tr>
             <td style="padding:16px 28px 24px 28px;">
               ${alineas}
+              ${tabel}
+              ${naTabel}
               ${knop}
               ${maakHandtekening(gegevens, { logoRij: false })}
             </td>

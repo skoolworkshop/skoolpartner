@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 
 import { ActionForm } from "@/components/admin/action-form";
 import { AfrondenBlok } from "@/components/admin/afronden-blok";
+import { KlasPopup, type KlasInhoud } from "@/components/admin/klas-popup";
 import { BevestigForm } from "@/components/admin/bevestig-form";
 import { DeelnemerZoeken } from "@/components/admin/deelnemer-zoeken";
 import { Inschrijflink } from "@/components/admin/inschrijflink";
@@ -99,6 +100,8 @@ export interface DagExtra {
   ontvanger: { naam: string; email: string; bron: "dag" | "organisatie" | "geen" };
   toegangen: ToegangRegel[];
   verzendingen: { id: string; to_email: string; to_name: string | null; formats: string[]; sent_at: string }[];
+  /** Per klas wie erin zit en wat ze gekozen hebben, voor de pop-up. */
+  perKlas: Record<string, KlasInhoud>;
 }
 
 export function DagScherm({ detail, extra }: { detail: DagDetail; extra: DagExtra }) {
@@ -447,7 +450,11 @@ export function DagScherm({ detail, extra }: { detail: DagDetail; extra: DagExtr
               <ul className="divide-y divide-line-soft">
                 {groepen.map((groep) => (
                   <li key={groep.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
-                    <span className="font-semibold">{groep.naam}</span>
+                    <KlasPopup
+                      naam={groep.naam}
+                      aantal={aantalMet(groep.aantal, taal.deelnemer, taal.deelnemers)}
+                      inhoud={extra.perKlas[groep.naam] ?? null}
+                    />
                     <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-sm text-muted">
                       <span className="whitespace-nowrap">
                         {aantalMet(groep.aantal, taal.deelnemer, taal.deelnemers)}

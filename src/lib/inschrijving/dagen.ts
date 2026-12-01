@@ -1,7 +1,5 @@
 import "server-only";
 
-import { randomBytes } from "node:crypto";
-
 import { recordAudit } from "@/lib/audit";
 import { woorden } from "@/lib/inschrijving/regels";
 import {
@@ -12,6 +10,7 @@ import {
   type Waarschuwing,
 } from "@/lib/inschrijving/rooster";
 import { staatErAl } from "@/lib/inschrijving/catalogus";
+import { vrijeLink } from "@/lib/inschrijving/korte-link";
 import { standaardBewaardatum } from "@/lib/inschrijving/bewaartermijn";
 import { toonCode } from "@/lib/inschrijving/codes";
 import { controleerTijden, type RoosterRegel } from "@/lib/inschrijving/rondes";
@@ -49,23 +48,17 @@ import type {
  */
 
 /**
- * De openbare sleutel van een dag.
- *
- * Naam en datum erin, zodat je in een mailbox nog ziet waar een link over
- * ging, plus acht willekeurige tekens. Die staart is het punt: zonder die
- * tekens zou je met een gok bij de dag van een andere school komen.
+ * Alle links die al in gebruik zijn of ooit waren: de huidige, de vorige die
+ * nog doorsturen, en de ingetrokken. Een nieuwe link mag geen van deze zijn.
  */
-export function maakSlug(naam: string, datum: string): string {
-  const basis = `${naam} ${datum}`
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 48)
-    .replace(/-+$/g, "");
-  const staart = randomBytes(4).toString("hex");
-  return basis ? `${basis}-${staart}` : `inschrijving-${staart}`;
+async function bezetteLinks(supabase: ReturnType<typeof createServiceSupabase>): Promise<string[]> {
+  const { data } = await supabase
+    .from("enrollment_events")
+    .select("slug, old_slugs, revoked_slugs")
+    .limit(20000);
+  return ((data ?? []) as { slug: string; old_slugs?: string[] | null; revoked_slugs?: string[] | null }[]).flatMap(
+    (rij) => [rij.slug, ...(rij.old_slugs ?? []), ...(rij.revoked_slugs ?? [])],
+  );
 }
 
 export type Uitkomst =
@@ -358,10 +351,18 @@ export async function maakDag(params: {
 
   const { data: organisatie } = await supabase
     .from("organizations")
-    .select("id")
+    .select("id, name")
     .eq("id", params.organisatieId)
     .maybeSingle();
   if (!organisatie) return { ok: false, fout: "Kies een organisatie." };
+
+  // De korte link: school en dag, bijvoorbeeld curio-effent-cultuurdag.
+  const slug = vrijeLink({
+    school: (organisatie as { name?: string | null }).name ?? "",
+    dag: naam,
+    datum: params.datum,
+    bezet: await bezetteLinks(supabase),
+  });
 
   const { data, error } = await supabase
     .from("enrollment_events")
@@ -372,7 +373,7 @@ export async function maakDag(params: {
       location: params.locatie?.trim() || null,
       audience: params.audience,
       status: "concept",
-      slug: maakSlug(naam, params.datum),
+      slug,
       // De gedeelde toegangscode staat er meteen bij. Zo kan hij niet vergeten
       // worden, en kan de school hem alvast doorgeven met de link.
       shared_code: maakGedeeldeCode(),
@@ -511,7 +512,7 @@ export async function nieuweLink(params: { dagId: string; bevestigd?: boolean })
 
   const { data: dag } = await supabase
     .from("enrollment_events")
-    .select("id, name, event_date, status")
+    .select("id, name, event_date, status, slug, old_slugs, revoked_slugs, organizations ( name )")
     .eq("id", params.dagId)
     .maybeSingle();
 
@@ -528,9 +529,27 @@ export async function nieuweLink(params: { dagId: string; bevestigd?: boolean })
     };
   }
 
+  // Intrekken betekent: de huidige link en alle vorige werken niet meer, ook
+  // niet als doorverwijzing. Ze worden ook nooit opnieuw uitgegeven.
+  const rij = dag as unknown as {
+    name: string;
+    event_date: string;
+    slug: string;
+    old_slugs?: string[] | null;
+    revoked_slugs?: string[] | null;
+    organizations: { name: string } | null;
+  };
+  const ingetrokken = [...(rij.revoked_slugs ?? []), rij.slug, ...(rij.old_slugs ?? [])];
+  const nieuw = vrijeLink({
+    school: rij.organizations?.name ?? "",
+    dag: rij.name,
+    datum: rij.event_date,
+    bezet: [...(await bezetteLinks(supabase)), ...ingetrokken],
+  });
+
   const { error } = await supabase
     .from("enrollment_events")
-    .update({ slug: maakSlug(dag.name, dag.event_date) })
+    .update({ slug: nieuw, old_slugs: [], revoked_slugs: ingetrokken })
     .eq("id", params.dagId);
 
   return error

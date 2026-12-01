@@ -3,7 +3,13 @@ import "server-only";
 import { integrationMode } from "@/lib/env";
 import { GmailClient } from "@/lib/integrations/gmail/client";
 import { bevestigingsBericht } from "@/lib/inschrijving/bevestigingen";
-import { getAanbod, getBevestiging, leesDeelnemer, type AanbodRonde } from "@/lib/inschrijving/publiek";
+import {
+  getAanbod,
+  getBevestiging,
+  leesDeelnemer,
+  type AanbodRonde,
+  type Bevestiging,
+} from "@/lib/inschrijving/publiek";
 import { maskeer, type Toegangswijze } from "@/lib/inschrijving/toegang";
 import { createServiceSupabase } from "@/lib/supabase/server";
 
@@ -47,7 +53,7 @@ export function rondesZonderKeuze(aanbod: AanbodRonde[]): number {
 }
 
 export type ZelfBevestigUitkomst =
-  | { ok: true; adres: string; mail: "verstuurd" | "al-verstuurd" | "uit" }
+  | { ok: true; adres: string; mail: "verstuurd" | "al-verstuurd" | "uit"; planning: Bevestiging }
   | { ok: false; reden: "onbekend" | "adres" | "niet-klaar" | "mislukt" };
 
 export async function bevestigZelf(params: {
@@ -110,23 +116,23 @@ export async function bevestigZelf(params: {
   const tonen = params.toegangswijze === "schoolmail" ? maskeer(naar) : naar;
 
   const laatst = huidig.confirmation_sent_at ? new Date(huidig.confirmation_sent_at).getTime() : 0;
-  if (Date.now() - laatst < WACHTTIJD_MS) return { ok: true, adres: tonen, mail: "al-verstuurd" };
+  if (Date.now() - laatst < WACHTTIJD_MS) return { ok: true, adres: tonen, mail: "al-verstuurd", planning: bevestiging };
 
   if (integrationMode("gmail") !== "live") {
     if (process.env.NODE_ENV !== "production") {
       console.info(`[inschrijving] bevestiging (testmodus) voor ${deelnemer.naam} naar ${naar}`);
     }
-    return { ok: true, adres: tonen, mail: "uit" };
+    return { ok: true, adres: tonen, mail: "uit", planning: bevestiging };
   }
 
   try {
     const client = await GmailClient.create();
-    if (!client) return { ok: true, adres: tonen, mail: "uit" };
+    if (!client) return { ok: true, adres: tonen, mail: "uit", planning: bevestiging };
     await client.sendRaw(await bevestigingsBericht(bevestiging, naar));
   } catch (fout) {
     console.error("[inschrijving] bevestigingsmail mislukt", fout);
     // De inschrijving zelf staat. Alleen de mail is niet weg.
-    return { ok: true, adres: tonen, mail: "uit" };
+    return { ok: true, adres: tonen, mail: "uit", planning: bevestiging };
   }
 
   await supabase
@@ -134,5 +140,5 @@ export async function bevestigZelf(params: {
     .update({ confirmation_sent_at: new Date().toISOString() })
     .eq("id", deelnemer.id);
 
-  return { ok: true, adres: tonen, mail: "verstuurd" };
+  return { ok: true, adres: tonen, mail: "verstuurd", planning: bevestiging };
 }

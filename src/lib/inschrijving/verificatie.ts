@@ -4,7 +4,7 @@ import { integrationMode, serverEnv } from "@/lib/env";
 import { formatShortDate } from "@/lib/format";
 import { GmailClient } from "@/lib/integrations/gmail/client";
 import { maakBericht } from "@/lib/inschrijving/mail";
-import { maakMailHtml, metDomein, STANDAARD_HANDTEKENING } from "@/lib/inschrijving/handtekening";
+import { maakMailHtml, metDomein, TEAM_HANDTEKENING } from "@/lib/inschrijving/handtekening";
 import { resolveSiteUrl } from "@/lib/site-url";
 import {
   beoordeelVerificatie,
@@ -154,13 +154,13 @@ export async function stuurVerificatie(params: {
   try {
     await client.sendRaw(
       maakBericht({
-        van: `Skool Workshop <${serverEnv.google.mailbox}>`,
+        van: `Team Skool Workshop <${serverEnv.google.mailbox}>`,
         naar: [deelnemer.email],
         onderwerp: `Je code: ${code}`,
         tekst,
         html: maakMailHtml({
           tekst,
-          handtekening: metDomein(STANDAARD_HANDTEKENING, await resolveSiteUrl()),
+          handtekening: metDomein(TEAM_HANDTEKENING, await resolveSiteUrl()),
         }),
       }),
     );
