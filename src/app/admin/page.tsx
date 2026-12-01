@@ -81,12 +81,6 @@ export default async function AdminHome() {
           urgent
         />
         <Tile
-          label="Facturen zonder koppeling"
-          value={overview.invoicesNeedingReview}
-          href="/admin/facturen?filter=review"
-          urgent
-        />
-        <Tile
           label="Open CJP-aanvragen"
           value={overview.openCjpRequests}
           href="/admin/cjp-tegoed"
@@ -100,12 +94,6 @@ export default async function AdminHome() {
         <Tile label="Organisaties" value={overview.organizations} href="/admin/organisaties" />
         <Tile label="Gebruikers" value={overview.users} href="/admin/gebruikers" />
         <Tile label="Boekingen" value={overview.bookings} href="/admin/boekingen" />
-        <Tile label="Facturen" value={overview.invoices} href="/admin/facturen" />
-        <Tile
-          label="Openstaand bedrag"
-          value={formatEuroCents(overview.unpaidCents)}
-          href="/admin/facturen?filter=unpaid"
-        />
         <Tile
           label="Geparkeerd CJP-tegoed"
           value={formatEuroCents(overview.cjpCreditCents)}

@@ -14,7 +14,6 @@ export async function getAdminOverview() {
     reviewQueue,
     pendingMembers,
     openRedemptions,
-    invoicesNeedingReview,
     bookingsNeedingReview,
     organizations,
     users,
@@ -31,32 +30,19 @@ export async function getAdminOverview() {
       .from("redemption_requests")
       .select("id", { count: "exact", head: true })
       .in("status", ["requested", "approved"]),
-    supabase.from("invoices").select("id", { count: "exact", head: true }).eq("needs_review", true),
     supabase.from("bookings").select("id", { count: "exact", head: true }).eq("needs_review", true),
     supabase.from("organizations").select("id", { count: "exact", head: true }).eq("status", "active"),
     supabase.from("profiles").select("id", { count: "exact", head: true }),
   ]);
 
   // Tweede ronde: de totalen die de beheerder in één oogopslag wil zien.
-  const [bookings, invoices, threadsNeedingReview, unpaid, cjpRequests, cjpBalances] = await Promise.all([
+  // Facturen staan niet in het beheer: die ziet alleen de klant, in zijn eigen portaal.
+  const [bookings, threadsNeedingReview, cjpRequests, cjpBalances] = await Promise.all([
     supabase.from("bookings").select("id", { count: "exact", head: true }),
-    // Alleen facturen van een school die meedoet. Een factuur zonder locatie
-    // hoort niet in de totalen thuis: die staat er alleen om nagekeken te
-    // worden, en telt mee bij "ter controle".
-    supabase
-      .from("invoices")
-      .select("id", { count: "exact", head: true })
-      .not("organization_id", "is", null),
     supabase
       .from("message_threads")
       .select("id", { count: "exact", head: true })
       .eq("visibility", "needs_review"),
-    supabase
-      .from("invoices")
-      .select("total_unpaid_cents")
-      .eq("fully_paid", false)
-      .not("organization_id", "is", null)
-      .limit(1000),
     supabase
       .from("cjp_parking_requests")
       .select("id", { count: "exact", head: true })
@@ -65,21 +51,17 @@ export async function getAdminOverview() {
     supabase.from("cjp_credit_balances").select("available_cents").gt("available_cents", 0).limit(1000),
   ]);
 
-  const unpaidRows = (unpaid.data ?? []) as { total_unpaid_cents: number }[];
   const creditRows = (cjpBalances.data ?? []) as { available_cents: number }[];
 
   return {
     reviewQueue: reviewQueue.count ?? 0,
     pendingMembers: pendingMembers.count ?? 0,
     openRedemptions: openRedemptions.count ?? 0,
-    invoicesNeedingReview: invoicesNeedingReview.count ?? 0,
     bookingsNeedingReview: bookingsNeedingReview.count ?? 0,
     organizations: organizations.count ?? 0,
     users: users.count ?? 0,
     bookings: bookings.count ?? 0,
-    invoices: invoices.count ?? 0,
     threadsNeedingReview: threadsNeedingReview.count ?? 0,
-    unpaidCents: unpaidRows.reduce((sum, row) => sum + (row.total_unpaid_cents ?? 0), 0),
     openCjpRequests: cjpRequests.count ?? 0,
     cjpCreditCents: creditRows.reduce((sum, row) => sum + (row.available_cents ?? 0), 0),
   };
@@ -226,29 +208,6 @@ export async function listBookings(filter?: "review" | "all") {
     .order("scheduled_date", { ascending: false })
     .limit(150);
   if (filter === "review") request = request.eq("needs_review", true);
-  const { data } = await request;
-  return data ?? [];
-}
-
-/**
- * Alle facturen van alle organisaties. De beheerder moet hier hetzelfde zien
- * als de klant in zijn eigen portaal, plus de facturen die nog aan geen enkele
- * organisatie gekoppeld zijn.
- */
-export async function listInvoices(options?: { filter?: "review" | "unpaid" | "all"; query?: string }) {
-  const supabase = createServiceSupabase();
-  let request = supabase
-    .from("invoices")
-    .select("*, organizations(name)")
-    .order("invoice_date", { ascending: false, nullsFirst: false })
-    .limit(200);
-
-  if (options?.filter === "review") request = request.eq("needs_review", true);
-  if (options?.filter === "unpaid") request = request.eq("fully_paid", false);
-
-  const term = options?.query?.trim();
-  if (term && term.length >= 2) request = request.ilike("invoice_number", `%${term}%`);
-
   const { data } = await request;
   return data ?? [];
 }

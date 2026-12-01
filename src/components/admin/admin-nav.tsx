@@ -38,7 +38,6 @@ const groepen: Groep[] = [
     items: [
       { href: "/admin", label: "Dashboard", exact: true },
       { href: "/admin/boekingen", label: "Boekingen" },
-      { href: "/admin/facturen", label: "Facturen" },
       { href: "/admin/resultaten", label: "Resultaten" },
     ],
   },

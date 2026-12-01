@@ -78,10 +78,10 @@ Na het koppelen: **Integraties → Moneybird → Nu synchroniseren**.
 
 ### Hoe je ziet dat het klopt
 
-Op het dashboard staat **Facturen zonder koppeling**. Dat getal hoort nul te
-zijn en te blijven. Een factuur die niet bij precies één locatie hoort, komt
-niet binnen. Onder Integraties zie je bij de laatste synchronisatie hoeveel
-facturen zijn overgeslagen en waarom.
+Facturen staan niet in het beheer. Een klant ziet in zijn eigen portaal onder
+**Facturen** alleen de facturen van zijn eigen organisatie. Een factuur die niet
+bij precies één locatie hoort, komt niet binnen. Onder Integraties zie je bij de
+laatste synchronisatie hoeveel facturen zijn overgeslagen en waarom.
 
 ---
 
