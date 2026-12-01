@@ -70,7 +70,7 @@ function ActieRegel({ actie }: { actie: Actie }) {
   );
 }
 
-/** Een totaal onderaan, met een icoon in een oranje rondje. */
+/** Een totaal onderaan: wit icoon in een oranje rondje, zwart bij aanwijzen. */
 function Totaal({
   label,
   waarde,
@@ -87,7 +87,7 @@ function Totaal({
       href={href}
       className="group flex items-center gap-4 rounded-card border border-line-soft bg-white p-5 shadow-card transition hover:-translate-y-0.5 hover:border-accent hover:shadow-raise motion-reduce:transform-none motion-reduce:transition-none"
     >
-      <span className="grid size-11 shrink-0 place-items-center rounded-pill bg-ink text-accent transition-colors group-hover:bg-accent group-hover:text-ink">
+      <span className="grid size-11 shrink-0 place-items-center rounded-pill bg-accent text-white transition-colors group-hover:bg-ink motion-reduce:transition-none">
         <Icon aria-hidden className="size-5" />
       </span>
       <span className="min-w-0">
