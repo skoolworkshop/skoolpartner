@@ -632,9 +632,11 @@ export async function maakToegangAction(_prev: AdminState, formData: FormData): 
   const sessie = await requireAdmin();
   const dagId = tekst(formData, "event_id");
 
+  const email = tekst(formData, "email");
   const uitkomst = await maakToegang({
     dagId,
     label: tekst(formData, "label"),
+    email,
     dagenGeldig: getal(formData, "dagen", 30),
     doorId: sessie.userId,
   });
@@ -642,9 +644,13 @@ export async function maakToegangAction(_prev: AdminState, formData: FormData): 
   if (!uitkomst.ok) return { status: "error", message: uitkomst.fout };
 
   verversDag(dagId);
+  const mail =
+    uitkomst.mail === "verstuurd"
+      ? `Gemaild naar ${email.trim().toLowerCase()}.`
+      : "De mail kon niet verstuurd worden; geef link en code zelf door.";
   return {
     status: "ok",
-    message: `Link: /indeling/${uitkomst.token} · Code: ${uitkomst.code} — noteer deze nu, hij is hierna niet meer op te vragen.`,
+    message: `${mail} Link: ${uitkomst.link} · Code: ${uitkomst.code}. De code is hierna niet meer op te vragen.`,
   };
 }
 

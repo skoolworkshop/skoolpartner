@@ -97,6 +97,19 @@
     max-width: 100%;
   }
 
+  /*
+    Alles wat je kunt aanklikken krijgt een handje. Tailwind zet dat bij
+    knoppen niet meer vanzelf, en dan lijkt een knop gewone tekst.
+  */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary,
+  select:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) {
+    cursor: pointer;
+  }
+
   h1,
   h2,
   h3,

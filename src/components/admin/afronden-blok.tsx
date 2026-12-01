@@ -40,7 +40,10 @@ export function AfrondenBlok({
   bevestigIndeling,
   bekijkMail,
   verstuurLijsten,
+  ontbrekend,
 }: {
+  /** Wat er nog niet klopt. Staat in dezelfde kaart als het indelen. */
+  ontbrekend?: React.ReactNode;
   dagId: string;
   contactNaam: string;
   contactEmail: string;
@@ -79,10 +82,11 @@ export function AfrondenBlok({
       --------------------------------------------------------------- */}
       <Card>
         <CardHeader
-          title="Overige deelnemers indelen"
-          description="Iedereen die nog een ronde open heeft staan, krijgt een plek. Bestaande keuzes blijven staan."
+          title="Wat er nog niet klopt"
+          description="Wie nog een ronde mist, kun je hier automatisch indelen. Bestaande keuzes blijven staan."
         />
         <CardBody className="space-y-4">
+          {ontbrekend}
           {voorstel === null ? (
             <Button
               type="button"

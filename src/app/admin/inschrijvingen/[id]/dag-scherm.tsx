@@ -550,9 +550,8 @@ export function DagScherm({ detail, extra, tab = "overzicht" }: { detail: DagDet
         {/* ===================== Afronden ===================== */}
         {tab === "afronden" ? (
           <>
-            <OntbrekendKaart ontbrekend={extra.ontbrekend} taal={taal} />
-
             <AfrondenBlok
+              ontbrekend={<OntbrekendInhoud ontbrekend={extra.ontbrekend} taal={taal} />}
               dagId={dag.id}
               contactNaam={extra.ontvanger.naam || (dag.contact_name ?? "")}
               contactEmail={extra.ontvanger.email}
@@ -564,17 +563,20 @@ export function DagScherm({ detail, extra, tab = "overzicht" }: { detail: DagDet
             />
 
             <Card>
-              <CardHeader title="Lijsten downloaden" />
+              <CardHeader
+                title="Lijsten bekijken"
+                description="Opent als PDF. Daar kun je hem downloaden of printen."
+              />
               <CardBody className="flex flex-wrap gap-2">
                 {[
-                  { soort: "klassen-xlsx", label: "Klassenlijsten (Excel)" },
-                  { soort: "workshops-xlsx", label: "Workshoplijsten (Excel)" },
-                  { soort: "klassen-pdf", label: "Klassenlijsten (PDF)" },
-                  { soort: "workshops-pdf", label: "Workshoplijsten (PDF)" },
+                  { soort: "klassen-pdf", label: "Klassenlijsten" },
+                  { soort: "workshops-pdf", label: "Workshoplijsten" },
                 ].map((knop) => (
                   <a
                     key={knop.soort}
-                    href={`/admin/inschrijvingen/${dag.id}/bestand/${knop.soort}`}
+                    href={`/admin/inschrijvingen/${dag.id}/bestand/${knop.soort}?bekijk=1`}
+                    target="_blank"
+                    rel="noopener"
                     className="inline-flex min-h-9 items-center rounded-pill border border-line bg-white px-3.5 text-sm font-semibold text-ink hover:bg-surface-2"
                   >
                     {knop.label}
@@ -607,7 +609,7 @@ export function DagScherm({ detail, extra, tab = "overzicht" }: { detail: DagDet
             <Card>
               <CardHeader
                 title="Online inzage voor de school"
-                description="Voor een school zonder account in het klantportaal."
+                description="Voor een school zonder account in het klantportaal. Krijgt een korte link en een inlogcode per mail."
               />
               {extra.toegangen.length > 0 ? (
                 <ul className="divide-y divide-line-soft">
@@ -637,23 +639,32 @@ export function DagScherm({ detail, extra, tab = "overzicht" }: { detail: DagDet
                   })}
                 </ul>
               ) : null}
-              <Klap titel="Toegang aanmaken" open={extra.toegangen.length === 0}>
-                <ActionForm action={maakToegangAction} submitLabel="Toegang aanmaken" inline>
+              <Klap titel="Toegang aanmaken en mailen" open={extra.toegangen.length === 0}>
+                <ActionForm action={maakToegangAction} submitLabel="Aanmaken en mailen">
                   <input type="hidden" name="event_id" value={dag.id} />
-                  <Field label="Voor wie" htmlFor="toegang_label" required>
-                    <Input id="toegang_label" name="label" defaultValue={dag.contact_name ?? ""} placeholder="Heleen" />
-                  </Field>
-                  <Field label="Dagen geldig" htmlFor="toegang_dagen" required>
-                    <Input
-                      id="toegang_dagen"
-                      name="dagen"
-                      type="number"
-                      min={1}
-                      max={180}
-                      defaultValue={30}
-                      className="w-24"
-                    />
-                  </Field>
+                  <div className="grid gap-3 sm:grid-cols-[1fr_1.4fr_7rem]">
+                    <Field label="Naam" htmlFor="toegang_label" required>
+                      <Input
+                        id="toegang_label"
+                        name="label"
+                        defaultValue={dag.contact_name ?? ""}
+                        placeholder="Heleen"
+                      />
+                    </Field>
+                    <Field label="E-mailadres" htmlFor="toegang_email" required>
+                      <Input
+                        id="toegang_email"
+                        name="email"
+                        type="email"
+                        defaultValue={dag.contact_email ?? extra.ontvanger.email ?? ""}
+                        placeholder="naam@school.nl"
+                        required
+                      />
+                    </Field>
+                    <Field label="Dagen geldig" htmlFor="toegang_dagen" required>
+                      <Input id="toegang_dagen" name="dagen" type="number" min={1} max={180} defaultValue={30} />
+                    </Field>
+                  </div>
                 </ActionForm>
               </Klap>
             </Card>
@@ -748,66 +759,75 @@ export function DagScherm({ detail, extra, tab = "overzicht" }: { detail: DagDet
 
 /** Wat er nog niet klopt. Staat bij Overzicht en bij Afronden. */
 function OntbrekendKaart({ ontbrekend, taal }: { ontbrekend: Ontbrekend; taal: ReturnType<typeof woorden> }) {
+  return (
+    <Card>
+      <CardHeader title="Wat er nog niet klopt" />
+      <CardBody>
+        <OntbrekendInhoud ontbrekend={ontbrekend} taal={taal} />
+      </CardBody>
+    </Card>
+  );
+}
+
+/** De regels zelf, zonder kaart eromheen. */
+function OntbrekendInhoud({ ontbrekend, taal }: { ontbrekend: Ontbrekend; taal: ReturnType<typeof woorden> }) {
   const alles =
     ontbrekend.nietIngedeeld.length === 0 &&
     ontbrekend.teVol.length === 0 &&
     ontbrekend.leeg.length === 0 &&
     ontbrekend.vrijgesteld.length === 0;
   return (
-    <Card>
-      <CardHeader title="Wat er nog niet klopt" />
-      <CardBody className="space-y-2 text-sm">
-        {alles ? <p className="text-muted">Alles klopt. Iedereen heeft in elke ronde een workshop.</p> : null}
+    <div className="space-y-2 text-sm">
+      {alles ? <p className="text-muted">Alles klopt. Iedereen heeft in elke ronde een workshop.</p> : null}
 
-        {ontbrekend.nietIngedeeld.length > 0 ? (
-          <details>
-            <summary className="cursor-pointer list-none font-semibold text-danger">
-              {ontbrekend.nietIngedeeld.length} {taal.deelnemers} missen nog een ronde
-            </summary>
-            <ul className="mt-2 max-h-56 space-y-0.5 overflow-y-auto">
-              {ontbrekend.nietIngedeeld.map((regel) => (
-                <li key={`${regel.klas}-${regel.naam}`} className="flex flex-wrap justify-between gap-x-3">
-                  <span>
-                    {regel.naam} <span className="text-muted">· {regel.klas}</span>
-                  </span>
-                  <span className="text-muted">{regel.rondes.join(", ")}</span>
-                </li>
-              ))}
-            </ul>
-          </details>
-        ) : null}
+      {ontbrekend.nietIngedeeld.length > 0 ? (
+        <details>
+          <summary className="cursor-pointer list-none font-semibold text-danger">
+            {ontbrekend.nietIngedeeld.length} {taal.deelnemers} missen nog een ronde
+          </summary>
+          <ul className="mt-2 max-h-56 space-y-0.5 overflow-y-auto">
+            {ontbrekend.nietIngedeeld.map((regel) => (
+              <li key={`${regel.klas}-${regel.naam}`} className="flex flex-wrap justify-between gap-x-3">
+                <span>
+                  {regel.naam} <span className="text-muted">· {regel.klas}</span>
+                </span>
+                <span className="text-muted">{regel.rondes.join(", ")}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
 
-        {ontbrekend.teVol.length > 0 ? (
-          <Alert tone="danger">
-            {ontbrekend.teVol
-              .map((regel) => `${regel.ronde} · ${regel.workshop}: ${regel.aantal} van ${regel.maximum}`)
-              .join(" · ")}
-          </Alert>
-        ) : null}
+      {ontbrekend.teVol.length > 0 ? (
+        <Alert tone="danger">
+          {ontbrekend.teVol
+            .map((regel) => `${regel.ronde} · ${regel.workshop}: ${regel.aantal} van ${regel.maximum}`)
+            .join(" · ")}
+        </Alert>
+      ) : null}
 
-        {ontbrekend.vrijgesteld.length > 0 ? (
-          <p className="text-muted">
-            {ontbrekend.vrijgesteld.length} vrijgesteld:{" "}
-            {ontbrekend.vrijgesteld
-              .slice(0, 6)
-              .map((regel) => regel.naam)
-              .join(", ")}
-            {ontbrekend.vrijgesteld.length > 6 ? " en meer" : ""}
+      {ontbrekend.vrijgesteld.length > 0 ? (
+        <p className="text-muted">
+          {ontbrekend.vrijgesteld.length} vrijgesteld:{" "}
+          {ontbrekend.vrijgesteld
+            .slice(0, 6)
+            .map((regel) => regel.naam)
+            .join(", ")}
+          {ontbrekend.vrijgesteld.length > 6 ? " en meer" : ""}
+        </p>
+      ) : null}
+
+      {ontbrekend.leeg.length > 0 ? (
+        <details>
+          <summary className="cursor-pointer list-none text-muted">
+            {ontbrekend.leeg.length} {ontbrekend.leeg.length === 1 ? "uitvoering heeft" : "uitvoeringen hebben"} nog
+            niemand
+          </summary>
+          <p className="mt-1 text-muted">
+            {ontbrekend.leeg.map((regel) => `${regel.ronde} · ${regel.workshop}`).join(", ")}
           </p>
-        ) : null}
-
-        {ontbrekend.leeg.length > 0 ? (
-          <details>
-            <summary className="cursor-pointer list-none text-muted">
-              {ontbrekend.leeg.length} {ontbrekend.leeg.length === 1 ? "uitvoering heeft" : "uitvoeringen hebben"} nog
-              niemand
-            </summary>
-            <p className="mt-1 text-muted">
-              {ontbrekend.leeg.map((regel) => `${regel.ronde} · ${regel.workshop}`).join(", ")}
-            </p>
-          </details>
-        ) : null}
-      </CardBody>
-    </Card>
+        </details>
+      ) : null}
+    </div>
   );
 }

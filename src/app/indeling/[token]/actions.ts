@@ -1,6 +1,6 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 
 import { leesToegang } from "@/lib/inschrijving/afronden";
 
@@ -18,7 +18,11 @@ export async function meldAanAction(
   const token = String(formData.get("token") ?? "");
   const code = String(formData.get("code") ?? "").trim();
 
-  const toegang = await leesToegang({ token, code });
+  // Alleen om pogingen te tellen bij de korte link. Wordt niet bewaard.
+  const kop = await headers();
+  const vanaf = (kop.get("x-forwarded-for")?.split(",")[0] ?? kop.get("x-real-ip") ?? "onbekend").trim();
+
+  const toegang = await leesToegang({ token, code, vanaf });
   if (!toegang) return { fout: "Deze code klopt niet, of de toegang is verlopen." };
 
   const jar = await cookies();

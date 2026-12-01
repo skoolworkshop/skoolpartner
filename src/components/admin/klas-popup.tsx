@@ -40,7 +40,7 @@ export function KlasPopup({
       <button
         type="button"
         onClick={() => venster.current?.showModal()}
-        className="text-left font-semibold underline decoration-accent decoration-2 underline-offset-4 hover:text-accent-strong"
+        className="cursor-pointer text-left font-semibold underline decoration-accent decoration-2 underline-offset-4 hover:text-accent-strong"
       >
         {naam}
       </button>

@@ -217,11 +217,17 @@ export function maakPdf(opties: PdfOpties): Uint8Array {
     const regelhoogte = blok.regelhoogte ?? 14;
     const tabelBreedte = blok.kolommen.reduce((som, kolom) => som + kolom.breedte, 0);
 
+    // Waar de tekst van een regel visueel het midden heeft: iets boven de
+    // basislijn, ongeveer de helft van de hoogte van een hoofdletter.
+    const midden = grootte * 0.36;
+
     const kopregel = () => {
       if (huisstijl) {
-        // Een licht oranje balk achter de kopregel, met een oranje lijn eronder.
+        // Een licht oranje balk achter de kopregel, met een oranje lijn er
+        // direct onder. De eerste naam staat daarna even ver van die lijn als
+        // elke volgende naam van zijn lijn.
         huidige.push(
-          `q ${ORANJE_LICHT} rg ${MARGE - 4} ${(y - 5).toFixed(2)} ${(tabelBreedte + 8).toFixed(2)} 17 re f Q`,
+          `q ${ORANJE_LICHT} rg ${MARGE - 4} ${(y - 6).toFixed(2)} ${(tabelBreedte + 8).toFixed(2)} 18 re f Q`,
         );
       }
       let x = MARGE;
@@ -229,12 +235,18 @@ export function maakPdf(opties: PdfOpties): Uint8Array {
         schrijf(kortAf(kolom.titel, kolom.breedte, grootte), x, grootte, true);
         x += kolom.breedte;
       }
+      if (huisstijl) {
+        const lijn = y - 6;
+        huidige.push(
+          `q 1 w ${ORANJE} RG ${MARGE - 4} ${lijn.toFixed(2)} m ${(MARGE + tabelBreedte + 4).toFixed(2)} ${lijn.toFixed(2)} l S Q`,
+        );
+        y = lijn - regelhoogte / 2 - midden;
+        return;
+      }
       y -= regelhoogte;
       // Een lijn onder de kopregel.
       huidige.push(
-        huisstijl
-          ? `q 1 w ${ORANJE} RG ${MARGE - 4} ${(y + 4).toFixed(2)} m ${(MARGE + tabelBreedte + 4).toFixed(2)} ${(y + 4).toFixed(2)} l S Q`
-          : `0.75 w 0.6 G ${MARGE} ${(y + 4).toFixed(2)} m ${(BREEDTE - MARGE).toFixed(2)} ${(y + 4).toFixed(2)} l S`,
+        `0.75 w 0.6 G ${MARGE} ${(y + 4).toFixed(2)} m ${(BREEDTE - MARGE).toFixed(2)} ${(y + 4).toFixed(2)} l S`,
       );
       y -= 4;
     };
@@ -255,7 +267,7 @@ export function maakPdf(opties: PdfOpties): Uint8Array {
       for (const [index, kolom] of blok.kolommen.entries()) {
         if (kolom.vakje) {
           // Een leeg vakje van 10 bij 10, op de tekstregel.
-          huidige.push(`q 0.8 w 0.2 G ${(x + 2).toFixed(2)} ${(y - 2).toFixed(2)} 10 10 re S Q`);
+          huidige.push(`q 0.8 w 0.2 G ${(x + 2).toFixed(2)} ${(y + midden - 5).toFixed(2)} 10 10 re S Q`);
         } else {
           const waarde = rij[index] ?? "";
           schrijf(kortAf(waarde, kolom.breedte, grootte), x, grootte, false);
@@ -263,8 +275,9 @@ export function maakPdf(opties: PdfOpties): Uint8Array {
         x += kolom.breedte;
       }
       if (huisstijl) {
-        // Een dunne lijn tussen de rijen: wie afvinkt, schiet zo niet een regel mis.
-        const lijn = y - (regelhoogte - grootte) / 2 - 1;
+        // Een dunne lijn tussen de rijen, precies halverwege: wie afvinkt,
+        // schiet zo niet een regel mis.
+        const lijn = y + midden - regelhoogte / 2;
         huidige.push(
           `q 0.5 w 0.85 G ${MARGE - 4} ${lijn.toFixed(2)} m ${(MARGE + tabelBreedte + 4).toFixed(2)} ${lijn.toFixed(2)} l S Q`,
         );

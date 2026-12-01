@@ -19,7 +19,7 @@ const SOORTEN: Soort[] = ALLE_SOORTEN;
  * Ze worden op het moment van downloaden gemaakt. Er staat dus nooit een oude
  * versie klaar die niet meer klopt, en er hoeft niets opgeslagen te worden.
  */
-export async function GET(_request: Request, context: { params: Promise<{ id: string; soort: string }> }) {
+export async function GET(request: Request, context: { params: Promise<{ id: string; soort: string }> }) {
   await requireAdmin();
   const { id, soort } = await context.params;
 
@@ -33,7 +33,10 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   return new NextResponse(new Uint8Array(bestand.data), {
     headers: {
       "Content-Type": bestand.type,
-      "Content-Disposition": `attachment; filename="${encodeURIComponent(bestand.naam)}"`,
+      // Met ?bekijk=1 opent hij in de browser; daar zit een eigen downloadknop.
+      "Content-Disposition": `${
+        new URL(request.url).searchParams.get("bekijk") ? "inline" : "attachment"
+      }; filename="${encodeURIComponent(bestand.naam)}"`,
       "Cache-Control": "no-store",
     },
   });

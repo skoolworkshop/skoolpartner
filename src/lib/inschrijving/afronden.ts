@@ -1,5 +1,7 @@
 import "server-only";
 
+import { randomBytes } from "node:crypto";
+
 import { recordAudit } from "@/lib/audit";
 import { resolveSiteUrl } from "@/lib/site-url";
 import { generateToken, hashToken } from "@/lib/crypto";
@@ -27,6 +29,7 @@ import {
 } from "@/lib/inschrijving/handtekening";
 import { maakBericht, type Bijlage } from "@/lib/inschrijving/mail";
 import { aanhef as maakAanhef } from "@/lib/mail/aanhef";
+import { huisstijlBericht } from "@/lib/mail/huisstijl";
 import { createServiceSupabase } from "@/lib/supabase/server";
 import type {
   EnrollmentEventRow,
@@ -571,24 +574,51 @@ export async function getVerzendingen(dagId: string) {
 // -----------------------------------------------------------------------------
 
 /**
- * Een link plus een code aanmaken.
+ * Online inzage voor een school: een korte link, een code, en een mail.
  *
- * De link en de code worden één keer getoond en daarna alleen nog versleuteld
- * bewaard. Wie de tabel leest, kan er dus niets mee. Kwijt is kwijt: dan maak
- * je een nieuwe aan en trek je de oude in.
+ * De link is dezelfde korte naam als de inschrijflink, maar dan onder
+ * /indeling: bijvoorbeeld /indeling/curio-effent-cultuurdag. Wie hem opent,
+ * ziet alleen een codeveld. De code hoort bij precies deze toegang en staat
+ * alleen versleuteld in de database. Kwijt is kwijt: dan maak je een nieuwe
+ * aan en trek je de oude in.
+ *
+ * De mail gaat in de huisstijl naar het opgegeven adres, met de link en de
+ * code. Lukt de mail niet, dan staat de toegang er wel en zie je link en code
+ * in het beheer.
  */
 export async function maakToegang(params: {
   dagId: string;
   label: string;
+  email: string;
   dagenGeldig: number;
   doorId: string;
-}): Promise<{ ok: true; token: string; code: string } | { ok: false; fout: string }> {
+}): Promise<
+  | { ok: true; link: string; code: string; mail: "verstuurd" | "uit" | "mislukt" }
+  | { ok: false; fout: string }
+> {
   if (params.label.trim().length < 2) return { ok: false, fout: "Geef aan voor wie deze toegang is." };
+  const email = params.email.trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, fout: "Vul een geldig e-mailadres in." };
 
   const supabase = createServiceSupabase();
+  const { data: dag } = await supabase
+    .from("enrollment_events")
+    .select("id, name, slug, event_date, organizations ( name )")
+    .eq("id", params.dagId)
+    .maybeSingle();
+  if (!dag) return { ok: false, fout: "Deze inschrijfdag bestaat niet meer." };
+  const dagRij = dag as unknown as {
+    name: string;
+    slug: string;
+    event_date: string;
+    organizations: { name: string } | null;
+  };
+
+  // Het token blijft bestaan voor links die al eerder zijn verstuurd. Nieuwe
+  // links gebruiken de korte naam van de dag.
   const token = generateToken(24);
-  // Zes tekens is genoeg naast een token dat niemand raadt.
-  const code = generateToken(8).replace(/[^A-Za-z0-9]/g, "").slice(0, 6).toUpperCase();
+  // Zes tekens zonder lettertekens die op elkaar lijken.
+  const code = Array.from(randomBytes(6), (byte) => CODE_TEKENS[byte % CODE_TEKENS.length]).join("");
 
   const verloopt = new Date();
   verloopt.setDate(verloopt.getDate() + Math.min(Math.max(params.dagenGeldig, 1), 180));
@@ -601,10 +631,43 @@ export async function maakToegang(params: {
     expires_at: verloopt.toISOString(),
     created_by: params.doorId,
   });
-
   if (error) return { ok: false, fout: error.message };
-  return { ok: true, token, code };
+
+  const link = `${(await resolveSiteUrl()).replace(/\/+$/, "")}/indeling/${dagRij.slug}`;
+  const school = dagRij.organizations?.name ?? "jullie school";
+  const geldigTot = formatShortDate(verloopt.toISOString());
+
+  if (integrationMode("gmail") !== "live") return { ok: true, link, code, mail: "uit" };
+
+  try {
+    const client = await GmailClient.create();
+    if (!client) return { ok: true, link, code, mail: "uit" };
+    await client.sendRaw(
+      await huisstijlBericht({
+        van: `Team Skool Workshop <${serverEnv.google.mailbox}>`,
+        naar: [email],
+        onderwerp: `Indeling ${dagRij.name.toLowerCase()} ${school}`,
+        naam: params.label,
+        tekst: [
+          `Hier kun je de indeling van ${dagRij.name.toLowerCase()} op ${formatShortDate(dagRij.event_date)} bekijken, met de klassen- en workshoplijsten om te downloaden en te printen.`,
+          "",
+          `Je inlogcode is: ${code}`,
+          "",
+          `De toegang is geldig tot en met ${geldigTot}.`,
+        ].join("\n"),
+        knop: { tekst: "Bekijk de indeling", url: link },
+        reden: `Je krijgt deze mail als contactpersoon van ${school}.`,
+      }),
+    );
+    return { ok: true, link, code, mail: "verstuurd" };
+  } catch (fout) {
+    console.error("[inschrijving] mail met inzage mislukt", fout);
+    return { ok: true, link, code, mail: "mislukt" };
+  }
 }
+
+/** Tekens voor de inlogcode: geen 0, O, 1, I of L, die lijken te veel op elkaar. */
+const CODE_TEKENS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
 export async function trekToegangIn(id: string): Promise<{ ok: boolean }> {
   const supabase = createServiceSupabase();
@@ -644,29 +707,66 @@ export async function getToegangen(dagId: string): Promise<ToegangRegel[]> {
   }));
 }
 
-/** Hoort deze link met deze code bij een geldige toegang? */
+/**
+ * Hoort deze link met deze code bij een geldige toegang?
+ *
+ * De link is de korte naam van de dag, of bij een oude link het lange token.
+ * Bij de korte naam zoeken we de toegang van die dag waar de code bij hoort.
+ * Pogingen worden geteld: tien foute codes in tien minuten en het is even
+ * wachten.
+ */
 export async function leesToegang(params: {
   token: string;
   code: string;
+  vanaf?: string;
 }): Promise<{ dagId: string; label: string } | null> {
   if (!params.token || !params.code) return null;
 
   const supabase = createServiceSupabase();
-  const { data } = await supabase
+  const codeHash = hashToken(params.code.trim().toUpperCase());
+  type Rij = { id: string; event_id: string; label: string; code_hash: string; expires_at: string; revoked_at: string | null };
+
+  let rij: Rij | null = null;
+
+  const { data: viaToken } = await supabase
     .from("enrollment_access")
     .select("id, event_id, label, code_hash, expires_at, revoked_at")
     .eq("token_hash", hashToken(params.token))
     .maybeSingle();
 
-  if (!data) return null;
-  if (data.revoked_at) return null;
-  if (Date.parse(data.expires_at) < Date.now()) return null;
-  if (data.code_hash !== hashToken(params.code.trim().toUpperCase())) return null;
+  if (viaToken) {
+    rij = (viaToken as Rij).code_hash === codeHash ? (viaToken as Rij) : null;
+  } else {
+    const { data: dag } = await supabase.from("enrollment_events").select("id").eq("slug", params.token).maybeSingle();
+    if (!dag) return null;
+
+    if (params.vanaf) {
+      const { data: magNog } = await supabase.rpc("enrollment_poging", {
+        p_event: (dag as { id: string }).id,
+        p_bucket: `inzage:${params.vanaf}`,
+        p_max: 10,
+        p_seconden: 600,
+      });
+      if (magNog === false) return null;
+    }
+
+    const { data: toegangen } = await supabase
+      .from("enrollment_access")
+      .select("id, event_id, label, code_hash, expires_at, revoked_at")
+      .eq("event_id", (dag as { id: string }).id)
+      .eq("code_hash", codeHash)
+      .limit(1);
+    rij = ((toegangen ?? []) as Rij[])[0] ?? null;
+  }
+
+  if (!rij) return null;
+  if (rij.revoked_at) return null;
+  if (Date.parse(rij.expires_at) < Date.now()) return null;
 
   await supabase
     .from("enrollment_access")
     .update({ last_seen_at: new Date().toISOString() })
-    .eq("id", data.id);
+    .eq("id", rij.id);
 
-  return { dagId: data.event_id, label: data.label };
+  return { dagId: rij.event_id, label: rij.label };
 }

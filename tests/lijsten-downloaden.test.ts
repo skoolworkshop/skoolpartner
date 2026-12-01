@@ -31,7 +31,8 @@ describe("downloadknoppen op het dagscherm", () => {
     const knoppen = [...scherm.matchAll(/soort:\s*"([a-z-]+)"/g)].map((treffer) => treffer[1]);
     // Vier lijsten. De knoppen voor de codelijsten zijn weg sinds Skool
     // Workshop geen persoonlijke codes meer uitdeelt; de route kent ze nog.
-    expect(knoppen.length).toBeGreaterThanOrEqual(4);
+    // Voor Skool Workshop zelf alleen de PDF's, die eerst in de browser openen.
+    expect(knoppen).toEqual(expect.arrayContaining(["klassen-pdf", "workshops-pdf"]));
 
     const route = await bron("src/app/admin/inschrijvingen/[id]/bestand/[soort]/route.ts");
     expect(route).toMatch(/const SOORTEN: Soort\[\] = ALLE_SOORTEN;/);

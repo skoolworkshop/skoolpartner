@@ -360,16 +360,24 @@ scherm nog open heeft staan. Alle keuzes blijven bewaard.
 
 Druk op **Inschrijving sluiten**. Leerlingen kunnen nu niets meer wijzigen.
 
-1. **Automatisch indelen.** Klik op **Voorstel bekijken**: je ziet wie waar
+1. **Wat er nog niet klopt en automatisch indelen.** In dezelfde kaart zie je
+   wie nog een ronde mist. Klik op **Voorstel bekijken**: je ziet wie waar
    terechtkomt. Pas als je op **Indeling bevestigen** klikt, wordt het uitgevoerd. Wie zelf gekozen
    heeft, blijft staan waar hij staat.
 2. **Lijsten versturen.** Vul bij **Naar** het adres van de school in en klik "Mail
    bekijken". Je ziet precies wat er verstuurd wordt, met de vier bestanden als
    bijlage. Daarna versturen.
-3. **Online inzage voor de school.** Maak een toegang aan voor de
-   contactpersoon. Je krijgt één keer een link en een losse code op je scherm;
-   stuur ze zelf door. De school heeft ze allebei nodig. Je kunt
-   hem op elk moment intrekken.
+3. **Online inzage voor de school.** Voor een school zonder account in het
+   klantportaal. Vul bij **Toegang aanmaken en mailen** de naam en het
+   e-mailadres van de contactpersoon in. Die krijgt een mail in de huisstijl
+   met een korte link (de naam van de school en de dag, bijvoorbeeld
+   `mijn.skoolworkshop.nl/indeling/curio-effent-cultuurdag`) en een inlogcode.
+   Link en code staan ook één keer op je scherm. Je kunt de toegang op elk
+   moment intrekken.
+
+Zelf de lijsten bekijken? Op het tabblad **Afronden** openen **Klassenlijsten**
+en **Workshoplijsten** als PDF in je browser. Daar kun je ze downloaden of
+printen.
 4. **Definitieve planning naar leerlingen.** Alleen als de school adressen heeft
    aangeleverd. Vooral bedoeld voor wie automatisch is ingedeeld, want die weet
    nog van niets.
