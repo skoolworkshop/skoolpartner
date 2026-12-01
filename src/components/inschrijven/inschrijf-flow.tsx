@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import { ChevronDown } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/feedback";
@@ -750,7 +751,7 @@ export function InschrijfFlow({
               onClick={opnieuw}
               className="shrink-0 text-xs font-semibold text-white/70 underline underline-offset-4 hover:text-white"
             >
-              Niet jij?
+              Dit ben ik niet
             </button>
           </div>
 
@@ -951,27 +952,44 @@ export function RondeRij({
       {ronde.mogelijkheden.length === 0 ? (
         <p className="text-sm text-muted">Niets voor jouw klas. Laat het je docent weten.</p>
       ) : (
-        <Select
-          id={id}
-          value={gekozen?.id ?? ""}
-          className={`min-w-0 flex-1 ${gekozen ? "border-success font-semibold" : ""}`}
-          onChange={(event) => {
-            if (event.target.value) onKies(event.target.value);
-          }}
-        >
-          {gekozen ? null : <option value="">Kies een workshop</option>}
-          {ronde.mogelijkheden.map((optie) => {
-            const vol = optie.vrij <= 0 && !optie.gekozen;
-            const naam = `${optie.naam}${optie.label ? ` · ${optie.label}` : ""}`;
-            const staat = optie.gekozen ? "" : optie.alGekozen ? " (doe je al)" : vol ? " (vol)" : "";
-            return (
-              <option key={optie.id} value={optie.id} disabled={!optie.gekozen && (vol || optie.alGekozen)}>
-                {naam}
-                {staat}
-              </option>
-            );
-          })}
-        </Select>
+        // Een keuzelijst kort lange namen af. Daarom staat de naam als gewone
+        // tekst die mag doorlopen op een tweede regel, met de echte keuzelijst
+        // onzichtbaar eroverheen. Tikken opent dus gewoon de lijst van het
+        // toestel, en de volledige naam blijft altijd leesbaar.
+        <div className="relative min-w-0 flex-1">
+          <select
+            id={id}
+            value={gekozen?.id ?? ""}
+            className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
+            onChange={(event) => {
+              if (event.target.value) onKies(event.target.value);
+            }}
+          >
+            {gekozen ? null : <option value="">Kies een workshop</option>}
+            {ronde.mogelijkheden.map((optie) => {
+              const vol = optie.vrij <= 0 && !optie.gekozen;
+              const naam = `${optie.naam}${optie.label ? ` · ${optie.label}` : ""}`;
+              const staat = optie.gekozen ? "" : optie.alGekozen ? " (doe je al)" : vol ? " (vol)" : "";
+              return (
+                <option key={optie.id} value={optie.id} disabled={!optie.gekozen && (vol || optie.alGekozen)}>
+                  {naam}
+                  {staat}
+                </option>
+              );
+            })}
+          </select>
+          <div
+            aria-hidden
+            className={`flex min-h-12 items-center rounded-2xl border py-2.5 pr-10 pl-4 text-[15px] leading-snug peer-focus-visible:ring-2 peer-focus-visible:ring-accent ${
+              gekozen ? "border-success bg-white font-semibold" : "border-line bg-surface-2 text-muted"
+            }`}
+          >
+            <span className="break-words">
+              {gekozen ? `${gekozen.naam}${gekozen.label ? ` · ${gekozen.label}` : ""}` : "Kies een workshop"}
+            </span>
+            <ChevronDown className="absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-muted" />
+          </div>
+        </div>
       )}
     </li>
   );
