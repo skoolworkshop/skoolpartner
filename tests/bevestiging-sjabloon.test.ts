@@ -220,6 +220,7 @@ describe("introductiedag met meerdere groepen en workshops tegelijk", () => {
     expect(uitkomst.reviewReasons).toEqual([]);
     expect(uitkomst.extracted).toMatchObject({
       organizationName: "Zonnebloem Lyceum",
+      workshopName: "Introductiedag: Graffiti, Drums, Rap, Theatersport",
       workshopCount: 16,
       minutesPerWorkshop: 60,
       date: "2026-08-19",

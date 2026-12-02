@@ -256,8 +256,19 @@ export function extractSkoolSjabloon(tekst: string, subject: string | null): Sja
   const starttijden = rondes.map((ronde) => ronde.start).filter(Boolean).sort();
   const eindtijden = rondes.map((ronde) => ronde.end).filter(Boolean).sort();
 
+  // Het soort dag staat in het onderwerp: "Bevestiging Introductiedag op ...".
+  // Is dat iets anders dan een losse workshop, dan zetten we het ervoor.
+  const dagSoort = subject?.match(/^\s*bevestiging\s+(.+?)\s+op\s/i)?.[1]?.trim() ?? null;
+  const losseNamen = workshopNamen.map((naam) => naam.replace(/^workshops?\s+/i, ""));
+  const naamMetDag =
+    dagSoort && !/^workshops?\b/i.test(dagSoort) && losseNamen.length > 0
+      ? losseNamen.some((naam) => dagSoort.toLowerCase().includes(naam.toLowerCase()))
+        ? dagSoort
+        : `${dagSoort}: ${losseNamen.join(", ")}`
+      : workshopName;
+
   return {
-    workshopName,
+    workshopName: naamMetDag,
     workshopNamen,
     date,
     organizationName: zin?.[2]?.trim() ?? locatie[0] ?? null,
