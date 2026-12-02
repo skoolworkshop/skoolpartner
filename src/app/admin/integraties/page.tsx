@@ -202,14 +202,18 @@ export default async function AdminIntegrationsPage({
                       </Badge>
                     </div>
                     <p className="text-sm text-muted">
-                      {webhook.aangemeld
-                        ? `Moneybird meldt elke nieuwe of gewijzigde factuur meteen.${
-                            webhook.laatsteHttpStatus ? ` Laatste antwoord van ons: ${webhook.laatsteHttpStatus}.` : ""
-                          }`
-                        : "Nu komen facturen alleen binnen bij de synchronisatie. Met de webhook staat een factuur direct bij de klant."}
+                      {webhook.laatsteMelding
+                        ? `Moneybird meldt nieuwe en gewijzigde facturen meteen. Laatste melding: ${formatDateTime(webhook.laatsteMelding)}.`
+                        : webhook.aangemeld
+                          ? `Moneybird meldt elke nieuwe of gewijzigde factuur meteen.${
+                              webhook.laatsteHttpStatus ? ` Laatste antwoord van ons: ${webhook.laatsteHttpStatus}.` : ""
+                            }`
+                          : webhook.onbekend
+                            ? "Nog geen melding van Moneybird ontvangen. Maak de webhook aan in Moneybird (Instellingen, Externe koppelingen, Webhook aanmaken) met het adres hieronder. Zodra er een factuur verandert, staat hier Aan."
+                            : "Nu komen facturen alleen binnen bij de synchronisatie. Met de webhook staat een factuur direct bij de klant."}
                     </p>
                     {webhook.fout ? <p className="text-sm text-danger">{webhook.fout}</p> : null}
-                    {!webhook.aangemeld && webhook.ingesteld && !webhook.fout ? (
+                    {!webhook.aangemeld && webhook.ingesteld && !webhook.fout && !webhook.onbekend ? (
                       <ActionForm action={meldMoneybirdWebhookAanAction} submitLabel="Webhook aanzetten" />
                     ) : null}
                     <p className="text-xs text-muted">

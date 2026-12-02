@@ -57,16 +57,41 @@ function vertaal(error: unknown): string {
 export interface WebhookStatus {
   ingesteld: boolean;
   aangemeld: boolean;
+  /** Het token mag de webhooks niet opvragen; dan weten we het niet zeker. */
+  onbekend: boolean;
   url: string;
   laatsteHttpStatus: number | null;
+  /** Wanneer de laatste melding van Moneybird binnenkwam. */
+  laatsteMelding: string | null;
   fout?: string;
 }
 
-/** Staat onze webhook bij Moneybird? Leest alleen. */
+async function laatsteMeldingVanMoneybird(): Promise<string | null> {
+  const { data } = await createServiceSupabase()
+    .from("webhook_events")
+    .select("received_at")
+    .eq("provider", "moneybird")
+    .order("received_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return (data?.received_at as string | undefined) ?? null;
+}
+
+/**
+ * Staat onze webhook bij Moneybird? Leest alleen.
+ *
+ * Een webhook kan ook in Moneybird zelf zijn aangemaakt (Instellingen,
+ * Externe koppelingen). Mag het token de webhooks niet opvragen, dan kijken
+ * we naar wat er feitelijk binnenkomt: is er een melding ontvangen, dan staat
+ * hij aan.
+ */
 export async function webhookStatus(): Promise<WebhookStatus> {
   const url = webhookUrl();
+  const laatsteMelding = await laatsteMeldingVanMoneybird();
   const client = MoneybirdClient.fromEnv();
-  if (!client) return { ingesteld: false, aangemeld: false, url, laatsteHttpStatus: null };
+  if (!client) {
+    return { ingesteld: false, aangemeld: false, onbekend: false, url, laatsteHttpStatus: null, laatsteMelding };
+  }
 
   try {
     const lijst = await client.listWebhooks();
@@ -74,16 +99,22 @@ export async function webhookStatus(): Promise<WebhookStatus> {
     return {
       ingesteld: true,
       aangemeld: Boolean(ons),
+      onbekend: false,
       url,
       laatsteHttpStatus: ons?.last_http_status ?? null,
+      laatsteMelding,
     };
   } catch (error) {
+    const geenRechten = error instanceof Error && /No access to settings/i.test(error.message);
     return {
       ingesteld: true,
-      aangemeld: false,
+      aangemeld: Boolean(laatsteMelding),
+      onbekend: geenRechten,
       url,
       laatsteHttpStatus: null,
-      fout: vertaal(error),
+      laatsteMelding,
+      // Zonder rechten is dat geen fout: de webhook kan in Moneybird zelf staan.
+      fout: geenRechten ? undefined : vertaal(error),
     };
   }
 }
