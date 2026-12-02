@@ -108,3 +108,16 @@ export function overzichtVanaf(startmoment: string, nu: Date = new Date()): stri
   const start = dagInNederland(startmoment);
   return start < schooljaar ? start : schooljaar;
 }
+
+/**
+ * Hoort dit in het overzicht van de klant? Alles vanaf het begin van het
+ * schooljaar, ook van vóór de aanmelding. Dat zegt niets over punten.
+ */
+export function inOverzicht(
+  datum: string | null | undefined,
+  enrolledAt: string | null | undefined,
+  nu: Date = new Date()
+): boolean {
+  if (!enrolledAt || !datum) return false;
+  return datum.slice(0, 10) >= overzichtVanaf(enrolledAt, nu);
+}

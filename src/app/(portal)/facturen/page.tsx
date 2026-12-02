@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { CheckCircle2, Download, FileText, Wallet } from "lucide-react";
 
 import { PageHeader } from "@/components/portal/page-header";
@@ -48,11 +49,14 @@ export default async function InvoicesPage() {
             {invoices.map((invoice) => (
               <li
                 key={invoice.id}
-                className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-surface-2 sm:flex-row sm:items-center sm:justify-between"
+                className="relative flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-surface-2 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0">
                   <p className="font-display text-[17px]">
-                    Factuur {invoice.invoice_number ?? "(concept)"}
+                    {/* De hele regel is klikbaar; de pdf-knop rechts blijft een eigen knop. */}
+                    <Link href={`/facturen/${invoice.id}`} className="after:absolute after:inset-0 hover:underline">
+                      Factuur {invoice.invoice_number ?? "(concept)"}
+                    </Link>
                   </p>
                   <p className="mt-1 text-sm text-muted">
                     {formatShortDate(invoice.invoice_date)}
@@ -60,7 +64,7 @@ export default async function InvoicesPage() {
                     {invoice.reference ? ` · ${invoice.reference}` : ""}
                   </p>
                 </div>
-                <div className="flex shrink-0 items-center gap-4">
+                <div className="relative z-10 flex shrink-0 items-center gap-4">
                   <span className="font-display text-lg">
                     {formatEuroCents(invoice.total_incl_cents)}
                   </span>

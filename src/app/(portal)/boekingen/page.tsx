@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { CalendarClock, CalendarDays, History } from "lucide-react";
 
 import { PageHeader } from "@/components/portal/page-header";
@@ -31,24 +32,29 @@ function BookingRowItem({
       : null;
 
   return (
-    <li className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-surface-2 sm:flex-row sm:items-center sm:justify-between">
+    <li className="relative flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-surface-2 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-start gap-4">
         <WorkshopThumb workshopName={booking.workshop_name} images={images} />
         <div className="min-w-0">
-        <p className="font-display text-[17px] leading-snug">{booking.workshop_name}</p>
+        <p className="font-display text-[17px] leading-snug">
+          {/* De hele regel is klikbaar; de knop rechts blijft een eigen knop. */}
+          <Link href={`/boekingen/${booking.id}`} className="after:absolute after:inset-0 hover:underline">
+            {booking.workshop_name}
+          </Link>
+        </p>
         <p className="mt-1 text-sm text-muted">
           {formatDate(booking.scheduled_date)}
           {timeRange ? ` · ${timeRange}` : ""}
           {booking.location ? ` · ${booking.location}` : ""}
         </p>
         <p className="mt-0.5 text-sm text-muted">
-          {booking.workshop_count > 1 ? `${booking.workshop_count} rondes · ` : ""}
+          {booking.workshop_count > 1 ? `${booking.workshop_count} workshops van ` : ""}
           {formatDuration(booking.minutes_per_workshop)}
           {booking.participants ? ` · ${booking.participants} deelnemers` : ""}
         </p>
         </div>
       </div>
-      <div className="flex shrink-0 items-center gap-3">
+      <div className="relative z-10 flex shrink-0 items-center gap-3">
         <span className="text-sm text-muted sm:hidden">{relativeDay(booking.scheduled_date)}</span>
         <BookingStatusBadge status={booking.status} />
         {booking.status === "completed" || booking.status === "confirmed" ? (

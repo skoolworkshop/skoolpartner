@@ -5,10 +5,12 @@ import { startmomentVanLocatie } from "@/lib/loyalty/locatie";
 import {
   bookingMoment,
   bookingQualifiesForPoints,
+  inOverzicht,
   invoiceBelongsToPeriod,
 } from "@/lib/loyalty/period";
 import type {
   BookingRow,
+  InvoiceLineRow,
   InvoiceRow,
   LoyaltyBalanceRow,
   LoyaltyTransactionRow,
@@ -136,7 +138,13 @@ export async function getUpcomingBookings(organizationId: string, limit = 5) {
  * oude boeking een nieuwe uit de lijst kunnen duwen.
  */
 function withinPeriod(rows: BookingRow[] | null, enrolledAt: string): BookingRow[] {
-  return (rows ?? []).filter((booking) => bookingQualifiesForPoints(booking, enrolledAt));
+  // Binnen de SkoolPartner-periode, of een workshop van dit schooljaar: die
+  // hoort ook in het overzicht, al levert hij geen punten op.
+  return (rows ?? []).filter(
+    (booking) =>
+      bookingQualifiesForPoints(booking, enrolledAt) ||
+      inOverzicht(booking.scheduled_date ?? bookingMoment(booking), enrolledAt)
+  );
 }
 
 /**
@@ -190,10 +198,9 @@ export async function getInvoices(organizationId: string, limit = 50) {
   return rows
     .filter((invoice) => {
       const boeking = invoice.booking_invoices?.find((link) => link.bookings)?.bookings;
-      return invoiceBelongsToPeriod(
-        invoice,
-        enrolledAt,
-        boeking ? bookingMoment(boeking) : undefined
+      return (
+        invoiceBelongsToPeriod(invoice, enrolledAt, boeking ? bookingMoment(boeking) : undefined) ||
+        inOverzicht(invoice.invoice_date, enrolledAt)
       );
     })
     .map((invoice) => {
@@ -313,4 +320,86 @@ export async function getDashboardData(organizationId: string) {
   ]);
 
   return { balance, upcoming, invoices };
+}
+
+/**
+ * Eén boeking met de facturen en punten die erbij horen. RLS bepaalt of de
+ * gebruiker hem mag zien; daarbuiten geldt hetzelfde overzicht als in de lijst.
+ */
+export async function getBookingDetail(organizationId: string, bookingId: string) {
+  const supabase = await createServerSupabase();
+  const enrolledAt = await getEnrolledAt(organizationId);
+  if (!enrolledAt) return null;
+
+  const { data: booking } = await supabase
+    .from("bookings")
+    .select("*")
+    .eq("organization_id", organizationId)
+    .eq("id", bookingId)
+    .in("status", ["confirmed", "completed"])
+    .maybeSingle();
+  if (!booking || withinPeriod([booking as BookingRow], enrolledAt).length === 0) return null;
+
+  const [{ data: koppelingen }, { data: punten }] = await Promise.all([
+    supabase
+      .from("booking_invoices")
+      .select("invoices(id, invoice_number, invoice_date, state, total_incl_cents, fully_paid)")
+      .eq("booking_id", bookingId),
+    supabase
+      .from("loyalty_transactions")
+      .select("id, points, status, description, occurred_at")
+      .eq("organization_id", organizationId)
+      .eq("booking_id", bookingId)
+      .not("status", "in", '("cancelled")'),
+  ]);
+
+  type Gekoppeld = {
+    id: string;
+    invoice_number: string | null;
+    invoice_date: string | null;
+    state: InvoiceRow["state"];
+    total_incl_cents: number | null;
+    fully_paid: boolean;
+  };
+  const facturen = ((koppelingen ?? []) as unknown as { invoices: Gekoppeld | null }[])
+    .map((rij) => rij.invoices)
+    .filter((rij): rij is Gekoppeld => Boolean(rij));
+
+  return {
+    booking: booking as BookingRow,
+    facturen,
+    punten: (punten ?? []) as Pick<LoyaltyTransactionRow, "id" | "points" | "status" | "description" | "occurred_at">[],
+    spaartMee: bookingQualifiesForPoints(booking as BookingRow, enrolledAt),
+  };
+}
+
+/** Eén factuur met de regels en de boeking waar hij bij hoort. */
+export async function getInvoiceDetail(organizationId: string, invoiceId: string) {
+  const supabase = await createServerSupabase();
+  const zichtbaar = await getInvoices(organizationId, 200);
+  const invoice = zichtbaar.find((rij) => rij.id === invoiceId);
+  if (!invoice) return null;
+
+  const [{ data: regels }, { data: koppelingen }] = await Promise.all([
+    supabase
+      .from("invoice_lines")
+      .select("id, position, description, amount, price_cents, total_cents")
+      .eq("invoice_id", invoiceId)
+      .order("position", { ascending: true }),
+    supabase
+      .from("booking_invoices")
+      .select("bookings(id, workshop_name, scheduled_date, status)")
+      .eq("invoice_id", invoiceId),
+  ]);
+
+  type Boeking = { id: string; workshop_name: string; scheduled_date: string | null; status: BookingRow["status"] };
+  const boekingen = ((koppelingen ?? []) as unknown as { bookings: Boeking | null }[])
+    .map((rij) => rij.bookings)
+    .filter((rij): rij is Boeking => Boolean(rij) && rij!.status !== "cancelled" && rij!.status !== "concept");
+
+  return {
+    invoice,
+    regels: (regels ?? []) as Pick<InvoiceLineRow, "id" | "position" | "description" | "amount" | "price_cents" | "total_cents">[],
+    boekingen,
+  };
 }

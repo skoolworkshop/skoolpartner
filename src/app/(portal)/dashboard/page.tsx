@@ -234,12 +234,16 @@ export default async function DashboardPage() {
                 images={workshopImages}
                 priority
               />
-              <p className="font-display text-lg">{nextBooking.workshop_name}</p>
+              <p className="font-display text-lg">
+                <Link href={`/boekingen/${nextBooking.id}`} className="hover:underline">
+                  {nextBooking.workshop_name}
+                </Link>
+              </p>
               <p className="text-sm text-muted">
                 {formatDate(nextBooking.scheduled_date)} · {relativeDay(nextBooking.scheduled_date)}
               </p>
               <p className="text-sm text-muted">
-                {nextBooking.workshop_count > 1 ? `${nextBooking.workshop_count} rondes · ` : ""}
+                {nextBooking.workshop_count > 1 ? `${nextBooking.workshop_count} workshops van ` : ""}
                 {formatDuration(nextBooking.minutes_per_workshop)}
                 {nextBooking.location ? ` · ${nextBooking.location}` : ""}
               </p>
@@ -275,7 +279,9 @@ export default async function DashboardPage() {
           {latestInvoice ? (
             <CardBody className="space-y-2">
               <p className="font-display text-lg">
-                Factuur {latestInvoice.invoice_number ?? "—"}
+                <Link href={`/facturen/${latestInvoice.id}`} className="hover:underline">
+                  Factuur {latestInvoice.invoice_number ?? "—"}
+                </Link>
               </p>
               <p className="text-sm text-muted">
                 {formatShortDate(latestInvoice.invoice_date)} ·{" "}

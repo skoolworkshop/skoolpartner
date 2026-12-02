@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { adresUitTekst, herkenLocatie, type KandidaatLocatie } from "@/lib/organizations/herkenning";
-import { beginSchooljaar, overzichtVanaf } from "@/lib/loyalty/period";
+import { beginSchooljaar, inOverzicht, overzichtVanaf } from "@/lib/loyalty/period";
 import { bewijsUitFactuur } from "@/lib/integrations/moneybird/sync";
 import type { MoneybirdSalesInvoice } from "@/lib/integrations/moneybird/client";
 
@@ -167,5 +167,14 @@ describe("factuur koppelen aan een introductiedag", () => {
       ]
     );
     expect(uitkomst.bookingId).toBe("dag");
+  });
+});
+
+describe("overzicht van de klant", () => {
+  it("toont een workshop van dit schooljaar, ook van voor de aanmelding", () => {
+    const nu = new Date("2026-12-02T10:00:00Z");
+    expect(inOverzicht("2026-08-19", "2026-12-02T10:13:59Z", nu)).toBe(true);
+    expect(inOverzicht("2026-06-10", "2026-12-02T10:13:59Z", nu)).toBe(false);
+    expect(inOverzicht("2026-08-19", null, nu)).toBe(false);
   });
 });
