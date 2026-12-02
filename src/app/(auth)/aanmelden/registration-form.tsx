@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState, useTransition } from "react";
 import { useFormStatus } from "react-dom";
 import { Building2, Check, MapPin, Search } from "lucide-react";
 
@@ -76,13 +76,41 @@ export function RegistrationForm({
   };
 }) {
   const [searchState, searchAction] = useActionState(searchOrganizationsAction, initialJoin);
-  const [addressState, addressAction] = useActionState(lookupAddressAction, initialAddress);
+  const [addressState, setAddressState] = useState<AddressLookupState>(initialAddress);
+  const [zoektAdres, startZoeken] = useTransition();
+  const formulier = useRef<HTMLFormElement>(null);
   const [state, formAction] = useActionState(completeRegistrationAction, initialRegistration);
   const [gekozen, setGekozen] = useState<OrganizationOption | null>(null);
   const [cjp, setCjp] = useState<"ja" | "nee" | "onbekend">("onbekend");
 
   const fout = (veld: keyof RegistrationState["errors"]) => state.errors?.[veld] ?? null;
-  const addressKey = `${gekozen?.id ?? "nieuw"}-${addressState.message ?? "leeg"}`;
+  const addressKey = gekozen?.id ?? "nieuw";
+
+  /**
+   * Adres opzoeken zonder het formulier te versturen. Een verstuurd formulier
+   * wordt na afloop leeggemaakt, en dan was alles wat al was ingevuld weg.
+   * Nu worden alleen de adresvelden gevuld, en alleen als er iets is gevonden.
+   */
+  function zoekAdres() {
+    const form = formulier.current;
+    if (!form) return;
+    const gegevens = new FormData(form);
+    startZoeken(async () => {
+      const uitkomst = await lookupAddressAction(initialAddress, gegevens);
+      setAddressState(uitkomst);
+      const adres = uitkomst.address;
+      if (!adres) return;
+      const vul = (naam: string, waarde: string) => {
+        const veld = form.elements.namedItem(naam);
+        if (veld instanceof HTMLInputElement && waarde) veld.value = waarde;
+      };
+      vul("postal_code", adres.postalCode);
+      vul("street", adres.street);
+      vul("house_number", adres.houseNumber);
+      vul("house_number_addition", adres.houseNumberAddition);
+      vul("city", adres.city);
+    });
+  }
 
   return (
     <div className="space-y-8">
@@ -170,7 +198,7 @@ export function RegistrationForm({
         )}
       </section>
 
-      <form action={formAction} className="space-y-5">
+      <form ref={formulier} action={formAction} className="space-y-5">
         <input type="hidden" name="organization_id" value={gekozen?.id ?? ""} />
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -179,6 +207,7 @@ export function RegistrationForm({
               id="first_name"
               name="first_name"
               autoComplete="given-name"
+              placeholder="Sanne"
               defaultValue={state.input?.firstName ?? prefill.firstName}
               required
             />
@@ -188,6 +217,7 @@ export function RegistrationForm({
               id="last_name"
               name="last_name"
               autoComplete="family-name"
+              placeholder="de Vries"
               defaultValue={state.input?.lastName ?? prefill.lastName}
               required
             />
@@ -257,13 +287,13 @@ export function RegistrationForm({
               name="postal_code"
               autoComplete="postal-code"
               placeholder="2801 AB"
-              defaultValue={state.input?.postalCode ?? addressState.address?.postalCode ?? gekozen?.postalCode ?? ""}
+              defaultValue={state.input?.postalCode ?? gekozen?.postalCode ?? ""}
               required
             />
           </Field>
-          <Button type="submit" variant="secondary" formAction={addressAction} formNoValidate className="w-full sm:w-auto">
+          <Button type="button" variant="secondary" onClick={zoekAdres} disabled={zoektAdres} className="w-full sm:w-auto">
             <MapPin aria-hidden className="size-4" />
-            Adres zoeken
+            {zoektAdres ? "Zoeken…" : "Adres zoeken"}
           </Button>
         </div>
 
@@ -278,7 +308,8 @@ export function RegistrationForm({
               id="street"
               name="street"
               autoComplete="address-line1"
-              defaultValue={state.input?.street ?? addressState.address?.street ?? gekozen?.street ?? ""}
+              placeholder="Schoolstraat"
+              defaultValue={state.input?.street ?? gekozen?.street ?? ""}
               required
             />
           </Field>
@@ -288,7 +319,8 @@ export function RegistrationForm({
               id="house_number"
               name="house_number"
               inputMode="numeric"
-              defaultValue={state.input?.houseNumber ?? addressState.address?.houseNumber ?? gekozen?.houseNumber ?? ""}
+              placeholder="12"
+              defaultValue={state.input?.houseNumber ?? gekozen?.houseNumber ?? ""}
               required
             />
           </Field>
@@ -303,7 +335,7 @@ export function RegistrationForm({
               id="house_number_addition"
               name="house_number_addition"
               placeholder="A"
-              defaultValue={state.input?.houseNumberAddition ?? addressState.address?.houseNumberAddition ?? gekozen?.houseNumberAddition ?? ""}
+              defaultValue={state.input?.houseNumberAddition ?? gekozen?.houseNumberAddition ?? ""}
             />
           </Field>
         </div>
@@ -316,7 +348,7 @@ export function RegistrationForm({
               name="city"
               autoComplete="address-level2"
               placeholder="Gouda"
-              defaultValue={state.input?.city ?? addressState.address?.city ?? gekozen?.city ?? ""}
+              defaultValue={state.input?.city ?? gekozen?.city ?? ""}
               required
             />
           </Field>
