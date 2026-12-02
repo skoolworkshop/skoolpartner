@@ -349,15 +349,21 @@ export async function syncMoneybirdInvoices(): Promise<SyncResult> {
       invoices = await client.listVerstuurdeFacturenVanaf(beginSchooljaar());
     }
 
-    // Wat al binnen is en sindsdien niet veranderde, slaan we over.
-    const { data: bekend } = await supabase
-      .from("invoices")
-      .select("moneybird_invoice_id, raw");
+    // Wat al binnen is, sindsdien niet veranderde en al aan een boeking hangt,
+    // slaan we over. Een factuur zonder boeking proberen we opnieuw: de
+    // boeking kan inmiddels wel binnen zijn.
+    const [{ data: bekend }, { data: gekoppeld }] = await Promise.all([
+      supabase.from("invoices").select("id, moneybird_invoice_id, raw"),
+      supabase.from("booking_invoices").select("invoice_id"),
+    ]);
+    const metBoeking = new Set((gekoppeld ?? []).map((rij) => rij.invoice_id));
     const laatsteVersie = new Map(
-      (bekend ?? []).map((rij) => [
-        String(rij.moneybird_invoice_id),
-        (rij.raw as { updated_at?: string } | null)?.updated_at ?? null,
-      ])
+      (bekend ?? [])
+        .filter((rij) => metBoeking.has(rij.id))
+        .map((rij) => [
+          String(rij.moneybird_invoice_id),
+          (rij.raw as { updated_at?: string } | null)?.updated_at ?? null,
+        ])
     );
 
     const kandidaten = await laadKandidaten();
