@@ -33,6 +33,15 @@ export interface MoneybirdSalesInvoice {
   updated_at: string | null;
   details?: MoneybirdInvoiceDetail[];
   contact?: MoneybirdContact | null;
+  /** De contactpersoon aan wie deze factuur is gericht, als die is gekozen. */
+  contact_person?: MoneybirdContactPerson | null;
+}
+
+export interface MoneybirdContactPerson {
+  id?: string | null;
+  firstname: string | null;
+  lastname: string | null;
+  email: string | null;
 }
 
 export interface MoneybirdContact {
@@ -44,6 +53,9 @@ export interface MoneybirdContact {
   customer_id: string | null;
   city: string | null;
   send_invoices_to_email: string | null;
+  address1?: string | null;
+  zipcode?: string | null;
+  contact_people?: MoneybirdContactPerson[];
 }
 
 export interface MoneybirdAdministration {
@@ -147,6 +159,29 @@ export class MoneybirdClient {
     if (params.page) search.set("page", String(params.page));
     if (params.updatedAfter) search.set("filter", `updated_after:${params.updatedAfter}`);
     return this.request<MoneybirdSalesInvoice[]>(`/sales_invoices.json?${search.toString()}`);
+  }
+
+  /**
+   * Alle verstuurde facturen met een factuurdatum vanaf deze dag, alle
+   * pagina's. Concepten en ingeplande facturen blijven weg: die heeft de klant
+   * nog niet gekregen, dus die horen ook niet in zijn overzicht.
+   */
+  async listVerstuurdeFacturenVanaf(vanaf: string, maxPaginas = 30) {
+    const tot = new Date();
+    tot.setUTCFullYear(tot.getUTCFullYear() + 1);
+    const periode = `${vanaf.replaceAll("-", "")}..${tot.toISOString().slice(0, 10).replaceAll("-", "")}`;
+    const alles: MoneybirdSalesInvoice[] = [];
+    for (let pagina = 1; pagina <= maxPaginas; pagina += 1) {
+      const search = new URLSearchParams({
+        per_page: "100",
+        page: String(pagina),
+        filter: `period:${periode},state:open|pending_payment|reminded|late|paid|uncollectible`,
+      });
+      const deel = await this.request<MoneybirdSalesInvoice[]>(`/sales_invoices.json?${search.toString()}`);
+      alles.push(...deel);
+      if (deel.length < 100) break;
+    }
+    return alles;
   }
 
   /** De webhooks die bij deze administratie zijn aangemeld. Puur lezen. */

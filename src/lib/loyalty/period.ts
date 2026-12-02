@@ -86,3 +86,25 @@ export function invoiceBelongsToPeriod(
   }
   return isWithinPartnerPeriod(invoice.invoice_date ?? invoice.created_at ?? null, enrolledAt);
 }
+
+/**
+ * De eerste dag van het lopende schooljaar: 1 augustus.
+ *
+ * Bij een nieuwe school halen wij facturen en boekingen van dit schooljaar
+ * erbij, zodat de klant zijn eigen overzicht compleet ziet. Punten blijven
+ * alleen voor boekingen vanaf het startmoment.
+ */
+export function beginSchooljaar(nu: Date = new Date()): string {
+  const jaar = nu.getUTCMonth() >= 7 ? nu.getUTCFullYear() : nu.getUTCFullYear() - 1;
+  return `${jaar}-08-01`;
+}
+
+/**
+ * Vanaf welke datum hoort een factuur in het overzicht van deze locatie?
+ * Het vroegste van het startmoment en het begin van het schooljaar.
+ */
+export function overzichtVanaf(startmoment: string, nu: Date = new Date()): string {
+  const schooljaar = beginSchooljaar(nu);
+  const start = dagInNederland(startmoment);
+  return start < schooljaar ? start : schooljaar;
+}

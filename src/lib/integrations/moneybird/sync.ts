@@ -2,7 +2,7 @@ import "server-only";
 
 import { integrationMode } from "@/lib/env";
 import { createServiceSupabase } from "@/lib/supabase/server";
-import { isWithinPartnerPeriod } from "@/lib/loyalty/period";
+import { beginSchooljaar, isWithinPartnerPeriod, overzichtVanaf } from "@/lib/loyalty/period";
 import {
   markSyncError,
   markSyncStart,
@@ -20,6 +20,8 @@ import {
 } from "./matching";
 import type { InvoiceState } from "@/lib/types/database";
 import { startmomentVanLocatie } from "@/lib/loyalty/locatie";
+import { adresUitTekst, herkenLocatie, type Bewijs, type KandidaatLocatie } from "@/lib/organizations/herkenning";
+import { laadKandidaten } from "@/lib/organizations/kandidaten";
 
 /**
  * Bij welke schoollocatie hoort dit Moneybird-contact?
@@ -54,27 +56,43 @@ export function beoordeelKoppeling(organisatieIds: string[]): Koppeling {
   return { soort: "gevonden", organisatieId: uniek[0] };
 }
 
-async function zoekKoppeling(contactId: string | null): Promise<Koppeling> {
-  if (!contactId) return { soort: "geen" };
-  const supabase = createServiceSupabase();
+/**
+ * Wat een factuur over de klant zegt, als bewijs voor de herkenning.
+ *
+ * Het adres van de contactpersoon op de factuur weegt het zwaarst. Het
+ * algemene factuuradres en de andere contactpersonen bij het Moneybird-contact
+ * tellen minder: bij een stichting horen daar vaak meerdere scholen bij.
+ */
+export function bewijsUitFactuur(invoice: MoneybirdSalesInvoice): Bewijs {
+  const contact = invoice.contact ?? null;
+  const persoon = invoice.contact_person ?? null;
+  const adres = adresUitTekst([contact?.address1, contact?.zipcode, contact?.city].filter(Boolean).join(" "));
+  return {
+    moneybirdContactId: invoice.contact_id,
+    sterkeEmails: [persoon?.email],
+    zwakkeEmails: [
+      contact?.email,
+      contact?.send_invoices_to_email,
+      ...(contact?.contact_people ?? []).map((p) => p.email),
+    ],
+    personen: [
+      [persoon?.firstname, persoon?.lastname].filter(Boolean).join(" "),
+      [contact?.firstname, contact?.lastname].filter(Boolean).join(" "),
+    ],
+    organisatieNamen: [contact?.company_name],
+    adressen: [{ postcode: contact?.zipcode ?? adres.postcode, huisnummer: adres.huisnummer }],
+    plaatsen: [contact?.city],
+  };
+}
 
-  const [{ data: mappings }, { data: contacten }] = await Promise.all([
-    supabase
-      .from("external_record_mappings")
-      .select("internal_id")
-      .eq("system", "moneybird")
-      .eq("entity_type", "contact")
-      .eq("external_id", contactId),
-    supabase
-      .from("organization_contacts")
-      .select("organization_id")
-      .eq("moneybird_contact_id", contactId),
-  ]);
-
-  return beoordeelKoppeling([
-    ...(mappings ?? []).map((rij) => rij.internal_id as string),
-    ...(contacten ?? []).map((rij) => rij.organization_id as string),
-  ]);
+async function zoekKoppeling(
+  invoice: MoneybirdSalesInvoice,
+  kandidaten?: KandidaatLocatie[]
+): Promise<Koppeling> {
+  const herkenning = herkenLocatie(bewijsUitFactuur(invoice), kandidaten ?? (await laadKandidaten()));
+  if (herkenning.soort === "gevonden") return { soort: "gevonden", organisatieId: herkenning.organisatieId };
+  if (herkenning.soort === "twijfel") return { soort: "meerdere", organisaties: herkenning.organisaties };
+  return { soort: "geen" };
 }
 
 /**
@@ -84,13 +102,16 @@ async function zoekKoppeling(contactId: string | null): Promise<Koppeling> {
  * Idempotent: de unieke index op moneybird_invoice_id zorgt ervoor dat
  * herhaalde webhooks of syncs nooit dubbele rijen of dubbele punten opleveren.
  */
-export async function upsertInvoice(invoice: MoneybirdSalesInvoice): Promise<{
+export async function upsertInvoice(
+  invoice: MoneybirdSalesInvoice,
+  kandidaten?: KandidaatLocatie[]
+): Promise<{
   invoiceId: string | null;
   releasedTransactions: number;
   overgeslagen?: "geen-koppeling" | "meerdere-locaties" | "geen-deelname" | "voor-deelname";
 }> {
   const supabase = createServiceSupabase();
-  const koppeling = await zoekKoppeling(invoice.contact_id);
+  const koppeling = await zoekKoppeling(invoice, kandidaten);
 
   /*
     De harde regel: geen locatie, geen factuur.
@@ -124,35 +145,37 @@ export async function upsertInvoice(invoice: MoneybirdSalesInvoice): Promise<{
 
   const organizationId = koppeling.organisatieId;
 
-  // Wij halen de bestaande administratie van een klant niet binnen. Hoort deze
-  // factuur bij een organisatie die meedoet, en dateert zij van vóór haar
-  // SkoolPartner-startmoment, dan slaan wij haar niet op. Een factuur die er al
-  // stond werken wij wel gewoon bij, bijvoorbeeld als er betaald wordt.
-  if (organizationId) {
-    const { data: bestaat } = await supabase
-      .from("invoices")
-      .select("id")
-      .eq("moneybird_invoice_id", invoice.id)
-      .maybeSingle();
+  /*
+    Welke facturen horen in het overzicht van deze locatie?
 
-    if (!bestaat) {
-      // Het startmoment van de locatie: het vroegste van alle collega's. Met
-      // meerdere contactpersonen zijn er meerdere regels, en dan is de eerste de
-      // dag waarop de school ging meedoen.
-      const startmoment = await startmomentVanLocatie(supabase, organizationId);
+    Alles vanaf het begin van het schooljaar, ook van vóór de aanmelding. Zo
+    ziet een nieuwe school meteen haar eigen facturen van dit jaar. Punten
+    hangen daar niet aan: die komen alleen uit boekingen vanaf het startmoment,
+    en een oude boeking heeft geen punten om vrij te geven.
 
-      // Een locatie die wel gekoppeld is maar nog niet meedoet, heeft geen
-      // startmoment. Zonder die grens zou de eerste synchronisatie haar hele
-      // factuurhistorie binnenhalen. Dus: eerst deelname, dan pas facturen.
-      if (!startmoment) {
-        return { invoiceId: null, releasedTransactions: 0, overgeslagen: "geen-deelname" };
-      }
+    Een factuur die er al stond werken wij altijd bij, bijvoorbeeld als er
+    betaald wordt.
+  */
+  const startmoment = await startmomentVanLocatie(supabase, organizationId);
+  const { data: bestaat } = await supabase
+    .from("invoices")
+    .select("id")
+    .eq("moneybird_invoice_id", invoice.id)
+    .maybeSingle();
 
-      if (!isWithinPartnerPeriod(invoice.invoice_date, startmoment)) {
-        return { invoiceId: null, releasedTransactions: 0, overgeslagen: "voor-deelname" };
-      }
+  if (!bestaat) {
+    // Een locatie die nog niet meedoet heeft geen startmoment. Dan halen wij
+    // ook niets binnen: eerst deelname, dan pas facturen.
+    if (!startmoment) {
+      return { invoiceId: null, releasedTransactions: 0, overgeslagen: "geen-deelname" };
+    }
+    if (!invoice.invoice_date || invoice.invoice_date < overzichtVanaf(startmoment)) {
+      return { invoiceId: null, releasedTransactions: 0, overgeslagen: "voor-deelname" };
     }
   }
+
+  // Van vóór de aanmelding: alleen om te bekijken, niet om na te lopen.
+  const vanVoorDeelname = !isWithinPartnerPeriod(invoice.invoice_date, startmoment);
 
   const totalIncl = amountToCents(invoice.total_price_incl_tax);
   const totalPaid = amountToCents(invoice.total_paid);
@@ -219,7 +242,7 @@ export async function upsertInvoice(invoice: MoneybirdSalesInvoice): Promise<{
 
   // Koppeling met een boeking proberen.
   if (saved.organization_id) {
-    await linkInvoiceToBooking(saved.id, saved.organization_id, invoice);
+    await linkInvoiceToBooking(saved.id, saved.organization_id, invoice, vanVoorDeelname);
   }
 
   // Punten vrijgeven bij volledige betaling.
@@ -237,7 +260,8 @@ export async function upsertInvoice(invoice: MoneybirdSalesInvoice): Promise<{
 async function linkInvoiceToBooking(
   invoiceId: string,
   organizationId: string,
-  invoice: MoneybirdSalesInvoice
+  invoice: MoneybirdSalesInvoice,
+  vanVoorDeelname = false
 ) {
   const supabase = createServiceSupabase();
 
@@ -265,10 +289,14 @@ async function linkInvoiceToBooking(
   );
 
   if (!outcome.bookingId) {
-    await supabase
-      .from("invoices")
-      .update({ needs_review: true, review_reasons: outcome.reasons })
-      .eq("id", invoiceId);
+    // Een oude factuur zonder boeking hoeft niemand na te lopen: daar hangen
+    // geen punten aan.
+    if (!vanVoorDeelname) {
+      await supabase
+        .from("invoices")
+        .update({ needs_review: true, review_reasons: outcome.reasons })
+        .eq("id", invoiceId);
+    }
     return;
   }
 
@@ -295,13 +323,6 @@ export async function syncMoneybirdInvoices(): Promise<SyncResult> {
 
   try {
     const supabase = createServiceSupabase();
-    const { data: state } = await supabase
-      .from("integration_sync_state")
-      .select("cursor")
-      .eq("integration", "moneybird")
-      .eq("key", "default")
-      .maybeSingle();
-
     let invoices: MoneybirdSalesInvoice[];
 
     if (mode === "mock") {
@@ -322,16 +343,35 @@ export async function syncMoneybirdInvoices(): Promise<SyncResult> {
     } else {
       const client = MoneybirdClient.fromEnv();
       if (!client) throw new Error("Moneybird-client kon niet worden opgezet");
-      invoices = await client.listSalesInvoices({
-        updatedAfter: state?.cursor ?? undefined,
-      });
+      // Het hele lopende schooljaar, niet alleen wat sinds de vorige keer
+      // veranderde. Meldt een school zich later aan, dan staan haar facturen
+      // van dit jaar er zo de eerstvolgende keer ook in.
+      invoices = await client.listVerstuurdeFacturenVanaf(beginSchooljaar());
     }
 
+    // Wat al binnen is en sindsdien niet veranderde, slaan we over.
+    const { data: bekend } = await supabase
+      .from("invoices")
+      .select("moneybird_invoice_id, raw");
+    const laatsteVersie = new Map(
+      (bekend ?? []).map((rij) => [
+        String(rij.moneybird_invoice_id),
+        (rij.raw as { updated_at?: string } | null)?.updated_at ?? null,
+      ])
+    );
+
+    const kandidaten = await laadKandidaten();
     let processed = 0;
     let released = 0;
+    let ongewijzigd = 0;
     const overgeslagen: Record<string, number> = {};
     for (const invoice of invoices) {
-      const result = await upsertInvoice(invoice);
+      const vorige = laatsteVersie.get(String(invoice.id));
+      if (vorige && invoice.updated_at && vorige === invoice.updated_at) {
+        ongewijzigd += 1;
+        continue;
+      }
+      const result = await upsertInvoice(invoice, kandidaten);
       if (result.overgeslagen) {
         overgeslagen[result.overgeslagen] = (overgeslagen[result.overgeslagen] ?? 0) + 1;
         continue;
@@ -349,6 +389,7 @@ export async function syncMoneybirdInvoices(): Promise<SyncResult> {
       metadata: {
         mode,
         released_transactions: released,
+        ongewijzigd,
         // Wat er niet is binnengehaald, en waarom. Zo is in het logboek terug
         // te zien dat er facturen langsgekomen zijn die wij bewust laten staan.
         overgeslagen: aantalOvergeslagen,

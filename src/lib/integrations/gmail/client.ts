@@ -219,8 +219,8 @@ export class GmailClient {
     return antwoord.sendAs ?? [];
   }
 
-  async listMessages(query: string, pageToken?: string) {
-    const search = new URLSearchParams({ q: query, maxResults: "50" });
+  async listMessages(query: string, pageToken?: string, maxResults = 50) {
+    const search = new URLSearchParams({ q: query, maxResults: String(maxResults) });
     if (pageToken) search.set("pageToken", pageToken);
     return this.request<{
       messages?: { id: string; threadId: string }[];

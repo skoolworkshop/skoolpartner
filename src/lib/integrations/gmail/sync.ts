@@ -2,7 +2,10 @@ import "server-only";
 
 import { integrationMode, serverEnv } from "@/lib/env";
 import { getSettingsWithServiceRole } from "@/lib/settings";
-import { ingestConfirmationEmail } from "@/lib/bookings/ingest";
+import { herbeoordeelBronnen, ingestConfirmationEmail } from "@/lib/bookings/ingest";
+import { beginSchooljaar } from "@/lib/loyalty/period";
+import { laadKandidaten } from "@/lib/organizations/kandidaten";
+import { createServiceSupabase } from "@/lib/supabase/server";
 import {
   markSyncError,
   markSyncStart,
@@ -21,6 +24,9 @@ import {
   type GmailMessage,
 } from "./client";
 import { MOCK_GMAIL_MESSAGES } from "./mock";
+
+/** Zoveel nieuwe berichten halen we per ronde op. De rest volgt de volgende ronde. */
+const MAX_NIEUW_PER_RONDE = 150;
 
 export interface NormalizedEmail {
   messageId: string;
@@ -133,18 +139,43 @@ export async function syncGmail(): Promise<SyncResult> {
           "Gmail is nog niet geautoriseerd. Doorloop eerst Admin > Integraties > Gmail koppelen."
         );
       }
-      // De zoekopdracht wordt beperkt tot het boekingenadres. Wat niet bij
-      // boekingen hoort, verlaat Google dus niet eens.
-      const query = buildScopedQuery(serverEnv.google.mailbox, settings.gmail_sync_query);
-      const list = await client.listMessages(query);
-      const ids = (list.messages ?? []).map((m) => m.id);
-      for (const id of ids) {
+      // Alle bevestigingen van dit schooljaar via het boekingenadres. Wat niet
+      // bij boekingen hoort, verlaat Google dus niet eens. Wat we al kennen
+      // halen we niet opnieuw op; nieuwe berichten gaan in porties, zodat een
+      // eerste keer met een volle mailbox gewoon over meerdere rondes loopt.
+      const vanaf = beginSchooljaar().replaceAll("-", "/");
+      const query = buildScopedQuery(
+        serverEnv.google.mailbox,
+        `subject:bevestiging after:${vanaf} -in:spam -in:trash -in:drafts`
+      );
+      const ids: string[] = [];
+      let pageToken: string | undefined;
+      for (let pagina = 0; pagina < 10; pagina += 1) {
+        const list = await client.listMessages(query, pageToken, 500);
+        ids.push(...(list.messages ?? []).map((m) => m.id));
+        pageToken = list.nextPageToken;
+        if (!pageToken) break;
+      }
+
+      const bekend = new Set<string>();
+      const supabase = createServiceSupabase();
+      for (let i = 0; i < ids.length; i += 200) {
+        const { data } = await supabase
+          .from("booking_sources")
+          .select("external_message_id")
+          .eq("channel", "gmail")
+          .in("external_message_id", ids.slice(i, i + 200));
+        for (const rij of data ?? []) bekend.add(rij.external_message_id);
+      }
+
+      for (const id of ids.filter((id) => !bekend.has(id)).slice(0, MAX_NIEUW_PER_RONDE)) {
         const message = await client.getMessage(id);
         emails.push(normalize(message));
       }
     }
 
     const mailbox = serverEnv.google.mailbox;
+    const kandidaten = await laadKandidaten();
     let bookingCount = 0;
     let reviewCount = 0;
 
@@ -172,15 +203,20 @@ export async function syncGmail(): Promise<SyncResult> {
           labels: email.labels,
           receivedAt: email.sentAt,
           headers: email.headers,
-        });
+        }, kandidaten);
         if (outcome.status === "created") bookingCount += 1;
         if (outcome.status === "needs_review") reviewCount += 1;
       }
     }
 
+    // Bevestigingen die eerder nog geen boeking werden, opnieuw bekijken: de
+    // school kan zich inmiddels hebben aangemeld.
+    const opnieuw = await herbeoordeelBronnen(`${beginSchooljaar()}T00:00:00Z`, kandidaten);
+    bookingCount += opnieuw.aangemaakt;
+
     await markSyncSuccess("gmail", {
       itemsProcessed: emails.length,
-      metadata: { mode, bookings: bookingCount, review: reviewCount },
+      metadata: { mode, bookings: bookingCount, review: reviewCount, opnieuw_bekeken: opnieuw.bekeken },
     });
 
     return {

@@ -1,0 +1,120 @@
+import { describe, expect, it } from "vitest";
+
+import { parseConfirmationEmail } from "@/lib/bookings/parser";
+
+/**
+ * De standaard bevestigingsmail van Skool Workshop, zoals die echt verstuurd
+ * wordt. Verzonnen school, verzonnen persoon, verzonnen telefoonnummer.
+ */
+const MAIL = [
+  "Beste Sanne,",
+  "",
+  "Bedankt voor je akkoord! Hierbij bevestigen wij de details van de door jou geboekte workshops op 08-12-2026 bij Zonnebloem Lyceum. Hieronder vind je een overzicht van de planning en afspraken:",
+  "",
+  "Naam workshop(s): Workshop Vlog & Workshop Videoclip Maken​",
+  "",
+  "Tijdstip workshop: 12:00 uur",
+  "",
+  "Aantal workshoprondes:2",
+  "",
+  "Aantal personen: 14​",
+  "",
+  "Locatie",
+  "",
+  "Zonnebloem Lyceum",
+  "",
+  "Bloemenweg 10, 1234 AB Voorbeeldstad",
+  "",
+  "Zonnebloem Lyceum",
+  "",
+  "Contact",
+  "",
+  "Opdrachtgever: Sanne de Vries, 0600000000",
+  "",
+  "Skool Workshop: 085-0000000",
+  "",
+  "Tijdschema",
+  "",
+  "11:45u Aankomst workshopdocent",
+  "",
+  "11:45u-12:00u Voorbereiding workshopruimte",
+  "",
+  "12:00u-12:45u Workshopronde 1 (Vloggen)",
+  "",
+  "13:15u-14:00u Workshopronde 2 (Videoclip Maken)",
+  "",
+  "14:00u-14:15u Afbouw / vertrek workshopdocent",
+  "",
+  "Financiën",
+  "",
+  "De factuur wordt zeven dagen voor aanvang van de workshop verstuurd.",
+  "",
+  "Met vriendelijke groet,",
+  "",
+  "Afwezig: vrijdag",
+].join("\n");
+
+const INSTELLINGEN = {
+  confirmationLabel: "Mijn Skool/Boekingsbevestiging",
+  allowedFromDomains: ["skoolworkshop.nl"],
+  minimumBookingMinutes: 60,
+};
+
+function lees(overschrijf: Partial<Parameters<typeof parseConfirmationEmail>[0]> = {}) {
+  return parseConfirmationEmail(
+    {
+      messageId: "m1",
+      threadId: "t1",
+      from: "boekingen@skoolworkshop.nl",
+      to: ["s.devries@zonnebloem.nl"],
+      subject: "Bevestiging workshop Vlog & Videoclip op 08-12-2026 in Voorbeeldstad",
+      bodyText: MAIL,
+      ...overschrijf,
+    },
+    INSTELLINGEN
+  );
+}
+
+describe("standaard bevestigingsmail van Skool Workshop", () => {
+  it("herkent hem als definitieve bevestiging, ook zonder label", () => {
+    const uitkomst = lees();
+    expect(uitkomst.isConfirmation).toBe(true);
+    expect(uitkomst.confidence).toBeGreaterThanOrEqual(0.95);
+    expect(uitkomst.reviewReasons).toEqual([]);
+  });
+
+  it("haalt alle boekingsgegevens eruit", () => {
+    const { extracted } = lees();
+    expect(extracted).toMatchObject({
+      organizationName: "Zonnebloem Lyceum",
+      contactName: "Sanne de Vries",
+      contactEmail: "s.devries@zonnebloem.nl",
+      workshopName: "Workshop Vlog & Workshop Videoclip Maken",
+      workshopCount: 2,
+      minutesPerWorkshop: 45,
+      date: "2026-12-08",
+      startTime: "12:00",
+      endTime: "14:00",
+      participants: 14,
+    });
+    expect(extracted.location).toBe("Zonnebloem Lyceum, Bloemenweg 10, 1234 AB Voorbeeldstad");
+  });
+
+  it("vertrouwt het sjabloon niet als iemand anders het doorstuurt", () => {
+    const uitkomst = lees({ from: "iemand@zonnebloem.nl" });
+    expect(uitkomst.confidence).toBeLessThan(0.95);
+  });
+
+  it("ziet een antwoord van de klant niet als nieuwe boeking", () => {
+    const uitkomst = lees({ from: "s.devries@zonnebloem.nl", subject: "Re: Bevestiging workshop Vlog & Videoclip op 08-12-2026 in Voorbeeldstad" });
+    expect(uitkomst.isConfirmation).toBe(false);
+  });
+
+  it("vraagt om controle als er meer workshops dan rondes staan", () => {
+    const uitkomst = lees({
+      bodyText: MAIL.replace("Workshop Vlog & Workshop Videoclip Maken", "Graffiti, Rap, Theatersport")
+        .replace("13:15u-14:00u Workshopronde 2 (Videoclip Maken)\n", ""),
+    });
+    expect(uitkomst.reviewReasons.join(" ")).toContain("meer workshops dan rondes");
+  });
+});

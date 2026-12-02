@@ -7,6 +7,8 @@ import { awardPointsForBooking } from "@/lib/loyalty/ledger";
 import { parseConfirmationEmail, type ParserInput, type ParseResult } from "./parser";
 import type { Json } from "@/lib/types/database";
 import { bewaarGeverifieerdContact } from "@/lib/organizations/contacten";
+import { adresUitTekst, herkenLocatie, type KandidaatLocatie } from "@/lib/organizations/herkenning";
+import { laadKandidaten } from "@/lib/organizations/kandidaten";
 
 export interface IngestOutcome {
   status: "created" | "needs_review" | "ignored" | "duplicate";
@@ -20,113 +22,177 @@ interface OrganizationResolution {
   certain: boolean;
   reasons: string[];
   method: string;
+  /** Herkend op het e-mailadres van de contactpersoon zelf. */
+  viaEmail: boolean;
 }
 
 /**
  * Bepaalt bij welke organisatie een bevestiging hoort.
  *
- * Volgorde van betrouwbaarheid:
- *  1. geverifieerde contactpersoon (exact e-mailadres)
- *  2. exacte schoolnaam én een passend adres/plaats
- *  3. exacte organisatienaam (alleen als suggestie, nooit als zekerheid)
- *
- * Een e-maildomein is bewust nooit voldoende: verschillende locaties van
- * dezelfde scholengroep mogen niet worden samengevoegd.
+ * Dezelfde herkenning als bij facturen: e-mailadres, naam van de
+ * contactpersoon, schoolnaam, adres en plaats tellen samen. Een naam alleen is
+ * nooit genoeg, schoolnaam plus naam van de contactpersoon wel. Een
+ * e-maildomein telt nooit mee: verschillende locaties van dezelfde
+ * scholengroep mogen niet worden samengevoegd.
  */
-export async function resolveOrganization(params: {
-  contactEmail: string | null;
-  recipientEmails: string[];
-  organizationName: string | null;
-  location: string | null;
-}): Promise<OrganizationResolution> {
+export async function resolveOrganization(
+  params: {
+    contactEmail: string | null;
+    recipientEmails: string[];
+    contactName?: string | null;
+    organizationName: string | null;
+    location: string | null;
+    eigenDomeinen?: string[];
+  },
+  kandidaten?: KandidaatLocatie[]
+): Promise<OrganizationResolution> {
+  const eigen = (params.eigenDomeinen ?? ["skoolworkshop.nl"]).map((d) => d.toLowerCase());
+  const extern = (adres: string) => !eigen.includes(adres.split("@")[1]?.toLowerCase() ?? "");
+  const adres = adresUitTekst(params.location);
+
+  const herkenning = herkenLocatie(
+    {
+      sterkeEmails: [params.contactEmail, ...params.recipientEmails.filter(extern)],
+      personen: [params.contactName],
+      organisatieNamen: [params.organizationName, params.location?.split(",")[0]],
+      adressen: [{ postcode: adres.postcode, huisnummer: adres.huisnummer }],
+      plaatsen: [adres.plaats],
+    },
+    kandidaten ?? (await laadKandidaten())
+  );
+
+  if (herkenning.soort === "gevonden") {
+    return {
+      organizationId: herkenning.organisatieId,
+      certain: true,
+      reasons: [],
+      method: `herkend: ${herkenning.redenen.join(", ")}`,
+      viaEmail: herkenning.redenen.includes("e-mailadres van de contactpersoon"),
+    };
+  }
+
+  if (herkenning.soort === "twijfel") {
+    return { organizationId: null, certain: false, reasons: herkenning.redenen, method: "twijfel", viaEmail: false };
+  }
+
+  return {
+    organizationId: herkenning.suggestie,
+    certain: false,
+    reasons: [...herkenning.redenen, "Organisatie kon niet worden bepaald"],
+    method: herkenning.suggestie ? "suggestie" : "none",
+    viaEmail: false,
+  };
+}
+
+type Instellingen = Awaited<ReturnType<typeof getSettingsWithServiceRole>>;
+
+interface Beoordeling {
+  parsed: ParseResult;
+  resolution: OrganizationResolution;
+  reviewReasons: string[];
+  canAutoCreate: boolean;
+  matchStatus: "ignored" | "matched" | "needs_review";
+}
+
+/** Lezen en herkennen, zonder iets op te slaan. */
+async function beoordeelBron(
+  input: ParserInput,
+  settings: Instellingen,
+  kandidaten?: KandidaatLocatie[]
+): Promise<Beoordeling> {
+  const parsed: ParseResult = parseConfirmationEmail(input, {
+    confirmationLabel: settings.booking_confirmation_label,
+    allowedFromDomains: settings.booking_confirmation_from_domains,
+    minimumBookingMinutes: settings.minimum_booking_minutes,
+  });
+
+  const resolution = await resolveOrganization(
+    {
+      contactEmail: parsed.extracted.contactEmail,
+      recipientEmails: [...(input.to ?? []), ...(input.cc ?? [])],
+      contactName: parsed.extracted.contactName,
+      organizationName: parsed.extracted.organizationName,
+      location: parsed.extracted.location,
+      eigenDomeinen: settings.booking_confirmation_from_domains,
+    },
+    kandidaten
+  );
+
+  const reviewReasons = [...parsed.reviewReasons, ...resolution.reasons];
+  const threshold = settings.parser_auto_approve_threshold / 100;
+
+  const canAutoCreate =
+    settings.parser_enabled &&
+    parsed.isConfirmation &&
+    resolution.certain &&
+    reviewReasons.length === 0 &&
+    parsed.confidence >= threshold &&
+    Boolean(parsed.extracted.workshopName) &&
+    Boolean(parsed.extracted.minutesPerWorkshop) &&
+    Boolean(parsed.extracted.workshopCount);
+
+  return {
+    parsed,
+    resolution,
+    reviewReasons,
+    canAutoCreate,
+    matchStatus: !parsed.isConfirmation ? "ignored" : canAutoCreate ? "matched" : "needs_review",
+  };
+}
+
+function bronVelden(beoordeling: Beoordeling) {
+  const { parsed, resolution } = beoordeling;
+  return {
+    parser_version: parsed.parserVersion,
+    parsed: {
+      extracted: parsed.extracted,
+      signals: parsed.signals,
+      resolution_method: resolution.method,
+    } as unknown as Json,
+    confidence: Number(parsed.confidence.toFixed(3)),
+    match_status: beoordeling.matchStatus,
+    review_reasons: beoordeling.reviewReasons,
+    suggested_organization_id: resolution.organizationId,
+  };
+}
+
+/** Maakt de boeking aan bij een bron die zeker is, en kent eventuele punten toe. */
+async function maakBoekingVanBron(
+  sourceId: string,
+  receivedAt: string | null | undefined,
+  beoordeling: Beoordeling
+): Promise<string> {
   const supabase = createServiceSupabase();
-  const reasons: string[] = [];
+  const { parsed, resolution } = beoordeling;
 
-  const candidateEmails = [params.contactEmail, ...params.recipientEmails]
-    .filter((value): value is string => Boolean(value))
-    .map((value) => value.toLowerCase());
+  const bookingId = await createBookingFromSource({
+    sourceId,
+    organizationId: resolution.organizationId!,
+    extracted: parsed.extracted,
+    origin: "email_parser",
+    // De bevestigingsmail is het moment waarop de boeking tot stand kwam.
+    bookedAt: receivedAt ?? new Date().toISOString(),
+  });
 
-  for (const email of candidateEmails) {
-    const { data: contact } = await supabase
-      .from("organization_contacts")
-      .select("organization_id")
-      .eq("email", email)
-      .eq("is_verified", true)
-      .maybeSingle();
-    if (contact?.organization_id) {
-      return {
-        organizationId: contact.organization_id,
-        certain: true,
-        reasons: [],
-        method: `verified_contact:${email}`,
-      };
-    }
+  // Herkend op naam, adres of school, maar niet op dit e-mailadres? Dan
+  // onthouden we het adres, zodat de volgende boeking direct herkend wordt.
+  if (!resolution.viaEmail && parsed.extracted.contactEmail) {
+    await bewaarGeverifieerdContact(supabase, {
+      organizationId: resolution.organizationId!,
+      email: parsed.extracted.contactEmail,
+      fullName: parsed.extracted.contactName,
+    });
   }
 
-  if (params.organizationName) {
-    const { data: byName } = await supabase
-      .from("organizations")
-      .select("id, name, address_line, street, house_number, postal_code, city")
-      .ilike("name", params.organizationName.trim())
-      .eq("status", "active")
-      .limit(10);
+  await supabase
+    .from("booking_sources")
+    .update({ booking_id: bookingId, processed_at: new Date().toISOString() })
+    .eq("id", sourceId);
 
-    const sterkeMatches = (byName ?? []).filter((organization) =>
-      organizationLocationMatches(params.location, organization)
-    );
-    if (sterkeMatches.length === 1) {
-      return {
-        organizationId: sterkeMatches[0].id,
-        certain: true,
-        reasons: [],
-        method: "name_and_location_match",
-      };
-    }
-    if (sterkeMatches.length > 1) reasons.push("Schoolnaam en locatie horen bij meerdere organisaties");
-
-    if (byName && byName.length === 1) {
-      reasons.push("Organisatie alleen op naam herkend, dit vraagt bevestiging");
-      return {
-        organizationId: byName[0].id,
-        certain: false,
-        reasons,
-        method: "name_match",
-      };
-    }
-  }
-
-  reasons.push("Organisatie kon niet worden bepaald");
-  return { organizationId: null, certain: false, reasons, method: "none" };
-}
-
-function normaliseerVergelijking(value: string | null | undefined): string {
-  return (value ?? "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-}
-
-export function organizationLocationMatches(
-  location: string | null,
-  organization: {
-    address_line: string | null; street: string | null; house_number: string | null;
-    postal_code: string | null; city: string | null;
-  }
-): boolean {
-  const gezocht = normaliseerVergelijking(location);
-  if (gezocht.length < 3) return false;
-  const adres = normaliseerVergelijking([
-    organization.address_line,
-    organization.street,
-    organization.house_number,
-    organization.postal_code,
-    organization.city,
-  ].filter(Boolean).join(" "));
-  const plaats = normaliseerVergelijking(organization.city);
-  return Boolean(adres && (adres.includes(gezocht) || gezocht.includes(adres))) ||
-    Boolean(plaats.length >= 3 && gezocht.includes(plaats));
+  // Punten alleen voor boekingen vanaf het startmoment; dat bewaakt
+  // awardPointsForBooking zelf.
+  await awardPointsForBooking(bookingId);
+  return bookingId;
 }
 
 /**
@@ -135,7 +201,10 @@ export function organizationLocationMatches(
  * Idempotent: de unieke index op (channel, external_message_id) zorgt ervoor
  * dat dezelfde Gmail-message nooit twee keer een boeking of punten oplevert.
  */
-export async function ingestConfirmationEmail(input: ParserInput): Promise<IngestOutcome> {
+export async function ingestConfirmationEmail(
+  input: ParserInput,
+  kandidaten?: KandidaatLocatie[]
+): Promise<IngestOutcome> {
   const supabase = createServiceSupabase();
   const settings = await getSettingsWithServiceRole();
 
@@ -155,31 +224,7 @@ export async function ingestConfirmationEmail(input: ParserInput): Promise<Inges
     };
   }
 
-  const parsed: ParseResult = parseConfirmationEmail(input, {
-    confirmationLabel: settings.booking_confirmation_label,
-    allowedFromDomains: settings.booking_confirmation_from_domains,
-    minimumBookingMinutes: settings.minimum_booking_minutes,
-  });
-
-  const resolution = await resolveOrganization({
-    contactEmail: parsed.extracted.contactEmail,
-    recipientEmails: [...(input.to ?? []), ...(input.cc ?? [])],
-    organizationName: parsed.extracted.organizationName,
-    location: parsed.extracted.location,
-  });
-
-  const reviewReasons = [...parsed.reviewReasons, ...resolution.reasons];
-  const threshold = settings.parser_auto_approve_threshold / 100;
-
-  const canAutoCreate =
-    settings.parser_enabled &&
-    parsed.isConfirmation &&
-    resolution.certain &&
-    reviewReasons.length === 0 &&
-    parsed.confidence >= threshold &&
-    Boolean(parsed.extracted.workshopName) &&
-    Boolean(parsed.extracted.minutesPerWorkshop) &&
-    Boolean(parsed.extracted.workshopCount);
+  const beoordeling = await beoordeelBron(input, settings, kandidaten);
 
   const { data: source, error: sourceError } = await supabase
     .from("booking_sources")
@@ -195,20 +240,7 @@ export async function ingestConfirmationEmail(input: ParserInput): Promise<Inges
       received_at: input.receivedAt ?? new Date().toISOString(),
       snippet: input.bodyText.slice(0, 300),
       body_text: input.bodyText.slice(0, 20000),
-      parser_version: parsed.parserVersion,
-      parsed: {
-        extracted: parsed.extracted,
-        signals: parsed.signals,
-        resolution_method: resolution.method,
-      } as unknown as Json,
-      confidence: Number(parsed.confidence.toFixed(3)),
-      match_status: !parsed.isConfirmation
-        ? "ignored"
-        : canAutoCreate
-          ? "matched"
-          : "needs_review",
-      review_reasons: reviewReasons,
-      suggested_organization_id: resolution.organizationId,
+      ...bronVelden(beoordeling),
     })
     .select("id")
     .single();
@@ -221,39 +253,71 @@ export async function ingestConfirmationEmail(input: ParserInput): Promise<Inges
     throw new Error(`Bron kon niet worden opgeslagen: ${sourceError?.message}`);
   }
 
-  if (!parsed.isConfirmation) {
-    return { status: "ignored", sourceId: source.id, reasons: parsed.reviewReasons };
+  if (beoordeling.matchStatus === "ignored") {
+    return { status: "ignored", sourceId: source.id, reasons: beoordeling.parsed.reviewReasons };
   }
 
-  if (!canAutoCreate) {
-    return { status: "needs_review", sourceId: source.id, reasons: reviewReasons };
+  if (!beoordeling.canAutoCreate) {
+    return { status: "needs_review", sourceId: source.id, reasons: beoordeling.reviewReasons };
   }
 
-  const bookingId = await createBookingFromSource({
-    sourceId: source.id,
-    organizationId: resolution.organizationId!,
-    extracted: parsed.extracted,
-    origin: "email_parser",
-    // De bevestigingsmail is het moment waarop de boeking tot stand kwam.
-    bookedAt: input.receivedAt ?? new Date().toISOString(),
-  });
-
-  if (resolution.method === "name_and_location_match" && parsed.extracted.contactEmail) {
-    await bewaarGeverifieerdContact(supabase, {
-      organizationId: resolution.organizationId!,
-      email: parsed.extracted.contactEmail,
-      fullName: parsed.extracted.contactName,
-    });
-  }
-
-  await supabase
-    .from("booking_sources")
-    .update({ booking_id: bookingId, processed_at: new Date().toISOString() })
-    .eq("id", source.id);
-
-  await awardPointsForBooking(bookingId);
-
+  const bookingId = await maakBoekingVanBron(source.id, input.receivedAt, beoordeling);
   return { status: "created", bookingId, sourceId: source.id, reasons: [] };
+}
+
+/**
+ * Kijkt opnieuw naar bevestigingen die nog geen boeking werden.
+ *
+ * Twee redenen waarom dat later wel kan lukken: de school heeft zich
+ * inmiddels aangemeld, of de mail wordt nu beter gelezen. Alleen bronnen van
+ * dit schooljaar, en nooit iets wat een beheerder al heeft afgewezen.
+ */
+export async function herbeoordeelBronnen(
+  vanaf: string,
+  kandidaten?: KandidaatLocatie[]
+): Promise<{ aangemaakt: number; bekeken: number }> {
+  const supabase = createServiceSupabase();
+  const settings = await getSettingsWithServiceRole();
+  const locaties = kandidaten ?? (await laadKandidaten());
+
+  const { data: bronnen } = await supabase
+    .from("booking_sources")
+    .select("id, external_message_id, external_thread_id, from_email, from_name, to_emails, cc_emails, subject, body_text, received_at, parsed")
+    .eq("channel", "gmail")
+    .is("booking_id", null)
+    .in("match_status", ["ignored", "needs_review"])
+    .gte("received_at", vanaf)
+    .order("received_at", { ascending: true })
+    .limit(500);
+
+  let aangemaakt = 0;
+  for (const bron of bronnen ?? []) {
+    const signalen = ((bron.parsed as { signals?: string[] } | null)?.signals ?? []).join(" ");
+    const input: ParserInput = {
+      messageId: bron.external_message_id,
+      threadId: bron.external_thread_id,
+      from: bron.from_email,
+      fromName: bron.from_name,
+      to: bron.to_emails ?? [],
+      cc: bron.cc_emails ?? [],
+      subject: bron.subject,
+      bodyText: bron.body_text ?? "",
+      // Het label bewaren wij niet los, wel of het er was.
+      labels: signalen.includes("Gmail-label") ? [settings.booking_confirmation_label] : [],
+      receivedAt: bron.received_at,
+      headers: {},
+    };
+
+    const beoordeling = await beoordeelBron(input, settings, locaties);
+    await supabase.from("booking_sources").update(bronVelden(beoordeling)).eq("id", bron.id);
+
+    if (beoordeling.canAutoCreate) {
+      await maakBoekingVanBron(bron.id, bron.received_at, beoordeling);
+      aangemaakt += 1;
+    }
+  }
+
+  return { aangemaakt, bekeken: bronnen?.length ?? 0 };
 }
 
 /** Maakt de daadwerkelijke boeking aan vanuit een geparste of gecontroleerde bron. */

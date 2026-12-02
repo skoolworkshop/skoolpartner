@@ -654,7 +654,7 @@ export default async function OrganizationDetailPage({
             <Card>
               <CardHeader
                 title="Moneybird"
-                description="Bepaalt bij welke locatie een factuur terechtkomt. Wij koppelen op het Moneybird-contact-ID, want dat verandert niet; een bedrijfsnaam wel. Eén contact hoort bij één locatie."
+                description="Facturen worden automatisch herkend op het e-mailadres en de naam van de contactpersoon, de schoolnaam en het adres. Lukt dat niet, bijvoorbeeld bij een stichting die alles via één factuuradres laat lopen, koppel dan hier het Moneybird-contact."
               />
               {mbContacten.length > 0 ? (
                 <ul className="divide-y divide-line-soft">
@@ -683,8 +683,8 @@ export default async function OrganizationDetailPage({
                 </ul>
               ) : (
                 <p className="px-5 py-4 text-sm text-muted">
-                  Nog geen Moneybird-contact gekoppeld. Zolang dat zo is, halen wij van deze locatie
-                  geen enkele factuur binnen. In Moneybird zelf verandert er niets.
+                  Geen vaste koppeling. Facturen van dit schooljaar komen binnen zodra ze zeker bij
+                  deze locatie horen. In Moneybird zelf verandert er niets.
                 </p>
               )}
               <CardBody className="border-t border-line-soft">

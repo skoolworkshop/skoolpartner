@@ -1,10 +1,10 @@
-import { extractBooking, minutesBetween } from "./extract";
+import { extractBooking, extractSkoolSjabloon, isSkoolSjabloon, minutesBetween } from "./extract";
 import type { ParseResult, ParserInput, ParserSettings } from "./types";
 
 export * from "./types";
 export * from "./extract";
 
-export const PARSER_VERSION = "v1";
+export const PARSER_VERSION = "v2";
 
 /**
  * Patronen die een e-mail juist DISKWALIFICEREN als definitieve bevestiging.
@@ -49,6 +49,7 @@ const CONFIRMING_BODY = [
   /hierbij bevestigen wij (uw|je) boeking/i,
   /uw boeking is bevestigd/i,
   /definitief ingepland/i,
+  /hierbij bevestigen wij de details van de door (jou|u) geboekte/i,
 ];
 
 const STRUCTURED_FIELDS = [
@@ -56,6 +57,10 @@ const STRUCTURED_FIELDS = [
   /^\s*datum\s*[:\-–]/im,
   /^\s*tijd(en)?\s*[:\-–]/im,
   /^\s*locatie\s*[:\-–]/im,
+  /^\s*naam workshop\(s\)\s*:/im,
+  /^\s*tijdstip workshop\s*:/im,
+  /^\s*aantal workshoprondes\s*:/im,
+  /^\s*locatie\s*$/im,
 ];
 
 function domainOf(email: string | null | undefined): string | null {
@@ -142,6 +147,37 @@ export function parseConfirmationEmail(
   }
 
   const extracted = extractBooking(body, subject);
+  const schoneTekst = body.replace(/\r\n/g, "\n").replace(/[\u200b-\u200d\ufeff]/g, "");
+  const allowedDomains = settings.allowedFromDomains.map((d) => d.toLowerCase());
+
+  // 6a. De vaste bevestigingsmail van Skool Workshop, verstuurd door onszelf.
+  // Dat is net zo zeker als het label: dit sjabloon gebruiken wij alleen voor
+  // een boeking die rond is.
+  if (
+    isSkoolSjabloon(schoneTekst) &&
+    fromDomain &&
+    allowedDomains.includes(fromDomain) &&
+    /^\s*bevestiging\b/i.test(subject)
+  ) {
+    confidence += 0.45;
+    signals.push("Standaard bevestigingsmail van Skool Workshop herkend");
+
+    const sjabloon = extractSkoolSjabloon(schoneTekst, subject);
+    if (sjabloon.rondesVerschillen) {
+      reviewReasons.push("De rondes duren niet even lang; controleer de duur per workshop");
+    }
+    if (sjabloon.workshopCount && sjabloon.workshopNamen.length > sjabloon.workshopCount) {
+      reviewReasons.push("Er staan meer workshops dan rondes; mogelijk lopen er workshops tegelijk");
+    }
+
+    // De opdrachtgever is degene aan wie de bevestiging is gestuurd.
+    if (!extracted.contactEmail) {
+      const ontvangers = (input.to ?? [])
+        .map((adres) => adres.toLowerCase())
+        .filter((adres) => !allowedDomains.includes(domainOf(adres) ?? ""));
+      if (ontvangers.length === 1) extracted.contactEmail = ontvangers[0];
+    }
+  }
 
   // 6. Boekingsreferentie.
   if (extracted.reference) {

@@ -156,8 +156,112 @@ export function extractReference(text: string): string | null {
 
 const EMAIL_PATTERN = /[\w.+-]+@[\w-]+\.[\w.-]+/;
 
+/**
+ * De standaard bevestigingsmail van Skool Workshop.
+ *
+ * Die heeft een vaste opbouw: "Naam workshop(s):", "Tijdstip workshop:",
+ * "Aantal workshoprondes:", een blok "Locatie", een regel "Opdrachtgever:" en
+ * een "Tijdschema" met per ronde een begin- en eindtijd. Uit dat tijdschema
+ * halen we het aantal rondes en de duur per ronde.
+ */
+export interface SjabloonGegevens {
+  workshopName: string | null;
+  workshopNamen: string[];
+  date: string | null;
+  organizationName: string | null;
+  contactName: string | null;
+  location: string | null;
+  participants: number | null;
+  workshopCount: number | null;
+  minutesPerWorkshop: number | null;
+  rondesVerschillen: boolean;
+  startTime: string | null;
+  endTime: string | null;
+}
+
+export function isSkoolSjabloon(text: string): boolean {
+  return /naam workshop\(s\)\s*:/i.test(text) && /^\s*tijdschema\s*$/im.test(text);
+}
+
+/** Het blok onder een kopregel zoals "Locatie", tot de volgende kopregel. */
+function blokOnder(regels: string[], kop: string, stopKoppen: string[]): string[] {
+  const begin = regels.findIndex((regel) => regel.trim().toLowerCase() === kop);
+  if (begin === -1) return [];
+  const blok: string[] = [];
+  for (const regel of regels.slice(begin + 1)) {
+    const schoon = regel.trim();
+    if (stopKoppen.includes(schoon.toLowerCase())) break;
+    if (schoon) blok.push(schoon);
+  }
+  return blok;
+}
+
+export function extractSkoolSjabloon(tekst: string, subject: string | null): SjabloonGegevens {
+  const regels = tekst.split("\n");
+
+  const workshopName = labelledValue(tekst, ["naam workshop\\(s\\)", "naam workshops?"]);
+  const workshopNamen = (workshopName ?? "")
+    .split(/\s*(?:&|,|\s+en\s+)\s*/i)
+    .map((naam) => naam.trim())
+    .filter(Boolean);
+
+  const zin = tekst.match(/geboekte workshops?\s+op\s+(\d{1,2}-\d{1,2}-\d{4})\s+bij\s+(.+?)\.\s*(?:hieronder|$)/im);
+  const date = parseDutchDate(zin?.[1] ?? null) ?? parseDutchDate(subject?.match(/\bop\s+(\d{1,2}-\d{1,2}-\d{4})/i)?.[1] ?? null);
+
+  const locatie = blokOnder(regels, "locatie", ["contact", "tijdschema", "benodigdheden", "financiën", "financien"]);
+  // Staat de schoolnaam onder Locatie twee keer, dan één keer tonen.
+  const location = [...new Set(locatie)].join(", ") || null;
+
+  const opdrachtgever = labelledValue(tekst, ["opdrachtgever"]);
+  const contactName = opdrachtgever?.split(",")[0]?.replace(/[\d+()-]/g, "").trim() || null;
+
+  const rondes = [...tekst.matchAll(/(\d{1,2}[:.]\d{2})\s*u?\s*[-–]\s*(\d{1,2}[:.]\d{2})\s*u?\s+workshopronde/gi)]
+    .map((treffer) => parseTimeRange(`${treffer[1]}-${treffer[2]}`))
+    .map((tijd) => ({ ...tijd, duur: minutesBetween(tijd.start, tijd.end) }))
+    .filter((ronde) => ronde.duur);
+
+  const duren = rondes.map((ronde) => ronde.duur as number);
+  const rondesVerschillen = new Set(duren).size > 1;
+  const minutesPerWorkshop = duren.length
+    ? Math.round(duren.reduce((som, duur) => som + duur, 0) / duren.length)
+    : null;
+
+  return {
+    workshopName,
+    workshopNamen,
+    date,
+    organizationName: zin?.[2]?.trim() ?? locatie[0] ?? null,
+    contactName,
+    location,
+    participants: parseCount(labelledValue(tekst, ["aantal personen", "aantal deelnemers"])),
+    workshopCount: rondes.length || parseCount(labelledValue(tekst, ["aantal workshoprondes"])),
+    minutesPerWorkshop,
+    rondesVerschillen,
+    startTime: rondes[0]?.start ?? parseTimeRange(labelledValue(tekst, ["tijdstip workshop"])).start,
+    endTime: rondes.at(-1)?.end ?? null,
+  };
+}
+
 export function extractBooking(bodyText: string, subject: string | null): ExtractedBooking {
-  const text = bodyText.replace(/\r\n/g, "\n");
+  const text = bodyText.replace(/\r\n/g, "\n").replace(/[\u200b-\u200d\ufeff]/g, "");
+
+  if (isSkoolSjabloon(text)) {
+    const sjabloon = extractSkoolSjabloon(text, subject);
+    return {
+      organizationName: sjabloon.organizationName,
+      contactName: sjabloon.contactName,
+      contactEmail: null,
+      workshopName: sjabloon.workshopName?.slice(0, 120) ?? null,
+      workshopCount: sjabloon.workshopCount,
+      minutesPerWorkshop: sjabloon.minutesPerWorkshop,
+      date: sjabloon.date,
+      startTime: sjabloon.startTime,
+      endTime: sjabloon.endTime,
+      location: sjabloon.location?.slice(0, 200) ?? null,
+      participants: sjabloon.participants,
+      reference: extractReference(text) ?? (subject ? extractReference(subject) : null),
+    };
+  }
 
   const organizationName = labelledValue(text, [
     "organisatie", "school", "bedrijf", "opdrachtgever", "klant", "instelling",
