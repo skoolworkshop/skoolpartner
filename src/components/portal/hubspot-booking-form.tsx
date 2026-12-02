@@ -48,6 +48,7 @@ const HUBSPOT_FIELD_NAMES: Record<keyof HubSpotBookingPrefill, string[]> = {
   phone: ["phone", "mobilephone", "telefoonnummer", "telefoon"],
   jobTitle: ["jobtitle", "job_title", "functie"],
   organizationName: [
+    "0-2/name",
     "company",
     "organization_name",
     "organisation_name",
@@ -56,6 +57,7 @@ const HUBSPOT_FIELD_NAMES: Record<keyof HubSpotBookingPrefill, string[]> = {
     "school",
   ],
   cjpSchoolNumber: [
+    "0-2/cjp_nummer",
     "cjp_schoolnummer",
     "cjp_school_number",
     "cjp_nummer",
@@ -101,16 +103,24 @@ function prefillForm(form: HubSpotFormHandle, values: HubSpotBookingPrefill) {
  * toewijzing ziet een React-formulier niet; de originele setter wel.
  */
 function zetWaarde(field: FormControl, value: string) {
+  // HubSpot zet het formulier in een iframe. De setter moet uit dat venster
+  // komen, anders weigert de browser hem.
+  const venster = (field.ownerDocument.defaultView ?? window) as Window & typeof globalThis;
+  const soort = field.tagName.toLowerCase();
   const prototype =
-    field instanceof HTMLSelectElement
-      ? HTMLSelectElement.prototype
-      : field instanceof HTMLTextAreaElement
-        ? HTMLTextAreaElement.prototype
-        : HTMLInputElement.prototype;
-  Object.getOwnPropertyDescriptor(prototype, "value")?.set?.call(field, value);
-  field.dispatchEvent(new Event("input", { bubbles: true }));
-  field.dispatchEvent(new Event("change", { bubbles: true }));
-  field.dispatchEvent(new Event("blur", { bubbles: true }));
+    soort === "select"
+      ? venster.HTMLSelectElement.prototype
+      : soort === "textarea"
+        ? venster.HTMLTextAreaElement.prototype
+        : venster.HTMLInputElement.prototype;
+  try {
+    Object.getOwnPropertyDescriptor(prototype, "value")?.set?.call(field, value);
+  } catch {
+    field.value = value;
+  }
+  for (const naam of ["input", "change", "blur"]) {
+    field.dispatchEvent(new venster.Event(naam, { bubbles: true }));
+  }
 }
 
 function tekst(element: Element | null | undefined): string {
@@ -124,7 +134,9 @@ function veldBijLabel(root: HTMLElement, patroon: RegExp): FormControl | null {
     const doel = label.htmlFor ? root.querySelector<FormControl>(`[id="${label.htmlFor}"]`) : null;
     const veld =
       doel ??
-      label.closest(".hs-form-field")?.querySelector<FormControl>("input:not([type=checkbox]):not([type=radio]), select, textarea") ??
+      label
+        .closest(".hs-form-field")
+        ?.querySelector<FormControl>("input:not([type=checkbox]):not([type=radio]), select, textarea") ??
       null;
     if (veld) return veld;
   }
@@ -136,31 +148,39 @@ function vulHerhaling(form: HubSpotFormHandle, herhaling: HerhaalGegevens) {
   const root = resolveFormElement(form);
   if (!root) return;
 
-  const gewenst = new Set(herhaling.workshops.map(vergelijkNaam));
-  for (const vakje of root.querySelectorAll<HTMLInputElement>("input[type=checkbox]")) {
-    const naam = vergelijkNaam(tekst(vakje.closest("label")) || vakje.value);
-    if (gewenst.has(naam) && !vakje.checked) vakje.click();
+  // Elk vakje opnieuw opzoeken: na een klik tekent HubSpot de lijst opnieuw.
+  for (const gezocht of new Set(herhaling.workshops.map(vergelijkNaam))) {
+    try {
+      const vakje = [...root.querySelectorAll<HTMLInputElement>("input[type=checkbox]")].find(
+        (kandidaat) => vergelijkNaam(kandidaat.value || tekst(kandidaat.closest("label"))) === gezocht
+      );
+      if (vakje && !vakje.checked) vakje.click();
+    } catch {
+      // Eén vakje dat niet lukt, mag de rest niet tegenhouden.
+    }
   }
 
-  const velden: [RegExp, string | null][] = [
-    [/aantal personen|aantal deelnemers/, herhaling.aantalPersonen ? String(herhaling.aantalPersonen) : null],
-    [/locatie/, herhaling.locatie ?? null],
-    [/duur/, herhaling.duur ? String(herhaling.duur) : null],
+  const velden: [string, RegExp, string | null][] = [
+    ["skw_aanvraag_aantal_personen", /aantal personen|aantal deelnemers/, herhaling.aantalPersonen ? String(herhaling.aantalPersonen) : null],
+    ["skw_aanvraag_locatie", /locatie/, herhaling.locatie ?? null],
+    ["skw_aanvraag_duur", /duur/, herhaling.duur ? String(herhaling.duur) : null],
+    ["skw_aanvraag_rondes", /workshoprondes/, herhaling.rondes ? String(herhaling.rondes) : null],
   ];
-  for (const [patroon, waarde] of velden) {
-    const veld = waarde ? veldBijLabel(root, patroon) : null;
-    if (veld && waarde && !veld.value) zetWaarde(veld, waarde);
-  }
-
-  // Aantal rondes is een keuzelijst: kies de optie met dat getal.
-  const rondes = herhaling.rondes ? veldBijLabel(root, /workshoprondes|rondes/) : null;
-  if (rondes instanceof HTMLSelectElement && herhaling.rondes) {
-    const optie = [...rondes.options].find(
-      (o) => o.value.trim() === String(herhaling.rondes) || o.text.trim().startsWith(String(herhaling.rondes))
-    );
-    if (optie) zetWaarde(rondes, optie.value);
-  } else if (rondes && herhaling.rondes) {
-    zetWaarde(rondes, String(herhaling.rondes));
+  for (const [naam, patroon, waarde] of velden) {
+    if (!waarde) continue;
+    try {
+      const veld = root.querySelector<FormControl>(`[name="${naam}"]`) ?? veldBijLabel(root, patroon);
+      if (!veld || veld.value) continue;
+      if (veld.tagName.toLowerCase() === "select") {
+        // Een keuzelijst: kies de optie met dat getal.
+        const optie = [...(veld as HTMLSelectElement).options].find((o) => o.value.trim() === waarde || o.text.trim() === waarde);
+        if (optie) zetWaarde(veld, optie.value);
+      } else {
+        zetWaarde(veld, waarde);
+      }
+    } catch {
+      // Lukt een veld niet, dan vult de klant het zelf in.
+    }
   }
 }
 
@@ -215,8 +235,17 @@ export function HubSpotBookingForm({
         target: `#${TARGET_ID}`,
         locale: "nl",
         onFormReady: (form) => {
-          prefillForm(form, prefill);
-          if (herhaling) vulHerhaling(form, herhaling);
+          try {
+            prefillForm(form, prefill);
+            if (herhaling) {
+              vulHerhaling(form, herhaling);
+              // Nog een keer na een tel: HubSpot tekent soms opnieuw. Dubbel
+              // vullen kan geen kwaad, er wordt alleen aangevuld wat leeg is.
+              window.setTimeout(() => vulHerhaling(form, herhaling), 400);
+            }
+          } catch {
+            // Lukt vooraf invullen niet, dan blijft het formulier gewoon bruikbaar.
+          }
           ready.current = true;
           setStatus("ready");
         },
