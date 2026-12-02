@@ -1,4 +1,4 @@
-import { extractBooking, extractSkoolSjabloon, isSkoolSjabloon, minutesBetween } from "./extract";
+import { extractBooking, extractSkoolSjabloon, isSkoolSjabloon, leesbareTekst, minutesBetween } from "./extract";
 import type { ParseResult, ParserInput, ParserSettings } from "./types";
 
 export * from "./types";
@@ -49,7 +49,7 @@ const CONFIRMING_BODY = [
   /hierbij bevestigen wij (uw|je) boeking/i,
   /uw boeking is bevestigd/i,
   /definitief ingepland/i,
-  /hierbij bevestigen wij de details van de door (jou|u) geboekte/i,
+  /hierbij bevestigen wij de details van de door (jou|u)\s+geboekte/i,
 ];
 
 const STRUCTURED_FIELDS = [
@@ -85,6 +85,7 @@ export function parseConfirmationEmail(
   const reviewReasons: string[] = [];
   const subject = input.subject ?? "";
   const body = input.bodyText ?? "";
+  const leesbaar = leesbareTekst(body);
 
   // Harde uitsluitingen eerst.
   const autoSubmitted = input.headers?.["auto-submitted"];
@@ -129,13 +130,13 @@ export function parseConfirmationEmail(
   }
 
   // 4. Bevestigende zin in de tekst.
-  if (CONFIRMING_BODY.some((pattern) => pattern.test(body))) {
+  if (CONFIRMING_BODY.some((pattern) => pattern.test(leesbaar))) {
     confidence += 0.1;
     signals.push("Tekst bevestigt de boeking expliciet");
   }
 
   // 5. Gestructureerd blok met workshopgegevens.
-  const structuredHits = STRUCTURED_FIELDS.filter((pattern) => pattern.test(body)).length;
+  const structuredHits = STRUCTURED_FIELDS.filter((pattern) => pattern.test(leesbaar)).length;
   if (structuredHits >= 3) {
     confidence += 0.15;
     signals.push("Gestructureerde workshopgegevens gevonden");
@@ -147,7 +148,7 @@ export function parseConfirmationEmail(
   }
 
   const extracted = extractBooking(body, subject);
-  const schoneTekst = body.replace(/\r\n/g, "\n").replace(/[\u200b-\u200d\ufeff]/g, "");
+  const schoneTekst = leesbaar;
   const allowedDomains = settings.allowedFromDomains.map((d) => d.toLowerCase());
 
   // 6a. De vaste bevestigingsmail van Skool Workshop, verstuurd door onszelf.

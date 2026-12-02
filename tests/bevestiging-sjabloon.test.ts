@@ -127,3 +127,58 @@ describe("tekst die de database accepteert", () => {
     expect(schoneTekst(null)).toBeNull();
   });
 });
+
+describe("platte-tekstversie met sterretjes en afgebroken regels", () => {
+  it("leest dezelfde gegevens", () => {
+    const platte = [
+      "Beste Sanne,",
+      "",
+      "Bedankt voor je akkoord! Hierbij bevestigen wij de details van de door jou",
+      "geboekte workshop op 19-01-2027 bij Zonnebloem Lyceum. Hieronder vind je een",
+      "overzicht van de planning en afspraken:",
+      "",
+      "*Naam workshop(s):* Workshop Caribbean Drums",
+      "",
+      "*Tijdstip workshop:* 10.00-11:00 uur en 11:00-12:00 uur",
+      "",
+      "*Aantal workshoprondes:* 2",
+      "",
+      "*Aantal personen:* 24",
+      "",
+      "*Locatie*",
+      "",
+      "Zonnebloem Lyceum",
+      "",
+      "Bloemenweg 10",
+      "",
+      "1234 AB",
+      "",
+      "*Contact*",
+      "",
+      "Opdrachtgever: Sanne de Vries, 06-00000000",
+      "",
+      "*Tijdschema*",
+      "",
+      "09:30u Aankomst workshopdocent",
+      "10:00u-11:00u Workshopronde 1",
+      "11:00u-12:00u Workshopronde 2",
+      "12:00u-12:15u Afbouw / vertrek workshopdocent",
+    ].join("\n");
+
+    const uitkomst = lees({
+      bodyText: platte,
+      subject: "Bevestiging Workshop Caribbean Drums op 19-01-2027 in Voorbeeldstad",
+    });
+    expect(uitkomst.isConfirmation).toBe(true);
+    expect(uitkomst.reviewReasons).toEqual([]);
+    expect(uitkomst.extracted).toMatchObject({
+      organizationName: "Zonnebloem Lyceum",
+      contactName: "Sanne de Vries",
+      workshopName: "Workshop Caribbean Drums",
+      workshopCount: 2,
+      minutesPerWorkshop: 60,
+      date: "2027-01-19",
+      participants: 24,
+    });
+  });
+});

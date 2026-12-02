@@ -179,6 +179,18 @@ export interface SjabloonGegevens {
   endTime: string | null;
 }
 
+/**
+ * Maakt de tekst van een mail klaar om te lezen: gewone regeleinden, geen
+ * onzichtbare tekens, en geen sterretjes. De platte-tekstversie van een mail
+ * zet vetgedrukte woorden tussen sterretjes, zoals "*Naam workshop(s):*".
+ */
+export function leesbareTekst(tekst: string): string {
+  return tekst
+    .replace(/\r\n/g, "\n")
+    .replace(/[\u200b-\u200d\ufeff]/g, "")
+    .replace(/\*/g, "");
+}
+
 export function isSkoolSjabloon(text: string): boolean {
   return /naam workshop\(s\)\s*:/i.test(text) && /^\s*tijdschema\s*$/im.test(text);
 }
@@ -205,7 +217,10 @@ export function extractSkoolSjabloon(tekst: string, subject: string | null): Sja
     .map((naam) => naam.trim())
     .filter(Boolean);
 
-  const zin = tekst.match(/geboekte workshops?\s+op\s+(\d{1,2}-\d{1,2}-\d{4})\s+bij\s+(.+?)\.\s*(?:hieronder|$)/im);
+  // Regels kunnen midden in een zin zijn afgebroken; voor de openingszin
+  // plakken we ze aan elkaar.
+  const doorlopend = tekst.replace(/\s*\n\s*/g, " ");
+  const zin = doorlopend.match(/geboekte workshops?\s+op\s+(\d{1,2}-\d{1,2}-\d{4})\s+bij\s+(.+?)\.\s+hieronder/i);
   const date = parseDutchDate(zin?.[1] ?? null) ?? parseDutchDate(subject?.match(/\bop\s+(\d{1,2}-\d{1,2}-\d{4})/i)?.[1] ?? null);
 
   const locatie = blokOnder(regels, "locatie", ["contact", "tijdschema", "benodigdheden", "financiën", "financien"]);
@@ -243,7 +258,7 @@ export function extractSkoolSjabloon(tekst: string, subject: string | null): Sja
 }
 
 export function extractBooking(bodyText: string, subject: string | null): ExtractedBooking {
-  const text = bodyText.replace(/\r\n/g, "\n").replace(/[\u200b-\u200d\ufeff]/g, "");
+  const text = leesbareTekst(bodyText);
 
   if (isSkoolSjabloon(text)) {
     const sjabloon = extractSkoolSjabloon(text, subject);
