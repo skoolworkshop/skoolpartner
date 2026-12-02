@@ -175,7 +175,8 @@ export function missingCredentials(name: IntegrationName): string[] {
   if (name === "moneybird") {
     if (!serverEnv.moneybird.apiToken) missing.push("MONEYBIRD_API_TOKEN");
     if (!serverEnv.moneybird.administrationId) missing.push("MONEYBIRD_ADMINISTRATION_ID");
-    if (!serverEnv.moneybird.webhookToken) missing.push("MONEYBIRD_WEBHOOK_TOKEN");
+    // De webhook heeft geen eigen variabele nodig: Moneybird ondertekent met
+    // een signing secret, en de status staat in het webhookblok eronder.
   }
   if (name === "gmail") {
     if (!serverEnv.google.clientId) missing.push("GOOGLE_CLIENT_ID");

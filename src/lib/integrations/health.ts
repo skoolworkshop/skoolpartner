@@ -39,6 +39,20 @@ function veiligeFout(error: unknown): string {
     .slice(0, 200);
 }
 
+/**
+ * Wat er opvalt aan de vorm van het token, zonder het token te tonen. Helpt
+ * bij een 401: vaak is er iets anders geplakt dan het token zelf.
+ */
+export function tokenVorm(token: string): string[] {
+  const opmerkingen: string[] = [`Het token in Vercel is ${token.length} tekens lang.`];
+  if (/^bearer\s/i.test(token)) opmerkingen.push('Het begint met "Bearer". Laat dat woord weg.');
+  if (/^["'`]|["'`]$/.test(token)) opmerkingen.push("Er staan aanhalingstekens omheen. Haal die weg.");
+  if (/\s/.test(token)) opmerkingen.push("Er zit een spatie of regelovergang in. Plak alleen het token.");
+  if (/^https?:/i.test(token)) opmerkingen.push("Het lijkt een webadres in plaats van een token.");
+  if (token.length < 20) opmerkingen.push("Dat is erg kort voor een Moneybird-token.");
+  return opmerkingen;
+}
+
 export async function testMoneybird(): Promise<HealthCheck> {
   const details: string[] = [];
 
@@ -94,7 +108,14 @@ export async function testMoneybird(): Promise<HealthCheck> {
     return {
       ok: false,
       summary: "Moneybird gaf een fout terug.",
-      details: [...details, veiligeFout(error)],
+      details: [
+        ...details,
+        veiligeFout(error),
+        // Alleen bij een geweigerd token: kijk of de waarde er goed uitziet.
+        ...(/\b401\b|token is invalid/i.test(String(error instanceof Error ? error.message : error))
+          ? tokenVorm(token)
+          : []),
+      ],
     };
   }
 }
