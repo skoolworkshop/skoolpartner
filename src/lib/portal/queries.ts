@@ -1,6 +1,13 @@
 import "server-only";
 
-import { createServerSupabase } from "@/lib/supabase/server";
+import { createServerSupabase, createServiceSupabase } from "@/lib/supabase/server";
+import {
+  extractSkoolSjabloon,
+  isSkoolSjabloon,
+  leesbareTekst,
+  type SchemaGroep,
+} from "@/lib/bookings/parser/extract";
+import { geboekteWorkshops } from "@/lib/bookings/workshops";
 import { startmomentVanLocatie } from "@/lib/loyalty/locatie";
 import {
   bookingMoment,
@@ -365,8 +372,25 @@ export async function getBookingDetail(organizationId: string, bookingId: string
     .map((rij) => rij.invoices)
     .filter((rij): rij is Gekoppeld => Boolean(rij));
 
+  // Het tijdschema staat in de bevestigingsmail. Die is alleen voor beheer
+  // leesbaar; we lezen hem hier server-side, en alleen voor een boeking die
+  // de gebruiker hierboven al mocht zien.
+  let programma: SchemaGroep[] = [];
+  const bronId = (booking as BookingRow).booking_source_id;
+  if (bronId) {
+    const { data: bron } = await createServiceSupabase()
+      .from("booking_sources")
+      .select("subject, body_text")
+      .eq("id", bronId)
+      .maybeSingle();
+    const tekst = leesbareTekst(bron?.body_text ?? "");
+    if (isSkoolSjabloon(tekst)) programma = extractSkoolSjabloon(tekst, bron?.subject ?? null).programma;
+  }
+
   return {
     booking: booking as BookingRow,
+    programma,
+    workshops: geboekteWorkshops(booking as BookingRow),
     facturen,
     punten: (punten ?? []) as Pick<LoyaltyTransactionRow, "id" | "points" | "status" | "description" | "occurred_at">[],
     spaartMee: bookingQualifiesForPoints(booking as BookingRow, enrolledAt),

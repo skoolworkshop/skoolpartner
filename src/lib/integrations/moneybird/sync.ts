@@ -274,7 +274,7 @@ async function linkInvoiceToBooking(
 
   const { data: bookings } = await supabase
     .from("bookings")
-    .select("id, reference, workshop_name, scheduled_date, workshop_count, minutes_per_workshop")
+    .select("id, reference, workshop_name, scheduled_date, workshop_count, minutes_per_workshop, notes")
     .eq("organization_id", organizationId)
     .in("status", ["confirmed", "completed"])
     .order("scheduled_date", { ascending: false })

@@ -4,7 +4,7 @@ import type { ParseResult, ParserInput, ParserSettings } from "./types";
 export * from "./types";
 export * from "./extract";
 
-export const PARSER_VERSION = "v3";
+export const PARSER_VERSION = "v4";
 
 /**
  * Patronen die een e-mail juist DISKWALIFICEREN als definitieve bevestiging.

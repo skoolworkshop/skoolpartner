@@ -16,6 +16,7 @@ import { getPastBookings, getUpcomingBookings } from "@/lib/portal/queries";
 import { getSettings } from "@/lib/settings";
 import { parseWorkshopImages, type WorkshopImageMap } from "@/lib/workshop-images";
 import type { BookingRow } from "@/lib/types/database";
+import { fotoNaam } from "@/lib/bookings/workshops";
 
 export const metadata: Metadata = { title: "Boekingen" };
 
@@ -34,7 +35,7 @@ function BookingRowItem({
   return (
     <li className="relative flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-surface-2 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-start gap-4">
-        <WorkshopThumb workshopName={booking.workshop_name} images={images} />
+        <WorkshopThumb workshopName={fotoNaam(booking)} images={images} />
         <div className="min-w-0">
         <p className="font-display text-[17px] leading-snug">
           {/* De hele regel is klikbaar; de knop rechts blijft een eigen knop. */}
@@ -59,7 +60,7 @@ function BookingRowItem({
         <BookingStatusBadge status={booking.status} />
         {booking.status === "completed" || booking.status === "confirmed" ? (
           <ButtonLink
-            href="/nieuwe-boeking"
+            href={`/nieuwe-boeking?opnieuw=${booking.id}`}
             variant="secondary"
             size="sm"
             className="hidden sm:inline-flex"

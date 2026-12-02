@@ -89,7 +89,8 @@ describe("standaard bevestigingsmail van Skool Workshop", () => {
       organizationName: "Zonnebloem Lyceum",
       contactName: "Sanne de Vries",
       contactEmail: "s.devries@zonnebloem.nl",
-      workshopName: "Workshop Vlog & Workshop Videoclip Maken",
+      workshopName: "Workshop Vlog & Videoclip - Zonnebloem Lyceum",
+      workshops: ["Workshop Vlog", "Workshop Videoclip Maken", "Vloggen"],
       workshopCount: 2,
       minutesPerWorkshop: 45,
       date: "2026-12-08",
@@ -174,7 +175,7 @@ describe("platte-tekstversie met sterretjes en afgebroken regels", () => {
     expect(uitkomst.extracted).toMatchObject({
       organizationName: "Zonnebloem Lyceum",
       contactName: "Sanne de Vries",
-      workshopName: "Workshop Caribbean Drums",
+      workshopName: "Workshop Caribbean Drums - Zonnebloem Lyceum",
       workshopCount: 2,
       minutesPerWorkshop: 60,
       date: "2027-01-19",
@@ -220,7 +221,8 @@ describe("introductiedag met meerdere groepen en workshops tegelijk", () => {
     expect(uitkomst.reviewReasons).toEqual([]);
     expect(uitkomst.extracted).toMatchObject({
       organizationName: "Zonnebloem Lyceum",
-      workshopName: "Introductiedag: Graffiti, Drums, Rap, Theatersport",
+      workshopName: "Introductiedag - Zonnebloem Lyceum",
+      workshops: ["Workshop Graffiti", "Workshop Drums", "Workshop Rap", "Workshop Theatersport"],
       workshopCount: 16,
       minutesPerWorkshop: 60,
       date: "2026-08-19",
@@ -228,6 +230,39 @@ describe("introductiedag met meerdere groepen en workshops tegelijk", () => {
       endTime: "13:15",
       participants: 211,
       location: "Zonnebloem Lyceum, Bloemenweg 10, 1234AB Voorbeeldstad",
+    });
+  });
+});
+
+describe("tijdschema per groep", () => {
+  it("leest de rondes, tijden en workshops per groep", async () => {
+    const { extractSkoolSjabloon, leesbareTekst } = await import("@/lib/bookings/parser/extract");
+    const tekst = leesbareTekst(
+      [
+        "Naam workshop(s): Workshop Graffiti, Workshop Rap",
+        "Tijdschema 4VWO",
+        "09:30u Aankomst workshopdocenten",
+        "10:00u-11:00u Workshopronde 1 (4x Workshop Theatersport)",
+        "11:15u-12:15u Workshopronde 2 (1x Workshop Graffiti, 2x Workshop Rap)",
+        "",
+        "Tijdschema 4Havo",
+        "11:00u-12:00u Workshopronde 1 (4x Workshop Theatersport)",
+        "",
+        "Benodigdheden Graffiti",
+        "De opdrachtgever zorgt voor afvalbakken.",
+      ].join("\n")
+    );
+    const { programma } = extractSkoolSjabloon(tekst, "Bevestiging Introductiedag op 19-08-2026 in Voorbeeldstad");
+    expect(programma.map((groep) => groep.groep)).toEqual(["4VWO", "4Havo"]);
+    expect(programma[0].regels).toHaveLength(3);
+    expect(programma[0].regels[0]).toMatchObject({ start: "09:30", eind: null, workshops: null });
+    expect(programma[0].regels[2]).toMatchObject({
+      start: "11:15",
+      eind: "12:15",
+      workshops: [
+        { aantal: 1, naam: "Workshop Graffiti" },
+        { aantal: 2, naam: "Workshop Rap" },
+      ],
     });
   });
 });

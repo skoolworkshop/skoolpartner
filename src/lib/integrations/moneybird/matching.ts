@@ -67,6 +67,8 @@ export interface BookingCandidate {
   scheduled_date: string | null;
   workshop_count: number;
   minutes_per_workshop: number;
+  /** Bevat bij een dag met meerdere workshops de losse namen. */
+  notes?: string | null;
 }
 
 export interface InvoiceMatchInput {
@@ -163,7 +165,10 @@ export function matchInvoiceToBooking(
     // introductiedag: "4 workshops in 1 ronde - Workshop Theatersport ...".
     if (!nameHit && invoice.lineTexts?.length) {
       const regels = ` ${normaal(invoice.lineTexts.filter(Boolean).join(" "))} `;
-      const treffers = workshopNamen(booking.workshop_name).filter((naam) => regels.includes(` ${naam} `));
+      const namen = workshopNamen(
+        [booking.workshop_name, (booking.notes ?? "").replace(/^geboekte workshops:\s*/i, "")].join(", ")
+      );
+      const treffers = [...new Set(namen)].filter((naam) => regels.includes(` ${naam} `));
       if (treffers.length >= 2) {
         score += 0.35;
         reasons.push("Meerdere workshops van de boeking staan op de factuur");

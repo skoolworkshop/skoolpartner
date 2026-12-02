@@ -13,6 +13,8 @@ import { formatDate, formatDuration, formatEuroCents, formatPoints, formatShortD
 import { getBookingDetail } from "@/lib/portal/queries";
 import { getSettings } from "@/lib/settings";
 import { parseWorkshopImages } from "@/lib/workshop-images";
+import { vergelijkNaam } from "@/lib/bookings/parser/extract";
+import { fotoNaam } from "@/lib/bookings/workshops";
 
 export const metadata: Metadata = { title: "Boeking", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -30,7 +32,31 @@ export default async function BoekingPage({ params }: { params: Promise<{ id: st
   ]);
   if (!gevonden) notFound();
 
-  const { booking, facturen, punten, spaartMee } = gevonden;
+  const { booking, facturen, punten, spaartMee, programma, workshops } = gevonden;
+
+  // Hoe vaak elke workshop die dag werd gegeven, over alle groepen samen.
+  const perWorkshop = new Map<string, { naam: string; aantal: number }>();
+  for (const regel of programma.flatMap((groep) => groep.regels)) {
+    for (const workshop of regel.workshops ?? []) {
+      const sleutel = vergelijkNaam(workshop.naam);
+      const bestaand = perWorkshop.get(sleutel);
+      perWorkshop.set(sleutel, { naam: bestaand?.naam ?? workshop.naam, aantal: (bestaand?.aantal ?? 0) + workshop.aantal });
+    }
+  }
+  const geboekt =
+    perWorkshop.size > 0
+      ? [...perWorkshop.values()]
+      : workshops.map((naam) => ({ naam, aantal: 0 }));
+
+  const rondesPerGroep = programma.map((groep) => ({
+    groep: groep.groep,
+    rondes: groep.regels.filter((regel) => regel.workshops).length,
+  }));
+  const rondesTekst = rondesPerGroep.length
+    ? rondesPerGroep.length > 1 && new Set(rondesPerGroep.map((g) => g.rondes)).size === 1
+      ? `${rondesPerGroep[0].rondes} per groep (${rondesPerGroep.map((g) => g.groep).filter(Boolean).join(", ")})`
+      : rondesPerGroep.map((g) => (g.groep ? `${g.groep}: ${g.rondes}` : String(g.rondes))).join(" · ")
+    : null;
   const tijd =
     booking.start_time && booking.end_time
       ? `${formatTime(booking.start_time)}–${formatTime(booking.end_time)}`
@@ -42,6 +68,7 @@ export default async function BoekingPage({ params }: { params: Promise<{ id: st
     ["Datum", formatDate(booking.scheduled_date)],
     ["Tijd", tijd],
     ["Locatie", booking.location],
+    ["Rondes", rondesTekst],
     [
       "Workshops",
       `${booking.workshop_count} ${booking.workshop_count === 1 ? "workshop" : "workshops"} van ${formatDuration(booking.minutes_per_workshop)}`,
@@ -64,7 +91,7 @@ export default async function BoekingPage({ params }: { params: Promise<{ id: st
       <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="space-y-5">
           <WorkshopPhoto
-            workshopName={booking.workshop_name}
+            workshopName={fotoNaam(booking)}
             images={parseWorkshopImages(settings.workshop_images)}
             priority
           />
@@ -81,6 +108,67 @@ export default async function BoekingPage({ params }: { params: Promise<{ id: st
                     </div>
                   ))}
               </dl>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title="Programma" />
+            <CardBody className="space-y-5">
+              <div>
+                <p className="mb-2 text-sm text-muted">Geboekte workshops</p>
+                <ul className="flex flex-wrap gap-2">
+                  {geboekt.map((workshop) => (
+                    <li
+                      key={workshop.naam}
+                      className="inline-flex items-center gap-1.5 rounded-pill bg-accent-wash px-3 py-1 text-sm font-medium"
+                    >
+                      {workshop.aantal > 0 ? (
+                        <span className="font-semibold tabular-nums text-accent-strong">{workshop.aantal}×</span>
+                      ) : null}
+                      {workshop.naam}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {programma.map((groep, index) => (
+                <div key={`${groep.groep ?? "schema"}-${index}`}>
+                  <p className="mb-2 text-sm font-semibold">
+                    {groep.groep ? `Tijdschema ${groep.groep}` : "Tijdschema"}
+                  </p>
+                  <ol className="divide-y divide-line-soft rounded-card border border-line-soft">
+                    {groep.regels.map((regel, positie) => (
+                      <li
+                        key={positie}
+                        className={`flex gap-4 px-4 py-2 text-sm ${regel.workshops ? "bg-surface-2" : ""}`}
+                      >
+                        <span className="w-24 shrink-0 tabular-nums text-muted">
+                          {regel.start}
+                          {regel.eind ? `–${regel.eind}` : ""}
+                        </span>
+                        <span className="min-w-0">
+                          {regel.workshops ? (
+                            <>
+                              <span className="block font-semibold">
+                                {regel.tekst.replace(/\s*\(.*\)\s*$/, "")}
+                              </span>
+                              {regel.workshops.length > 0 ? (
+                                <span className="block text-muted">
+                                  {regel.workshops
+                                    .map((w) => (w.aantal > 1 ? `${w.aantal}× ${w.naam}` : w.naam))
+                                    .join(", ")}
+                                </span>
+                              ) : null}
+                            </>
+                          ) : (
+                            regel.tekst
+                          )}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              ))}
             </CardBody>
           </Card>
         </div>
@@ -142,7 +230,7 @@ export default async function BoekingPage({ params }: { params: Promise<{ id: st
             )}
           </Card>
 
-          <ButtonLink href="/nieuwe-boeking" variant="secondary" className="w-full">
+          <ButtonLink href={`/nieuwe-boeking?opnieuw=${booking.id}`} variant="secondary" className="w-full">
             Opnieuw aanvragen
           </ButtonLink>
         </div>

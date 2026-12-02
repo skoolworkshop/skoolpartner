@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { fotoNaam } from "@/lib/bookings/workshops";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, ClipboardList, FileText } from "lucide-react";
 
@@ -230,7 +231,7 @@ export default async function DashboardPage() {
           {nextBooking ? (
             <CardBody className="space-y-3">
               <WorkshopPhoto
-                workshopName={nextBooking.workshop_name}
+                workshopName={fotoNaam(nextBooking)}
                 images={workshopImages}
                 priority
               />

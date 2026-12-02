@@ -34,6 +34,8 @@ export interface ExtractedBooking {
   location: string | null;
   participants: number | null;
   reference: string | null;
+  /** De losse workshops van de boeking, zoals "Workshop Graffiti". Alleen als die er staan. */
+  workshops?: string[] | null;
 }
 
 export interface ParseResult {

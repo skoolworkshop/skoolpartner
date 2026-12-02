@@ -164,8 +164,26 @@ const EMAIL_PATTERN = /[\w.+-]+@[\w-]+\.[\w.-]+/;
  * een "Tijdschema" met per ronde een begin- en eindtijd. Uit dat tijdschema
  * halen we het aantal rondes en de duur per ronde.
  */
+/** Eén regel uit het tijdschema, bijvoorbeeld "10:00u-11:00u Workshopronde 1 (4x Workshop Theatersport)". */
+export interface SchemaRegel {
+  start: string | null;
+  eind: string | null;
+  tekst: string;
+  /** Alleen bij een workshopronde: welke workshops, en hoe vaak tegelijk. */
+  workshops: { aantal: number; naam: string }[] | null;
+}
+
+/** Het tijdschema van één groep. Bij één groep is de naam leeg. */
+export interface SchemaGroep {
+  groep: string | null;
+  regels: SchemaRegel[];
+}
+
 export interface SjabloonGegevens {
   workshopName: string | null;
+  /** Het soort dag uit het onderwerp, zoals "Introductiedag" of "Workshop Graffiti". */
+  dagSoort: string | null;
+  programma: SchemaGroep[];
   workshopNamen: string[];
   date: string | null;
   organizationName: string | null;
@@ -208,6 +226,87 @@ function blokOnder(regels: string[], kop: string, stopKoppen: string[]): string[
     if (schoon) blok.push(schoon);
   }
   return blok;
+}
+
+/** "4x Workshop Theatersport, 1x Workshop Graffiti" of "Vloggen". */
+function workshopsInRonde(tekst: string): { aantal: number; naam: string }[] {
+  return tekst
+    .split(/\s*,\s*/)
+    .map((deel) => deel.trim())
+    .filter(Boolean)
+    .map((deel) => {
+      const met = deel.match(/^(\d{1,2})\s*x\s+(.+)$/i);
+      return met ? { aantal: Number(met[1]), naam: met[2].trim() } : { aantal: 1, naam: deel };
+    });
+}
+
+/**
+ * De tijdschema's uit de mail, per groep. Een kop als "Tijdschema 4VWO" begint
+ * een nieuwe groep; daaronder staan regels met een tijd ervoor.
+ */
+export function leesProgramma(regels: string[]): SchemaGroep[] {
+  const groepen: SchemaGroep[] = [];
+  let huidige: SchemaGroep | null = null;
+
+  for (const ruw of regels) {
+    const regel = ruw.trim();
+    if (!regel) continue;
+
+    const kop = regel.match(/^tijdschema\b\s*(.*)$/i);
+    if (kop) {
+      huidige = { groep: kop[1]?.trim() || null, regels: [] };
+      groepen.push(huidige);
+      continue;
+    }
+    if (!huidige) continue;
+
+    const tijd = regel.match(/^(\d{1,2}[:.]\d{2})\s*u?(?:\s*[-–]\s*(\d{1,2}[:.]\d{2})\s*u?)?\s+(.+)$/i);
+    if (!tijd) {
+      // Een nieuwe kop zonder tijd, zoals "Benodigdheden": het schema is klaar.
+      huidige = null;
+      continue;
+    }
+
+    const tekst = tijd[3].trim();
+    const ronde = tekst.match(/^workshopronde\b[^(]*(?:\((.+)\))?/i);
+    huidige.regels.push({
+      start: parseTimeRange(tijd[1]).start,
+      eind: tijd[2] ? parseTimeRange(tijd[2]).start : null,
+      tekst,
+      workshops: ronde ? (ronde[1] ? workshopsInRonde(ronde[1]) : []) : null,
+    });
+  }
+
+  return groepen.filter((groep) => groep.regels.length > 0);
+}
+
+/**
+ * Alle workshops van de dag, uit de opsomming en uit het tijdschema, zonder
+ * dubbelingen. Een typefout als "Carribbean" valt weg tegen "Caribbean".
+ */
+export function losseWorkshops(sjabloon: Pick<SjabloonGegevens, "workshopNamen" | "programma">): string[] {
+  const kandidaten = [
+    ...sjabloon.workshopNamen,
+    ...sjabloon.programma.flatMap((groep) => groep.regels.flatMap((regel) => regel.workshops ?? []).map((w) => w.naam)),
+  ];
+  const gezien = new Map<string, string>();
+  for (const naam of kandidaten) {
+    const sleutel = vergelijkNaam(naam);
+    if (sleutel && !gezien.has(sleutel)) gezien.set(sleutel, naam.trim());
+  }
+  return [...gezien.values()];
+}
+
+/** Voor het vergelijken van workshopnamen: kleine letters, zonder "workshop" en dubbele letters. */
+export function vergelijkNaam(naam: string): string {
+  return naam
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/^\s*workshops?\s+/, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/([a-z])\1+/g, "$1")
+    .trim();
 }
 
 export function extractSkoolSjabloon(tekst: string, subject: string | null): SjabloonGegevens {
@@ -256,19 +355,18 @@ export function extractSkoolSjabloon(tekst: string, subject: string | null): Sja
   const starttijden = rondes.map((ronde) => ronde.start).filter(Boolean).sort();
   const eindtijden = rondes.map((ronde) => ronde.end).filter(Boolean).sort();
 
-  // Het soort dag staat in het onderwerp: "Bevestiging Introductiedag op ...".
-  // Is dat iets anders dan een losse workshop, dan zetten we het ervoor.
-  const dagSoort = subject?.match(/^\s*bevestiging\s+(.+?)\s+op\s/i)?.[1]?.trim() ?? null;
-  const losseNamen = workshopNamen.map((naam) => naam.replace(/^workshops?\s+/i, ""));
-  const naamMetDag =
-    dagSoort && !/^workshops?\b/i.test(dagSoort) && losseNamen.length > 0
-      ? losseNamen.some((naam) => dagSoort.toLowerCase().includes(naam.toLowerCase()))
-        ? dagSoort
-        : `${dagSoort}: ${losseNamen.join(", ")}`
-      : workshopName;
+  // De naam van de boeking: het soort dag uit het onderwerp en de school,
+  // zoals "Introductiedag - Metis Montessori Lyceum". Datum en plaats staan
+  // al ergens anders, die laten we weg.
+  const ruweDag = subject?.match(/^\s*bevestiging\s+(.+?)\s+op\s/i)?.[1]?.trim() ?? null;
+  const dagSoort = ruweDag ? ruweDag.charAt(0).toUpperCase() + ruweDag.slice(1) : null;
+  const school = zin?.[2]?.trim() ?? locatie[0] ?? null;
+  const naamMetDag = dagSoort && school ? `${dagSoort} - ${school}` : dagSoort ?? workshopName;
 
   return {
     workshopName: naamMetDag,
+    dagSoort,
+    programma: leesProgramma(regels),
     workshopNamen,
     date,
     organizationName: zin?.[2]?.trim() ?? locatie[0] ?? null,
@@ -301,6 +399,7 @@ export function extractBooking(bodyText: string, subject: string | null): Extrac
       location: sjabloon.location?.slice(0, 200) ?? null,
       participants: sjabloon.participants,
       reference: extractReference(text) ?? (subject ? extractReference(subject) : null),
+      workshops: losseWorkshops(sjabloon),
     };
   }
 

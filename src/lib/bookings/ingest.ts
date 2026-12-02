@@ -4,12 +4,13 @@ import { recordAudit } from "@/lib/audit";
 import { createServiceSupabase } from "@/lib/supabase/server";
 import { getSettingsWithServiceRole } from "@/lib/settings";
 import { awardPointsForBooking } from "@/lib/loyalty/ledger";
-import { parseConfirmationEmail, PARSER_VERSION, type ParserInput, type ParseResult } from "./parser";
-import type { Json } from "@/lib/types/database";
+import { extractBooking, parseConfirmationEmail, PARSER_VERSION, type ParserInput, type ParseResult } from "./parser";
+import type { BookingRow, Json } from "@/lib/types/database";
 import { bewaarGeverifieerdContact } from "@/lib/organizations/contacten";
 import { adresUitTekst, herkenLocatie, type KandidaatLocatie } from "@/lib/organizations/herkenning";
 import { laadKandidaten } from "@/lib/organizations/kandidaten";
 import { beginSchooljaar } from "@/lib/loyalty/period";
+import { workshopNotitie } from "./workshops";
 
 export interface IngestOutcome {
   status: "created" | "needs_review" | "ignored" | "duplicate";
@@ -370,7 +371,63 @@ export async function herbeoordeelBronnen(
     }
   }
 
+  await werkBoekingenBij(supabase, vanaf);
   return { aangemaakt, bekeken: bronnen?.length ?? 0 };
+}
+
+/**
+ * Leest de mail van een bestaande boeking opnieuw als dat nu beter gaat, en
+ * werkt de boeking bij: naam, tijden, locatie, deelnemers en workshops. Aantal
+ * en duur alleen zolang er nog geen punten zijn toegekend, zodat een saldo
+ * nooit stilletjes verandert.
+ */
+async function werkBoekingenBij(supabase: ReturnType<typeof createServiceSupabase>, vanaf: string) {
+  const { data: bronnen } = await supabase
+    .from("booking_sources")
+    .select("id, subject, body_text, booking_id, parser_version, parsed")
+    .eq("channel", "gmail")
+    .eq("match_status", "matched")
+    .not("booking_id", "is", null)
+    .neq("parser_version", PARSER_VERSION)
+    .gte("received_at", vanaf)
+    .limit(200);
+
+  for (const bron of bronnen ?? []) {
+    const extracted = extractBooking(bron.body_text ?? "", bron.subject);
+    const { data: boeking } = await supabase
+      .from("bookings")
+      .select("id, points_awarded, origin")
+      .eq("id", bron.booking_id!)
+      .maybeSingle();
+
+    if (boeking && boeking.origin === "email_parser") {
+      const bijwerken: Partial<BookingRow> = {
+        workshop_name: extracted.workshopName ?? undefined,
+        start_time: extracted.startTime,
+        end_time: extracted.endTime,
+        location: extracted.location,
+        participants: extracted.participants,
+        notes: workshopNotitie(extracted.workshops),
+      };
+      if (!boeking.points_awarded && extracted.workshopCount && extracted.minutesPerWorkshop) {
+        bijwerken.workshop_count = extracted.workshopCount;
+        bijwerken.minutes_per_workshop = extracted.minutesPerWorkshop;
+        bijwerken.qualifying_minutes = extracted.workshopCount * extracted.minutesPerWorkshop;
+      }
+      for (const sleutel of Object.keys(bijwerken) as (keyof BookingRow)[]) {
+        if (bijwerken[sleutel] === undefined || bijwerken[sleutel] === null) delete bijwerken[sleutel];
+      }
+      await supabase.from("bookings").update(bijwerken).eq("id", boeking.id);
+    }
+
+    await supabase
+      .from("booking_sources")
+      .update({
+        parser_version: PARSER_VERSION,
+        parsed: { ...((bron.parsed ?? {}) as Record<string, unknown>), extracted } as unknown as Json,
+      })
+      .eq("id", bron.id);
+  }
 }
 
 /** Maakt de daadwerkelijke boeking aan vanuit een geparste of gecontroleerde bron. */
@@ -423,6 +480,7 @@ export async function createBookingFromSource(params: {
       booking_source_id: params.sourceId,
       contact_email: params.extracted.contactEmail,
       contact_name: params.extracted.contactName,
+      notes: workshopNotitie(params.extracted.workshops),
       needs_review: params.needsReview ?? false,
       review_reasons: params.reviewReasons ?? [],
       booked_at: params.bookedAt ?? new Date().toISOString(),
