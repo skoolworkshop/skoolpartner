@@ -58,6 +58,20 @@ describe("Moneybird-webhook", () => {
     expect(gedeeld.ingevoegd).toBe(0);
   });
 
+  it("beantwoordt het testbericht van Moneybird zonder iets op te slaan", async () => {
+    gedeeld.tokens = [];
+    const antwoord = await POST(melding({ webhook_token: "nieuw-nog-onbekend", action: "test_webhook" }));
+    expect(antwoord.status).toBe(200);
+    expect(gedeeld.ingevoegd).toBe(0);
+  });
+
+  it("weigert een melding die geen JSON is", async () => {
+    const antwoord = await POST(
+      new Request("https://mijn.skoolworkshop.nl/api/webhooks/moneybird", { method: "POST", body: "geen json" }) as never,
+    );
+    expect(antwoord.status).toBe(400);
+  });
+
   it("neemt een melding aan met de token uit de database", async () => {
     gedeeld.tokens = ["juist-uit-de-database"];
     const antwoord = await POST(melding({ webhook_token: "juist-uit-de-database", entity_type: "Contact", entity_id: "1" }));

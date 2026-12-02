@@ -43,7 +43,22 @@ export async function POST(request: NextRequest) {
     // Byte voor byte zoals hij binnenkwam. Opnieuw omzetten naar JSON zou de
     // handtekening kapotmaken.
     const rawBody = await request.text();
-    const payload = JSON.parse(rawBody) as MoneybirdWebhookPayload;
+    let payload: MoneybirdWebhookPayload;
+    try {
+      payload = JSON.parse(rawBody) as MoneybirdWebhookPayload;
+    } catch {
+      return NextResponse.json({ ok: false, error: "Geen geldige melding" }, { status: 400 });
+    }
+
+    /*
+      Bij het aanmaken van een webhook stuurt Moneybird eerst een testbericht
+      en verwacht een 2xx terug. Op dat moment kennen wij de nieuwe token nog
+      niet. We zeggen dus alleen "ontvangen" en doen er verder niets mee: er
+      wordt niets opgeslagen en geen factuur opgehaald.
+    */
+    if (payload.action === "test_webhook" || payload.entity_type === "TestWebhook") {
+      return NextResponse.json({ ok: true, test: true });
+    }
 
     const tokens = await geldigeWebhookTokens();
     if (tokens.length === 0) {
