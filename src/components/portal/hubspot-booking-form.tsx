@@ -22,6 +22,8 @@ export type HubSpotBookingPrefill = {
   postalCode?: string | null;
   city?: string | null;
   website?: string | null;
+  /** Het adres van de school, als voorstel voor de gewenste locatie. */
+  locatie?: string | null;
 };
 
 /** Bij "Opnieuw aanvragen": de workshops en aantallen van een eerdere boeking. */
@@ -31,6 +33,9 @@ export type HerhaalGegevens = {
   locatie?: string | null;
   rondes?: number | null;
   duur?: number | null;
+  aanvangstijd?: string | null;
+  leerjaren?: string | null;
+  toelichting?: string | null;
 };
 
 type FormControl = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
@@ -67,11 +72,29 @@ const HUBSPOT_FIELD_NAMES: Record<keyof HubSpotBookingPrefill, string[]> = {
   postalCode: ["zip", "postal_code", "postcode"],
   city: ["city", "plaats"],
   website: ["website", "website_url"],
+  locatie: ["skw_aanvraag_locatie"],
 };
 
-function resolveFormElement(form: HubSpotFormHandle): HTMLElement | null {
-  if (form instanceof HTMLElement) return form;
-  return form.get?.(0) ?? form[0] ?? null;
+/**
+ * Het formulier zelf. HubSpot zet het in een iframe, en dan is het element uit
+ * een ander venster: een instanceof-controle faalt dan. Daarom zoeken we het
+ * gewoon op, eerst in het iframe en anders op de pagina.
+ */
+function resolveFormElement(form?: HubSpotFormHandle): HTMLElement | null {
+  const iframe = document.querySelector<HTMLIFrameElement>(`#${TARGET_ID} iframe`);
+  let binnenIframe: HTMLElement | null = null;
+  try {
+    binnenIframe = iframe?.contentDocument?.querySelector("form") ?? null;
+  } catch {
+    binnenIframe = null;
+  }
+  if (binnenIframe) return binnenIframe;
+  const opPagina = document.querySelector<HTMLElement>(`#${TARGET_ID} form`);
+  if (opPagina) return opPagina;
+  if (!form) return null;
+  if (typeof (form as HTMLElement).querySelector === "function") return form as HTMLElement;
+  const handle = form as { 0?: HTMLElement; get?(index: number): HTMLElement | undefined };
+  return handle.get?.(0) ?? handle[0] ?? null;
 }
 
 /**
@@ -165,6 +188,9 @@ function vulHerhaling(form: HubSpotFormHandle, herhaling: HerhaalGegevens) {
     ["skw_aanvraag_locatie", /locatie/, herhaling.locatie ?? null],
     ["skw_aanvraag_duur", /duur/, herhaling.duur ? String(herhaling.duur) : null],
     ["skw_aanvraag_rondes", /workshoprondes/, herhaling.rondes ? String(herhaling.rondes) : null],
+    ["skw_aanvraag_aanvangstijd", /aanvangstijd/, herhaling.aanvangstijd ?? null],
+    ["0-2/leerjaar", /leerjaar/, herhaling.leerjaren ?? null],
+    ["0-2/toelichting", /toelichting/, herhaling.toelichting ?? null],
   ];
   for (const [naam, patroon, waarde] of velden) {
     if (!waarde) continue;
@@ -241,7 +267,10 @@ export function HubSpotBookingForm({
               vulHerhaling(form, herhaling);
               // Nog een keer na een tel: HubSpot tekent soms opnieuw. Dubbel
               // vullen kan geen kwaad, er wordt alleen aangevuld wat leeg is.
-              window.setTimeout(() => vulHerhaling(form, herhaling), 400);
+              window.setTimeout(() => {
+                prefillForm(form, prefill);
+                vulHerhaling(form, herhaling);
+              }, 400);
             }
           } catch {
             // Lukt vooraf invullen niet, dan blijft het formulier gewoon bruikbaar.

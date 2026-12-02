@@ -11,6 +11,28 @@ import { createServiceSupabase } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Nieuwe workshop aanvragen" };
 
+/** Een korte samenvatting van de vorige keer, voor het veld Toelichting. */
+function toelichtingVan(eerder: NonNullable<Awaited<ReturnType<typeof getBookingDetail>>>): string {
+  const regels = [
+    `Graag opnieuw zoals ${eerder.booking.workshop_name}${
+      eerder.booking.scheduled_date ? ` van ${formatDate(eerder.booking.scheduled_date)}` : ""
+    }.`,
+  ];
+  for (const groep of eerder.programma) {
+    const rondes = groep.regels
+      .filter((regel) => regel.workshops)
+      .map((regel) => {
+        const tijd = regel.start && regel.eind ? `${regel.start}-${regel.eind}` : regel.start ?? "";
+        const workshops = (regel.workshops ?? [])
+          .map((w) => (w.aantal > 1 ? `${w.aantal}x ${w.naam}` : w.naam))
+          .join(", ");
+        return `${tijd} ${workshops}`.trim();
+      });
+    if (rondes.length) regels.push(`${groep.groep ? `${groep.groep}: ` : ""}${rondes.join("; ")}`);
+  }
+  return regels.join("\n");
+}
+
 export default async function NewBookingPage({
   searchParams,
 }: {
@@ -34,6 +56,9 @@ export default async function NewBookingPage({
           Math.max(0, ...eerder.programma.map((groep) => groep.regels.filter((regel) => regel.workshops).length)) ||
           (eerder.programma.length === 0 ? eerder.booking.workshop_count : null),
         duur: eerder.booking.minutes_per_workshop || null,
+        aanvangstijd: eerder.booking.start_time?.slice(0, 5) ?? null,
+        leerjaren: eerder.programma.map((groep) => groep.groep).filter(Boolean).join(", ") || null,
+        toelichting: toelichtingVan(eerder),
       }
     : null;
   const service = createServiceSupabase();
@@ -52,6 +77,14 @@ export default async function NewBookingPage({
     .filter(Boolean)
     .join(" ");
 
+  const schoolAdres = [
+    organization?.name,
+    organization?.address_line ?? streetAddress,
+    [organization?.postal_code, organization?.city].filter(Boolean).join(" "),
+  ]
+    .filter(Boolean)
+    .join(", ");
+
   const prefill = {
     firstName: session.profile?.first_name,
     lastName: session.profile?.last_name,
@@ -65,6 +98,8 @@ export default async function NewBookingPage({
     postalCode: organization?.postal_code,
     city: organization?.city,
     website: organization?.website,
+    // Bij opnieuw aanvragen de locatie van toen, anders het adres van de school.
+    locatie: herhaling?.locatie ?? (schoolAdres || null),
   };
 
   return (
