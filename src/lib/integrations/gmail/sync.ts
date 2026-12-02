@@ -104,6 +104,7 @@ export async function syncGmail(): Promise<SyncResult> {
   try {
     const settings = await getSettingsWithServiceRole();
     let emails: NormalizedEmail[] = [];
+    let inhaal: { klaar: boolean; voor: string | null } = { klaar: true, voor: null };
 
     if (mode === "mock") {
       // Zelfde regel als bij Moneybird: in productie nooit stilletjes
@@ -152,34 +153,85 @@ export async function syncGmail(): Promise<SyncResult> {
       // Een bevestiging gaat vaak maanden voor de workshop de deur uit. Dus
       // zoeken we vanaf een half jaar voor het schooljaar; welke workshops
       // echt bij dit schooljaar horen, beslist de workshopdatum.
-      const vanaf = zoekVanaf().replaceAll("-", "/");
-      const query = buildScopedQuery(
-        serverEnv.google.mailbox,
-        `subject:bevestiging after:${vanaf} -in:spam -in:trash -in:drafts`
-      );
-      const ids: string[] = [];
-      let pageToken: string | undefined;
-      for (let pagina = 0; pagina < 10; pagina += 1) {
-        const list = await client.listMessages(query, pageToken, 500);
-        ids.push(...(list.messages ?? []).map((m) => m.id));
-        pageToken = list.nextPageToken;
-        if (!pageToken) break;
+      //
+      // Gmail rekent zoekopdrachten zwaar aan. Daarom zoeken we per ronde
+      // weinig: altijd de laatste week, en daarnaast één portie oudere mail
+      // tot alles van dit schooljaar binnen is. Waar we zijn gebleven staat in
+      // de synchronisatiestatus.
+      const supabase = createServiceSupabase();
+      const { data: staat } = await supabase
+        .from("integration_sync_state")
+        .select("metadata")
+        .eq("integration", "gmail")
+        .eq("key", "default")
+        .maybeSingle();
+      const vorige = (staat?.metadata ?? {}) as { inhaal_klaar?: boolean; inhaal_voor?: string | null };
+      const begin = zoekVanaf();
+      inhaal = { klaar: vorige.inhaal_klaar === true, voor: vorige.inhaal_voor ?? null };
+
+      const zoek = (periode: string) =>
+        `from:${serverEnv.google.mailbox} subject:bevestiging ${periode} -in:spam -in:trash`;
+      const gmailDatum = (iso: string) => iso.slice(0, 10).replaceAll("-", "/");
+      const weekGeleden = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
+
+      const recent = await client.listMessages(zoek(`after:${gmailDatum(weekGeleden)}`), undefined, 100);
+      const ids = (recent.messages ?? []).map((m) => m.id);
+
+      let inhaalIds: string[] = [];
+      if (!inhaal.klaar) {
+        const tot = inhaal.voor ? ` before:${gmailDatum(inhaal.voor)}` : "";
+        const ouder = await client.listMessages(zoek(`after:${begin.replaceAll("-", "/")}${tot}`), undefined, 100);
+        inhaalIds = (ouder.messages ?? []).map((m) => m.id);
+        if (!ouder.nextPageToken) inhaal.klaar = true;
       }
 
-      const bekend = new Set<string>();
-      const supabase = createServiceSupabase();
-      for (let i = 0; i < ids.length; i += 200) {
+      const alle = [...new Set([...ids, ...inhaalIds])];
+      const bekend = new Map<string, string | null>();
+      for (let i = 0; i < alle.length; i += 200) {
         const { data } = await supabase
           .from("booking_sources")
-          .select("external_message_id")
+          .select("external_message_id, received_at")
           .eq("channel", "gmail")
-          .in("external_message_id", ids.slice(i, i + 200));
-        for (const rij of data ?? []) bekend.add(rij.external_message_id);
+          .in("external_message_id", alle.slice(i, i + 200));
+        for (const rij of data ?? []) bekend.set(rij.external_message_id, rij.received_at);
       }
 
-      for (const id of ids.filter((id) => !bekend.has(id)).slice(0, MAX_NIEUW_PER_RONDE)) {
-        const message = await client.getMessage(id);
-        emails.push(normalize(message));
+      // Het oudste bericht uit de inhaalportie: daar gaan we de volgende keer verder.
+      const datums: string[] = [];
+      const nieuw = alle.filter((id) => !bekend.has(id));
+      let allesOpgehaald = nieuw.length <= MAX_NIEUW_PER_RONDE;
+
+      for (const id of nieuw.slice(0, MAX_NIEUW_PER_RONDE)) {
+        try {
+          const message = await client.getMessage(id);
+          const email = normalize(message);
+          emails.push(email);
+          if (inhaalIds.includes(id) && email.sentAt) datums.push(email.sentAt);
+        } catch (error) {
+          // Te veel in korte tijd: stoppen en de volgende ronde verder.
+          const status = (error as { status?: number })?.status;
+          if (status === 403 || status === 429) {
+            allesOpgehaald = false;
+            break;
+          }
+          throw error;
+        }
+      }
+
+      if (inhaalIds.length > 0) {
+        // Bekende berichten tellen alleen mee als alle nieuwe ook zijn opgehaald;
+        // anders zouden we over berichten heen springen die nog moeten.
+        if (allesOpgehaald) {
+          for (const id of inhaalIds) {
+            const datum = bekend.get(id);
+            if (datum) datums.push(datum);
+          }
+        } else {
+          inhaal.klaar = false;
+        }
+        const oudste = datums.sort()[0];
+        // Een dag erbij, zodat berichten van dezelfde dag niet wegvallen.
+        if (oudste) inhaal.voor = new Date(new Date(oudste).getTime() + 24 * 3600 * 1000).toISOString();
       }
     }
 
@@ -239,6 +291,8 @@ export async function syncGmail(): Promise<SyncResult> {
         opnieuw_bekeken: opnieuw.bekeken,
         niet_verwerkt: mislukt,
         laatste_fout: laatsteFout,
+        inhaal_klaar: inhaal.klaar,
+        inhaal_voor: inhaal.voor,
       },
     });
 
