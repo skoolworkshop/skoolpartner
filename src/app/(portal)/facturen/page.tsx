@@ -71,6 +71,8 @@ export default async function InvoicesPage() {
                   <InvoiceStatusBadge state={invoice.state} />
                   <a
                     href={`/facturen/${invoice.id}/pdf`}
+                    target="_blank"
+                    rel="noopener"
                     className="inline-flex items-center gap-1.5 rounded-pill border border-line px-3 py-1.5 text-sm font-semibold hover:bg-surface-2"
                   >
                     <Download aria-hidden className="size-4" />

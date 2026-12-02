@@ -210,6 +210,9 @@ export function IndelingOverzicht({
             <a
               key={bestand.href}
               href={bestand.href}
+              // Een pdf opent in een nieuw tabblad; een Excel-bestand downloadt gewoon.
+              target={bestand.href.endsWith("-pdf") ? "_blank" : undefined}
+              rel={bestand.href.endsWith("-pdf") ? "noopener" : undefined}
               className="inline-flex items-center gap-1.5 rounded-pill border border-line-soft bg-white px-3 py-1.5 text-xs font-semibold transition-colors hover:border-accent hover:bg-accent-wash sm:text-sm"
             >
               <Download aria-hidden className="size-3.5 text-accent-strong" />

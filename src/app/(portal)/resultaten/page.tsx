@@ -122,8 +122,8 @@ export default async function ResultsPage() {
                             </span>
                             <a
                               href={`/resultaten/bestand/${file.id}`}
-                              target={file.kind === "link" ? "_blank" : undefined}
-                              rel={file.kind === "link" ? "noopener noreferrer" : undefined}
+                              target="_blank"
+                              rel="noopener noreferrer"
                               className="inline-flex shrink-0 items-center gap-2 rounded-pill bg-accent px-4 py-2 text-sm font-semibold text-ink transition hover:bg-accent-strong hover:text-white"
                             >
                               {file.kind === "link" ? (

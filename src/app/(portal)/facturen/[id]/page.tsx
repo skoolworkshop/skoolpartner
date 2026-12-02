@@ -54,10 +54,12 @@ export default async function FactuurPage({ params }: { params: Promise<{ id: st
         action={
           <a
             href={`/facturen/${invoice.id}/pdf`}
+            target="_blank"
+            rel="noopener"
             className="inline-flex min-h-11 items-center gap-2 rounded-pill bg-accent px-5 font-display font-semibold text-ink transition-colors hover:bg-accent-strong hover:text-white"
           >
             <Download aria-hidden className="size-4" />
-            Pdf downloaden
+            Pdf openen
           </a>
         }
       />

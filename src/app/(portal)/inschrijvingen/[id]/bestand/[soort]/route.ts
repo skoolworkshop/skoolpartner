@@ -34,7 +34,8 @@ export async function GET(
   return new NextResponse(new Uint8Array(bestand.data), {
     headers: {
       "Content-Type": bestand.type,
-      "Content-Disposition": `attachment; filename="${encodeURIComponent(bestand.naam)}"`,
+      // Een pdf opent in een nieuw tabblad in de browser, een Excel-bestand wordt gedownload.
+      "Content-Disposition": `${bestand.type === "application/pdf" ? "inline" : "attachment"}; filename="${encodeURIComponent(bestand.naam)}"`,
       "Cache-Control": "no-store",
     },
   });

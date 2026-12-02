@@ -328,7 +328,9 @@ export function AfrondenBlok({
                 {gekozen.map((soort) => (
                   <a
                     key={soort}
-                    href={`/admin/inschrijvingen/${dagId}/bestand/${soort}`}
+                    href={`/admin/inschrijvingen/${dagId}/bestand/${soort}${soort.endsWith("pdf") ? "?bekijk=1" : ""}`}
+                    target={soort.endsWith("pdf") ? "_blank" : undefined}
+                    rel={soort.endsWith("pdf") ? "noopener" : undefined}
                     className="inline-flex min-h-9 items-center rounded-pill border border-line bg-white px-3.5 text-sm font-semibold text-ink hover:bg-surface-2"
                   >
                     Bijlage bekijken: {SOORTEN.find((item) => item.waarde === soort)?.label ?? soort}
