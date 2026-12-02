@@ -192,7 +192,8 @@ export function leesbareTekst(tekst: string): string {
 }
 
 export function isSkoolSjabloon(text: string): boolean {
-  return /naam workshop\(s\)\s*:/i.test(text) && /^\s*tijdschema\s*$/im.test(text);
+  // "Tijdschema" kan ook "Tijdschema 4VWO" zijn: één schema per groep.
+  return /naam workshop\(s\)\s*:/i.test(text) && /^\s*tijdschema\b/im.test(text);
 }
 
 /** Het blok onder een kopregel zoals "Locatie", tot de volgende kopregel. */
@@ -202,7 +203,8 @@ function blokOnder(regels: string[], kop: string, stopKoppen: string[]): string[
   const blok: string[] = [];
   for (const regel of regels.slice(begin + 1)) {
     const schoon = regel.trim();
-    if (stopKoppen.includes(schoon.toLowerCase())) break;
+    const klein = schoon.toLowerCase();
+    if (stopKoppen.some((stop) => klein === stop || klein.startsWith(`${stop} `))) break;
     if (schoon) blok.push(schoon);
   }
   return blok;
@@ -230,16 +232,29 @@ export function extractSkoolSjabloon(tekst: string, subject: string | null): Sja
   const opdrachtgever = labelledValue(tekst, ["opdrachtgever"]);
   const contactName = opdrachtgever?.split(",")[0]?.replace(/[\d+()-]/g, "").trim() || null;
 
-  const rondes = [...tekst.matchAll(/(\d{1,2}[:.]\d{2})\s*u?\s*[-–]\s*(\d{1,2}[:.]\d{2})\s*u?\s+workshopronde/gi)]
-    .map((treffer) => parseTimeRange(`${treffer[1]}-${treffer[2]}`))
-    .map((tijd) => ({ ...tijd, duur: minutesBetween(tijd.start, tijd.end) }))
-    .filter((ronde) => ronde.duur);
+  /*
+    Elke regel "10:00u-11:00u Workshopronde 1 (...)" is een ronde. Lopen er
+    workshops tegelijk, dan staat dat erachter: "(4x Workshop Theatersport)"
+    of "(1x Workshop Graffiti, 2x Workshop Rap)". Elke workshop telt dan
+    apart. Bij een introductiedag met meerdere groepen staan er meerdere
+    tijdschema's onder elkaar, en die tellen allemaal mee.
+  */
+  const rondes = [...tekst.matchAll(/(\d{1,2}[:.]\d{2})\s*u?\s*[-–]\s*(\d{1,2}[:.]\d{2})\s*u?\s+workshopronde([^\n]*)/gi)]
+    .map((treffer) => {
+      const tijd = parseTimeRange(`${treffer[1]}-${treffer[2]}`);
+      const aantallen = [...(treffer[3] ?? "").matchAll(/\b(\d{1,2})\s*x\b/gi)].map((a) => Number(a[1]));
+      const workshops = aantallen.length ? aantallen.reduce((som, n) => som + n, 0) : 1;
+      return { ...tijd, duur: minutesBetween(tijd.start, tijd.end), workshops };
+    })
+    .filter((ronde) => ronde.duur && ronde.workshops > 0);
 
-  const duren = rondes.map((ronde) => ronde.duur as number);
-  const rondesVerschillen = new Set(duren).size > 1;
-  const minutesPerWorkshop = duren.length
-    ? Math.round(duren.reduce((som, duur) => som + duur, 0) / duren.length)
+  const aantalWorkshops = rondes.reduce((som, ronde) => som + ronde.workshops, 0);
+  const rondesVerschillen = new Set(rondes.map((ronde) => ronde.duur)).size > 1;
+  const minutesPerWorkshop = aantalWorkshops
+    ? Math.round(rondes.reduce((som, ronde) => som + (ronde.duur as number) * ronde.workshops, 0) / aantalWorkshops)
     : null;
+  const starttijden = rondes.map((ronde) => ronde.start).filter(Boolean).sort();
+  const eindtijden = rondes.map((ronde) => ronde.end).filter(Boolean).sort();
 
   return {
     workshopName,
@@ -249,11 +264,11 @@ export function extractSkoolSjabloon(tekst: string, subject: string | null): Sja
     contactName,
     location,
     participants: parseCount(labelledValue(tekst, ["aantal personen", "aantal deelnemers"])),
-    workshopCount: rondes.length || parseCount(labelledValue(tekst, ["aantal workshoprondes"])),
+    workshopCount: aantalWorkshops || parseCount(labelledValue(tekst, ["aantal workshoprondes"])),
     minutesPerWorkshop,
     rondesVerschillen,
-    startTime: rondes[0]?.start ?? parseTimeRange(labelledValue(tekst, ["tijdstip workshop"])).start,
-    endTime: rondes.at(-1)?.end ?? null,
+    startTime: starttijden[0] ?? parseTimeRange(labelledValue(tekst, ["tijdstip workshop"])).start,
+    endTime: eindtijden.at(-1) ?? null,
   };
 }
 

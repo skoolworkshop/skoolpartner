@@ -182,3 +182,51 @@ describe("platte-tekstversie met sterretjes en afgebroken regels", () => {
     });
   });
 });
+
+describe("introductiedag met meerdere groepen en workshops tegelijk", () => {
+  it("telt elke workshop apart, over alle tijdschema's", () => {
+    const dag = [
+      "Beste Sanne,",
+      "",
+      "Bedankt voor je akkoord! Hierbij bevestigen wij de details van de door jou geboekte workshops op 19-08-2026 bij Zonnebloem Lyceum. Hieronder vind je een overzicht van de planning en afspraken:",
+      "",
+      "Naam workshop(s): Workshop Graffiti, Workshop Drums, Workshop Rap, Workshop Theatersport",
+      "Tijdstip workshop: 11:00 uur",
+      "Aantal workshoprondes: 2",
+      "Aantal personen: 211",
+      "",
+      "Locatie",
+      "Zonnebloem Lyceum",
+      "Bloemenweg 10",
+      "1234AB Voorbeeldstad",
+      "",
+      "Contact",
+      "Opdrachtgever: Sanne de Vries, +31 6 00000000",
+      "",
+      "Tijdschema 4VWO",
+      "09:30u Aankomst workshopdocenten Theatersport",
+      "09:30u-10:00u Voorbereiding workshopruimtes Theatersport",
+      "10:00u-11:00u Workshopronde 1 (4x Workshop Theatersport)",
+      "11:15u-12:15u Workshopronde 2 (1x Workshop Drums, 1x Workshop Graffiti, 2x Workshop Rap)",
+      "",
+      "Tijdschema 4Havo",
+      "11:00u-12:00u Workshopronde 1 (4x Workshop Theatersport)",
+      "12:15u-13:15u Workshopronde 2 (1x Workshop Drums, 1x Workshop Graffiti, 2x Workshop Rap)",
+      "13:15u-13:30u Afbouw / vertrek workshopdocenten",
+    ].join("\n");
+
+    const uitkomst = lees({ bodyText: dag, subject: "Bevestiging Introductiedag op 19-08-2026 in Voorbeeldstad" });
+    expect(uitkomst.isConfirmation).toBe(true);
+    expect(uitkomst.reviewReasons).toEqual([]);
+    expect(uitkomst.extracted).toMatchObject({
+      organizationName: "Zonnebloem Lyceum",
+      workshopCount: 16,
+      minutesPerWorkshop: 60,
+      date: "2026-08-19",
+      startTime: "10:00",
+      endTime: "13:15",
+      participants: 211,
+      location: "Zonnebloem Lyceum, Bloemenweg 10, 1234AB Voorbeeldstad",
+    });
+  });
+});

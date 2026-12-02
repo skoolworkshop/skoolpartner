@@ -57,7 +57,7 @@ export interface Bewijs {
 export type Herkenning =
   | { soort: "gevonden"; organisatieId: string; score: number; redenen: string[] }
   | { soort: "twijfel"; organisaties: string[]; redenen: string[] }
-  | { soort: "geen"; suggestie: string | null; redenen: string[] };
+  | { soort: "geen"; suggestie: string | null; suggestieScore: number; redenen: string[] };
 
 export const DREMPEL = 60;
 export const MARGE = 30;
@@ -172,6 +172,7 @@ export function herkenLocatie(bewijs: Bewijs, kandidaten: KandidaatLocatie[]): H
     return {
       soort: "geen",
       suggestie: scores[0]?.kandidaat.id ?? null,
+      suggestieScore: scores[0]?.score ?? 0,
       redenen: scores[0]
         ? [`Niet zeker genoeg: alleen ${scores[0].redenen.join(", ")} komt overeen`]
         : ["Geen enkele schoollocatie komt overeen"],

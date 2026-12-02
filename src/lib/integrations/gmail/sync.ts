@@ -25,6 +25,12 @@ import {
 } from "./client";
 import { MOCK_GMAIL_MESSAGES } from "./mock";
 
+/** Een half jaar voor het begin van het schooljaar. */
+function zoekVanaf(): string {
+  const [jaar] = beginSchooljaar().split("-").map(Number);
+  return `${jaar}-02-01`;
+}
+
 /** Zoveel nieuwe berichten halen we per ronde op. De rest volgt de volgende ronde. */
 const MAX_NIEUW_PER_RONDE = 150;
 
@@ -143,7 +149,10 @@ export async function syncGmail(): Promise<SyncResult> {
       // bij boekingen hoort, verlaat Google dus niet eens. Wat we al kennen
       // halen we niet opnieuw op; nieuwe berichten gaan in porties, zodat een
       // eerste keer met een volle mailbox gewoon over meerdere rondes loopt.
-      const vanaf = beginSchooljaar().replaceAll("-", "/");
+      // Een bevestiging gaat vaak maanden voor de workshop de deur uit. Dus
+      // zoeken we vanaf een half jaar voor het schooljaar; welke workshops
+      // echt bij dit schooljaar horen, beslist de workshopdatum.
+      const vanaf = zoekVanaf().replaceAll("-", "/");
       const query = buildScopedQuery(
         serverEnv.google.mailbox,
         `subject:bevestiging after:${vanaf} -in:spam -in:trash -in:drafts`
@@ -218,7 +227,7 @@ export async function syncGmail(): Promise<SyncResult> {
 
     // Bevestigingen die eerder nog geen boeking werden, opnieuw bekijken: de
     // school kan zich inmiddels hebben aangemeld.
-    const opnieuw = await herbeoordeelBronnen(`${beginSchooljaar()}T00:00:00Z`, kandidaten);
+    const opnieuw = await herbeoordeelBronnen(`${zoekVanaf()}T00:00:00Z`, kandidaten);
     bookingCount += opnieuw.aangemaakt;
 
     await markSyncSuccess("gmail", {

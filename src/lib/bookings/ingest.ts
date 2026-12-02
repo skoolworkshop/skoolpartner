@@ -4,11 +4,12 @@ import { recordAudit } from "@/lib/audit";
 import { createServiceSupabase } from "@/lib/supabase/server";
 import { getSettingsWithServiceRole } from "@/lib/settings";
 import { awardPointsForBooking } from "@/lib/loyalty/ledger";
-import { parseConfirmationEmail, type ParserInput, type ParseResult } from "./parser";
+import { parseConfirmationEmail, PARSER_VERSION, type ParserInput, type ParseResult } from "./parser";
 import type { Json } from "@/lib/types/database";
 import { bewaarGeverifieerdContact } from "@/lib/organizations/contacten";
 import { adresUitTekst, herkenLocatie, type KandidaatLocatie } from "@/lib/organizations/herkenning";
 import { laadKandidaten } from "@/lib/organizations/kandidaten";
+import { beginSchooljaar } from "@/lib/loyalty/period";
 
 export interface IngestOutcome {
   status: "created" | "needs_review" | "ignored" | "duplicate";
@@ -24,6 +25,11 @@ interface OrganizationResolution {
   method: string;
   /** Herkend op het e-mailadres van de contactpersoon zelf. */
   viaEmail: boolean;
+  /**
+   * Geen enkele school in SkoolPartner lijkt erop. Dan hoeft niemand dit na
+   * te lopen: het wacht tot de school zich aanmeldt.
+   */
+  wachtOpAanmelding?: boolean;
 }
 
 /**
@@ -81,6 +87,8 @@ export async function resolveOrganization(
     reasons: [...herkenning.redenen, "Organisatie kon niet worden bepaald"],
     method: herkenning.suggestie ? "suggestie" : "none",
     viaEmail: false,
+    // Alleen de plaats of helemaal niets: de school zit er nog niet in.
+    wachtOpAanmelding: herkenning.suggestieScore < 30,
   };
 }
 
@@ -105,7 +113,7 @@ interface Beoordeling {
   resolution: OrganizationResolution;
   reviewReasons: string[];
   canAutoCreate: boolean;
-  matchStatus: "ignored" | "matched" | "needs_review";
+  matchStatus: "ignored" | "matched" | "needs_review" | "pending";
 }
 
 /** Lezen en herkennen, zonder iets op te slaan. */
@@ -135,6 +143,18 @@ async function beoordeelBron(
   const reviewReasons = [...parsed.reviewReasons, ...resolution.reasons];
   const threshold = settings.parser_auto_approve_threshold / 100;
 
+  // Een workshop uit een eerder schooljaar halen we niet meer binnen.
+  const vorigSchooljaar = Boolean(parsed.extracted.date && parsed.extracted.date < beginSchooljaar());
+  if (vorigSchooljaar) {
+    return {
+      parsed,
+      resolution,
+      reviewReasons: [...reviewReasons, "Workshop in een eerder schooljaar"],
+      canAutoCreate: false,
+      matchStatus: "ignored",
+    };
+  }
+
   const canAutoCreate =
     settings.parser_enabled &&
     parsed.isConfirmation &&
@@ -150,7 +170,13 @@ async function beoordeelBron(
     resolution,
     reviewReasons,
     canAutoCreate,
-    matchStatus: !parsed.isConfirmation ? "ignored" : canAutoCreate ? "matched" : "needs_review",
+    matchStatus: !parsed.isConfirmation
+      ? "ignored"
+      : canAutoCreate
+        ? "matched"
+        : resolution.wachtOpAanmelding
+          ? "pending"
+          : "needs_review",
   };
 }
 
@@ -278,7 +304,12 @@ export async function ingestConfirmationEmail(
   }
 
   if (!beoordeling.canAutoCreate) {
-    return { status: "needs_review", sourceId: source.id, reasons: beoordeling.reviewReasons };
+    // "pending" telt hier als wachten: niet in de controlelijst.
+    return {
+      status: beoordeling.matchStatus === "pending" ? "ignored" : "needs_review",
+      sourceId: source.id,
+      reasons: beoordeling.reviewReasons,
+    };
   }
 
   const bookingId = await maakBoekingVanBron(source.id, input.receivedAt, beoordeling);
@@ -305,7 +336,9 @@ export async function herbeoordeelBronnen(
     .select("id, external_message_id, external_thread_id, from_email, from_name, to_emails, cc_emails, subject, body_text, received_at, parsed")
     .eq("channel", "gmail")
     .is("booking_id", null)
-    .in("match_status", ["ignored", "needs_review"])
+    .in("match_status", ["ignored", "needs_review", "pending"])
+    // Wat genegeerd werd, alleen opnieuw als de mail nu anders gelezen wordt.
+    .or(`match_status.neq.ignored,parser_version.neq.${PARSER_VERSION}`)
     .gte("received_at", vanaf)
     .order("received_at", { ascending: true })
     .limit(500);

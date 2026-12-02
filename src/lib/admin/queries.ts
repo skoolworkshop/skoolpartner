@@ -96,7 +96,8 @@ export async function getReviewQueue() {
   const { data } = await supabase
     .from("booking_sources")
     .select("*")
-    .in("match_status", ["needs_review", "pending"])
+    // "pending" wacht tot de school zich aanmeldt; dat hoeft niemand na te lopen.
+    .eq("match_status", "needs_review")
     .order("received_at", { ascending: false })
     .limit(100);
   return data ?? [];
