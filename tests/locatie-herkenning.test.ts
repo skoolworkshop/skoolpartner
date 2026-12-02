@@ -141,3 +141,31 @@ describe("schooljaar", () => {
     expect(overzichtVanaf("2025-03-10T09:00:00Z", nu)).toBe("2025-03-10");
   });
 });
+
+describe("factuur koppelen aan een introductiedag", () => {
+  it("vindt de boeking via de workshopnamen in de regels en de datum", async () => {
+    const { matchInvoiceToBooking } = await import("@/lib/integrations/moneybird/matching");
+    const uitkomst = matchInvoiceToBooking(
+      {
+        reference: null,
+        invoiceDate: "2026-08-12",
+        lineHints: [],
+        lineTexts: [
+          "Starttarief",
+          "*4 workshops in 1 ronde*\n- Workshop Theatersport (4 tegelijk)\n- Workshop Drums\n- Workshop Graffiti\n- Workshop Rap",
+        ],
+      },
+      [
+        {
+          id: "dag",
+          reference: null,
+          workshop_name: "Workshop Graffiti, Workshop Drums, Workshop Rap, Workshop Theatersport",
+          scheduled_date: "2026-08-19",
+          workshop_count: 16,
+          minutes_per_workshop: 60,
+        },
+      ]
+    );
+    expect(uitkomst.bookingId).toBe("dag");
+  });
+});

@@ -284,7 +284,12 @@ async function linkInvoiceToBooking(
   const lineHints = (invoice.details ?? []).map(extractLineHint);
 
   const outcome = matchInvoiceToBooking(
-    { reference: invoice.reference, invoiceDate: invoice.invoice_date, lineHints },
+    {
+      reference: invoice.reference,
+      invoiceDate: invoice.invoice_date,
+      lineHints,
+      lineTexts: (invoice.details ?? []).map((detail) => detail.description),
+    },
     candidates
   );
 

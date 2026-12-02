@@ -73,6 +73,29 @@ export interface InvoiceMatchInput {
   reference: string | null;
   invoiceDate: string | null;
   lineHints: LineHint[];
+  /** De volledige tekst van de factuurregels, voor workshopnamen die er los in staan. */
+  lineTexts?: (string | null | undefined)[];
+}
+
+function normaal(tekst: string): string {
+  return tekst
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+/** "Workshop Graffiti, Workshop Rap" wordt ["graffiti", "rap"]. */
+function workshopNamen(naam: string): string[] {
+  return naam
+    .split(/\s*(?:,|&|\+|\s+en\s+)\s*/i)
+    .map((deel) => normaal(deel).replace(/^workshops?\s+/, ""))
+    .filter((deel) => deel.length >= 3);
+}
+
+function dagenTussen(a: string, b: string): number {
+  return Math.abs((new Date(a).getTime() - new Date(b).getTime()) / 86_400_000);
 }
 
 export interface MatchOutcome {
@@ -134,6 +157,31 @@ export function matchInvoiceToBooking(
     if (durationHit) {
       score += 0.2;
       reasons.push("Aantal rondes en duur komen overeen");
+    }
+
+    // 2b. Workshopnamen die los in de regels staan, bijvoorbeeld bij een
+    // introductiedag: "4 workshops in 1 ronde - Workshop Theatersport ...".
+    if (!nameHit && invoice.lineTexts?.length) {
+      const regels = ` ${normaal(invoice.lineTexts.filter(Boolean).join(" "))} `;
+      const treffers = workshopNamen(booking.workshop_name).filter((naam) => regels.includes(` ${naam} `));
+      if (treffers.length >= 2) {
+        score += 0.35;
+        reasons.push("Meerdere workshops van de boeking staan op de factuur");
+      } else if (treffers.length === 1) {
+        score += 0.25;
+        reasons.push("Een workshop van de boeking staat op de factuur");
+      }
+    }
+
+    // 2c. De enige boeking van deze school rond de factuurdatum.
+    if (invoice.invoiceDate && booking.scheduled_date) {
+      const inDeBuurt = candidates.filter(
+        (ander) => ander.scheduled_date && dagenTussen(invoice.invoiceDate!, ander.scheduled_date) <= 30
+      );
+      if (inDeBuurt.length === 1 && inDeBuurt[0].id === booking.id) {
+        score += 0.25;
+        reasons.push("Enige boeking van deze school rond de factuurdatum");
+      }
     }
 
     // 4. Factuurdatum ligt dicht bij de workshopdatum.
