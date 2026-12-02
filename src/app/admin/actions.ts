@@ -122,7 +122,7 @@ export async function approveMembershipAction(
     role: "beheerder",
   });
 
-  revalidatePath("/admin/gebruikers");
+  revalidatePath("/admin", "layout");
   revalidatePath("/admin");
   return result.ok
     ? { status: "ok", message: "Lidmaatschap goedgekeurd." }
@@ -145,7 +145,7 @@ export async function rejectMembershipAction(
     adminEmail: session.email,
   });
 
-  revalidatePath("/admin/gebruikers");
+  revalidatePath("/admin", "layout");
   return result.ok
     ? { status: "ok", message: "Aanvraag afgewezen." }
     : { status: "error", message: result.message };
@@ -198,7 +198,7 @@ export async function updateUserIdentityAction(
     before: { email: before.email, full_name: before.full_name },
     after: { email, full_name: fullName },
   });
-  revalidatePath("/admin/gebruikers");
+  revalidatePath("/admin", "layout");
   return { status: "ok", message: "Naam en e-mailadres zijn bijgewerkt." };
 }
 
@@ -232,7 +232,7 @@ export async function setUserBlockedAction(
     reason,
   });
 
-  revalidatePath("/admin/gebruikers");
+  revalidatePath("/admin", "layout");
   return { status: "ok", message: blocked ? "Account geblokkeerd." : "Blokkade opgeheven." };
 }
 
@@ -1397,7 +1397,7 @@ export async function deleteUserAction(
     actorEmail: session.email,
   });
 
-  revalidatePath("/admin/gebruikers");
+  revalidatePath("/admin", "layout");
   revalidatePath("/admin");
   return result.ok
     ? { status: "ok", message: result.message }
@@ -1478,7 +1478,7 @@ export async function setUserRoleAction(
     after: { rol: role },
   });
 
-  revalidatePath("/admin/gebruikers");
+  revalidatePath("/admin", "layout");
   return { status: "ok", message: `Rechten aangepast naar ${role}.` };
 }
 
@@ -1538,7 +1538,7 @@ export async function addMemberByEmailAction(
   });
 
   revalidatePath(`/admin/organisaties/${organizationId}`);
-  revalidatePath("/admin/gebruikers");
+  revalidatePath("/admin", "layout");
   return { status: "ok", message: `${profile.email} is toegevoegd als ${role}.` };
 }
 

@@ -6,7 +6,8 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Alert } from "@/components/ui/feedback";
 import { Input, Select, Textarea } from "@/components/ui/form";
 import { requireAdmin } from "@/lib/auth/session";
-import { listSettings } from "@/lib/admin/queries";
+import { listAdmins, listSettings } from "@/lib/admin/queries";
+import { GebruikerBeheer } from "@/components/admin/gebruiker-beheer";
 import { formatDateTime } from "@/lib/format";
 import { updateSettingAction } from "../actions";
 import type { AppSettingRow } from "@/lib/types/database";
@@ -35,8 +36,11 @@ function valueToInput(setting: AppSettingRow): string {
 }
 
 export default async function AdminSettingsPage() {
-  await requireAdmin();
-  const settings = (await listSettings()) as AppSettingRow[];
+  const session = await requireAdmin();
+  const [settings, beheerders] = (await Promise.all([listSettings(), listAdmins()])) as [
+    AppSettingRow[],
+    Awaited<ReturnType<typeof listAdmins>>,
+  ];
 
   const groups = settings.reduce<Record<string, AppSettingRow[]>>((acc, setting) => {
     (acc[setting.group_name] ??= []).push(setting);
@@ -64,6 +68,25 @@ export default async function AdminSettingsPage() {
       ) : null}
 
       <div className="space-y-5">
+        {/* Beheerders horen bij geen school, dus die staan hier. */}
+        <Card>
+          <CardHeader
+            title="Beheerders"
+            description="Wie toegang heeft tot het beheer. Een klant maakt u beheerder via Account beheren bij zijn organisatie."
+          />
+          <ul className="divide-y divide-line-soft">
+            {beheerders.map((profiel) => (
+              <li key={profiel.id} className="space-y-3 px-5 py-4">
+                <span className="block min-w-0">
+                  <span className="block truncate font-medium">{profiel.full_name ?? profiel.email}</span>
+                  <span className="block break-all text-sm text-muted">{profiel.email}</span>
+                </span>
+                <GebruikerBeheer profiel={profiel} eigenId={session.userId} kanPortaalOpenen={false} />
+              </li>
+            ))}
+          </ul>
+        </Card>
+
         {Object.entries(groups).map(([group, items]) => (
           <Card key={group}>
             <CardHeader title={GROUP_LABELS[group] ?? group} />

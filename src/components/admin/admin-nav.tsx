@@ -52,7 +52,6 @@ const groepen: Groep[] = [
   {
     titel: "Klantportaal",
     items: [
-      { href: "/admin/gebruikers", label: "Gebruikers" },
       { href: "/admin/organisaties", label: "Organisatiebeheer" },
     ],
   },

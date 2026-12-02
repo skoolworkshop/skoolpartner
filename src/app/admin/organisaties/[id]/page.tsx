@@ -22,6 +22,9 @@ import { formatDate, formatEuroCents, formatPoints, formatShortDate } from "@/li
 import { pointsToCents } from "@/lib/loyalty/calc";
 import { getSettings } from "@/lib/settings";
 import { OrgLogo } from "@/components/portal/org-logo";
+import { AanvraagGoedkeuren } from "@/components/admin/aanvraag-goedkeuren";
+import { GebruikerBeheer, type BeheerProfiel } from "@/components/admin/gebruiker-beheer";
+import type { RegistrationDetails } from "@/lib/types/database";
 
 import {
   clearOrganizationLogoAction,
@@ -44,8 +47,18 @@ interface MemberRow {
   user_id: string;
   role: string;
   status: string;
-  profiles: { email: string; full_name: string | null } | null;
+  source: string;
+  created_at: string;
+  requested_details: RegistrationDetails | null;
+  profiles: BeheerProfiel | null;
 }
+
+const LID_STATUS: Record<string, { label: string; tone: "success" | "warning" | "neutral" }> = {
+  active: { label: "Actief", tone: "success" },
+  pending: { label: "Wacht op goedkeuring", tone: "warning" },
+  rejected: { label: "Afgewezen", tone: "neutral" },
+  removed: { label: "Verwijderd", tone: "neutral" },
+};
 
 /** Een getal met een woord eronder, voor de strook bovenaan. */
 function Blok({ label, waarde }: { label: string; waarde: string }) {
@@ -78,7 +91,7 @@ export default async function OrganizationDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ tab?: string }>;
 }) {
-  await requireAdmin();
+  const session = await requireAdmin();
   const { id } = await params;
   const tab = leesTabblad((await searchParams).tab);
   const detail = await getOrganizationDetail(id);
@@ -99,6 +112,7 @@ export default async function OrganizationDetailPage({
   // Eén saldo per locatie. De weergave geeft per organisatie één rij terug.
   const saldo = detail.balances[0] ?? null;
   const actieveLeden = members.filter((member) => member.status === "active").length;
+  const wachtend = members.filter((member) => member.status === "pending").length;
 
   return (
     <>
@@ -152,6 +166,10 @@ export default async function OrganizationDetailPage({
                   }`}
                 >
                   {item.label}
+                  {/* Wie wacht op goedkeuring, ziet u al aan het tabblad. */}
+                  {item.sleutel === "gebruikers" && wachtend > 0 ? (
+                    <span className="ml-1.5 rounded-pill bg-accent px-1.5 text-xs text-ink tabular-nums">{wachtend}</span>
+                  ) : null}
                 </Link>
               </li>
             );
@@ -454,29 +472,41 @@ export default async function OrganizationDetailPage({
           <Card>
             <CardHeader title="Gebruikers" />
             <ul className="divide-y divide-line-soft">
-              {members.map((member) => (
-                <li key={member.id} className="flex items-center justify-between gap-3 px-5 py-3">
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium">
-                      {member.profiles?.full_name ?? member.profiles?.email}
-                    </span>
-                    <span className="block text-sm text-muted">{member.profiles?.email}</span>
-                  </span>
-                  <span className="flex shrink-0 gap-1">
-                    <Badge
-                      tone={
-                        member.status === "active"
-                          ? "success"
-                          : member.status === "pending"
-                            ? "warning"
-                            : "neutral"
-                      }
-                    >
-                      {member.status}
-                    </Badge>
-                  </span>
-                </li>
-              ))}
+              {members.map((member) =>
+                member.status === "pending" ? (
+                  <AanvraagGoedkeuren
+                    key={member.id}
+                    row={{
+                      id: member.id,
+                      created_at: member.created_at,
+                      source: member.source,
+                      requested_details: member.requested_details,
+                      profiles: member.profiles,
+                    }}
+                  />
+                ) : (
+                  <li key={member.id} className="space-y-3 px-5 py-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium">
+                          {member.profiles?.full_name ?? member.profiles?.email}
+                        </span>
+                        <span className="block break-all text-sm text-muted">{member.profiles?.email}</span>
+                      </span>
+                      <Badge tone={LID_STATUS[member.status]?.tone ?? "neutral"}>
+                        {LID_STATUS[member.status]?.label ?? member.status}
+                      </Badge>
+                    </div>
+                    {member.profiles ? (
+                      <GebruikerBeheer
+                        profiel={member.profiles}
+                        eigenId={session.userId}
+                        kanPortaalOpenen={member.status === "active"}
+                      />
+                    ) : null}
+                  </li>
+                )
+              )}
               {members.length === 0 ? (
                 <li className="px-5 py-4 text-sm text-muted">Nog geen gebruikers gekoppeld.</li>
               ) : null}

@@ -128,7 +128,7 @@ export default async function AdminHome() {
   const acties: Actie[] = [
     { label: "Bevestigingen om te controleren", aantal: overview.reviewQueue, href: "/admin/boekingen?filter=review", icon: ScanSearch },
     { label: "Boekingen met een vraagteken", aantal: overview.bookingsNeedingReview, href: "/admin/boekingen?filter=review", icon: HelpCircle },
-    { label: "Nieuwe gebruikers om goed te keuren", aantal: overview.pendingMembers, href: "/admin/gebruikers", icon: UserPlus },
+    { label: "Nieuwe gebruikers om goed te keuren", aantal: overview.pendingMembers, href: "/admin/organisaties", icon: UserPlus },
     { label: "Inwisselverzoeken", aantal: overview.openRedemptions, href: "/admin/inwisselen", icon: Gift },
     { label: "CJP-aanvragen", aantal: overview.openCjpRequests, href: "/admin/cjp-tegoed", icon: Wallet },
   ].filter((actie) => actie.aantal > 0);
@@ -293,7 +293,7 @@ export default async function AdminHome() {
       <h2 className="mb-3 text-[22px]">Alle klanten</h2>
       <Kerncijfers>
         <Kerncijfer label="Organisaties" waarde={String(overview.organizations)} href="/admin/organisaties" icon={Building2} />
-        <Kerncijfer label="Gebruikers" waarde={String(overview.users)} href="/admin/gebruikers" icon={Users} />
+        <Kerncijfer label="Gebruikers" waarde={String(overview.users)} href="/admin/organisaties" icon={Users} />
         <Kerncijfer label="Boekingen" waarde={String(overview.bookings)} href="/admin/boekingen" icon={CalendarDays} />
         <Kerncijfer
           label="Geparkeerd CJP-tegoed"

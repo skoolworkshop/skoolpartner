@@ -152,7 +152,7 @@ export async function getOrganizationDetail(id: string) {
     supabase.from("organizations").select("*").eq("id", id).maybeSingle(),
     supabase
       .from("organization_members")
-      .select("*, profiles!organization_members_user_id_fkey(email, full_name)")
+      .select("*, profiles!organization_members_user_id_fkey(id, email, full_name, first_name, last_name, is_admin, is_blocked)")
       .eq("organization_id", id)
       .order("created_at"),
     supabase.from("organization_domains").select("*").eq("organization_id", id).order("domain"),
@@ -210,6 +210,27 @@ export async function listPendingMembers() {
     .eq("status", "pending")
     .order("created_at");
   return data ?? [];
+}
+
+/** Beheerders: die horen bij geen school, dus die staan bij Instellingen. */
+export async function listAdmins() {
+  const supabase = createServiceSupabase();
+  const { data } = await supabase.from("profiles").select("*").eq("is_admin", true).order("full_name");
+  return data ?? [];
+}
+
+/**
+ * Klantaccounts die bij geen enkele organisatie horen, bijvoorbeeld na een
+ * afgewezen aanvraag. Die zouden anders nergens meer te vinden zijn.
+ */
+export async function listAccountsZonderOrganisatie() {
+  const supabase = createServiceSupabase();
+  const [{ data: profielen }, { data: leden }] = await Promise.all([
+    supabase.from("profiles").select("*").eq("is_admin", false).order("created_at", { ascending: false }).limit(500),
+    supabase.from("organization_members").select("user_id").in("status", ["active", "pending"]),
+  ]);
+  const metOrganisatie = new Set((leden ?? []).map((rij) => rij.user_id));
+  return (profielen ?? []).filter((profiel) => !metOrganisatie.has(profiel.id));
 }
 
 export async function listUsers(query?: string) {

@@ -7,7 +7,14 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/form";
 import { requireAdmin } from "@/lib/auth/session";
-import { listOrganizations, listUnverifiedOrganizations } from "@/lib/admin/queries";
+import {
+  listAccountsZonderOrganisatie,
+  listOrganizations,
+  listPendingMembers,
+  listUnverifiedOrganizations,
+} from "@/lib/admin/queries";
+import { AanvraagGoedkeuren, type AanvraagRij } from "@/components/admin/aanvraag-goedkeuren";
+import { GebruikerBeheer } from "@/components/admin/gebruiker-beheer";
 import { formatShortDate } from "@/lib/format";
 import { createOrganizationAction, verifyOrganizationAction } from "../actions";
 
@@ -18,16 +25,33 @@ export default async function AdminOrganizationsPage({
 }: {
   searchParams: Promise<{ q?: string }>;
 }) {
-  await requireAdmin();
+  const session = await requireAdmin();
   const { q } = await searchParams;
-  const [organizations, unverified] = await Promise.all([
+  const [organizations, unverified, aanvragen, zonderOrganisatie] = await Promise.all([
     listOrganizations(q),
     listUnverifiedOrganizations(),
+    listPendingMembers(),
+    listAccountsZonderOrganisatie(),
   ]);
 
   return (
     <>
       <BeheerKop bovenregel="Klantportaal" titel="Organisaties" />
+
+      {/* Gebruikers die toegang vragen. Daarna staan ze bij hun organisatie. */}
+      {aanvragen.length > 0 ? (
+        <Card className="mb-5 border-accent/40">
+          <CardHeader
+            title={aanvragen.length === 1 ? "1 gebruiker wacht op goedkeuring" : `${aanvragen.length} gebruikers wachten op goedkeuring`}
+            description="Een gebruiker krijgt pas toegang tot de gegevens van een organisatie nadat u de koppeling heeft goedgekeurd."
+          />
+          <ul className="divide-y divide-line-soft">
+            {(aanvragen as unknown as AanvraagRij[]).map((row) => (
+              <AanvraagGoedkeuren key={row.id} row={row} />
+            ))}
+          </ul>
+        </Card>
+      ) : null}
 
       {unverified.length > 0 ? (
         <Card className="mb-5 border-accent/40">
@@ -136,6 +160,28 @@ export default async function AdminOrganizationsPage({
           ))}
         </ul>
       </Card>
+
+      {zonderOrganisatie.length > 0 ? (
+        <Card className="mt-5">
+          <CardHeader
+            title="Accounts zonder organisatie"
+            description="Bijvoorbeeld na een afgewezen aanvraag. Hier kunt u ze nog beheren of verwijderen."
+          />
+          <ul className="divide-y divide-line-soft">
+            {zonderOrganisatie.map((profiel) => (
+              <li key={profiel.id} className="space-y-3 px-5 py-4">
+                <span className="block min-w-0">
+                  <span className="block truncate font-medium">{profiel.full_name ?? profiel.email}</span>
+                  <span className="block break-all text-sm text-muted">
+                    {profiel.email} · sinds {formatShortDate(profiel.created_at)}
+                  </span>
+                </span>
+                <GebruikerBeheer profiel={profiel} eigenId={session.userId} kanPortaalOpenen={false} />
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
     </>
   );
 }
