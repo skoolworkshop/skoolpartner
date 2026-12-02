@@ -178,6 +178,8 @@ export async function syncGmail(): Promise<SyncResult> {
     const kandidaten = await laadKandidaten();
     let bookingCount = 0;
     let reviewCount = 0;
+    let mislukt = 0;
+    let laatsteFout: string | null = null;
 
     for (const email of emails) {
       // Hoort dit bericht bij het boekingenadres? De gekoppelde mailbox is
@@ -191,6 +193,7 @@ export async function syncGmail(): Promise<SyncResult> {
         ) || /bevestiging/i.test(email.subject ?? "");
 
       if (looksRelevant) {
+        // Eén lastig bericht mag de rest niet tegenhouden.
         const outcome = await ingestConfirmationEmail({
           messageId: email.gmailMessageId,
           threadId: email.threadId,
@@ -203,9 +206,13 @@ export async function syncGmail(): Promise<SyncResult> {
           labels: email.labels,
           receivedAt: email.sentAt,
           headers: email.headers,
-        }, kandidaten);
-        if (outcome.status === "created") bookingCount += 1;
-        if (outcome.status === "needs_review") reviewCount += 1;
+        }, kandidaten).catch((error: unknown) => {
+          mislukt += 1;
+          laatsteFout = error instanceof Error ? error.message.slice(0, 200) : "onbekend";
+          return null;
+        });
+        if (outcome?.status === "created") bookingCount += 1;
+        if (outcome?.status === "needs_review") reviewCount += 1;
       }
     }
 
@@ -216,7 +223,14 @@ export async function syncGmail(): Promise<SyncResult> {
 
     await markSyncSuccess("gmail", {
       itemsProcessed: emails.length,
-      metadata: { mode, bookings: bookingCount, review: reviewCount, opnieuw_bekeken: opnieuw.bekeken },
+      metadata: {
+        mode,
+        bookings: bookingCount,
+        review: reviewCount,
+        opnieuw_bekeken: opnieuw.bekeken,
+        niet_verwerkt: mislukt,
+        laatste_fout: laatsteFout,
+      },
     });
 
     return {

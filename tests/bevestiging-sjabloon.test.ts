@@ -118,3 +118,12 @@ describe("standaard bevestigingsmail van Skool Workshop", () => {
     expect(uitkomst.reviewReasons.join(" ")).toContain("meer workshops dan rondes");
   });
 });
+
+describe("tekst die de database accepteert", () => {
+  it("haalt nultekens en halve emoji weg, en laat hele emoji staan", async () => {
+    const { schoneTekst } = await import("@/lib/bookings/ingest");
+    const halfEmoji = "😀".slice(0, 1);
+    expect(schoneTekst(`a\u0000b${halfEmoji}c😀`)).toBe("abc😀");
+    expect(schoneTekst(null)).toBeNull();
+  });
+});

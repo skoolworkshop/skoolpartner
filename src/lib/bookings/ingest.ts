@@ -86,6 +86,20 @@ export async function resolveOrganization(
 
 type Instellingen = Awaited<ReturnType<typeof getSettingsWithServiceRole>>;
 
+/**
+ * Tekst die de database zonder morren accepteert. Mails bevatten soms een
+ * nulteken of een half emoji (bijvoorbeeld na het inkorten), en dan weigert
+ * de database de hele rij.
+ */
+export function schoneTekst(waarde: string): string;
+export function schoneTekst(waarde: string | null | undefined): string | null;
+export function schoneTekst(waarde: string | null | undefined): string | null {
+  if (waarde == null) return null;
+  return waarde
+    .replace(/\u0000/g, "")
+    .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "");
+}
+
 interface Beoordeling {
   parsed: ParseResult;
   resolution: OrganizationResolution;
@@ -202,9 +216,15 @@ async function maakBoekingVanBron(
  * dat dezelfde Gmail-message nooit twee keer een boeking of punten oplevert.
  */
 export async function ingestConfirmationEmail(
-  input: ParserInput,
+  ruweInput: ParserInput,
   kandidaten?: KandidaatLocatie[]
 ): Promise<IngestOutcome> {
+  const input: ParserInput = {
+    ...ruweInput,
+    subject: schoneTekst(ruweInput.subject),
+    fromName: schoneTekst(ruweInput.fromName),
+    bodyText: schoneTekst(ruweInput.bodyText ?? ""),
+  };
   const supabase = createServiceSupabase();
   const settings = await getSettingsWithServiceRole();
 
@@ -238,8 +258,8 @@ export async function ingestConfirmationEmail(
       cc_emails: input.cc ?? [],
       subject: input.subject,
       received_at: input.receivedAt ?? new Date().toISOString(),
-      snippet: input.bodyText.slice(0, 300),
-      body_text: input.bodyText.slice(0, 20000),
+      snippet: schoneTekst(input.bodyText.slice(0, 300)),
+      body_text: schoneTekst(input.bodyText.slice(0, 20000)),
       ...bronVelden(beoordeling),
     })
     .select("id")
