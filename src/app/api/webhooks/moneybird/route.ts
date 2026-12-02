@@ -25,15 +25,13 @@ interface MoneybirdWebhookPayload {
 /**
  * Ontvangt Moneybird-webhooks.
  *
- * Beveiliging, twee lagen:
+ * Beveiliging:
  *
- *   1. De webhook_token uit de payload moet overeenkomen met de token die
- *      Moneybird bij het aanmelden gaf. Die staat versleuteld in de database
- *      (aanmelden via Beheer > Integraties), of in MONEYBIRD_WEBHOOK_TOKEN.
- *   2. Staat MONEYBIRD_WEBHOOK_SECRET ingevuld, dan controleren wij daarbovenop
- *      de Moneybird-Signature. Dat is de sterkere controle, want die bewijst
- *      ook dat de inhoud onderweg niet is aangepast. Ontbreekt het secret, dan
- *      blijft laag 1 gewoon werken.
+ *   - Met MONEYBIRD_WEBHOOK_SECRET (het signing secret van de webhook in
+ *     Moneybird) moet de Moneybird-Signature kloppen. Dat is de sterkste
+ *     controle: hij bewijst ook dat de inhoud onderweg niet is aangepast.
+ *   - Zonder secret moet de webhook_token in de melding overeenkomen met de
+ *     token in de database of in MONEYBIRD_WEBHOOK_TOKEN.
  *
  * Idempotency: elk event wordt één keer verwerkt, afgedwongen met een unieke
  * index op (provider, external_event_id).
@@ -60,28 +58,32 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, test: true });
     }
 
-    const tokens = await geldigeWebhookTokens();
-    if (tokens.length === 0) {
-      return NextResponse.json(
-        { ok: false, error: "Webhook is nog niet geconfigureerd" },
-        { status: 503 }
-      );
-    }
-    if (!tokens.some((token) => safeEqual(payload.webhook_token ?? null, token))) {
-      return NextResponse.json({ ok: false, error: "Niet geautoriseerd" }, { status: 401 });
-    }
+    /*
+      Echt van Moneybird? Twee manieren, de sterkste gaat voor:
 
-    if (serverEnv.moneybird.webhookSecret) {
+      1. Staat MONEYBIRD_WEBHOOK_SECRET (het signing secret uit Moneybird)
+         ingesteld, dan moet de handtekening kloppen. Die bewijst ook dat de
+         inhoud onderweg niet is aangepast. Een token is dan niet nodig.
+      2. Anders moet de webhook_token in de melding overeenkomen met een
+         bekende token.
+    */
+    const secret = serverEnv.moneybird.webhookSecret;
+    if (secret) {
       const geldig = verifyMoneybirdSignature({
         header: request.headers.get("moneybird-signature"),
         rawBody,
-        secret: serverEnv.moneybird.webhookSecret,
+        secret,
       });
       if (!geldig) {
-        return NextResponse.json(
-          { ok: false, error: "Handtekening klopt niet" },
-          { status: 401 }
-        );
+        return NextResponse.json({ ok: false, error: "Handtekening klopt niet" }, { status: 401 });
+      }
+    } else {
+      const tokens = await geldigeWebhookTokens();
+      if (tokens.length === 0) {
+        return NextResponse.json({ ok: false, error: "Webhook is nog niet geconfigureerd" }, { status: 503 });
+      }
+      if (!tokens.some((token) => safeEqual(payload.webhook_token ?? null, token))) {
+        return NextResponse.json({ ok: false, error: "Niet geautoriseerd" }, { status: 401 });
       }
     }
 
