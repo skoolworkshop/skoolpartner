@@ -190,8 +190,15 @@ function WorkshopRegel({ workshop }: { workshop: WorkshopLijst }) {
         <span className="min-w-0 flex-1">
           <span className="block font-semibold break-words">{workshop.workshop}</span>
           <span className="block text-sm break-words text-muted">
-            <span className="tabular-nums">{tijdKort(workshop.tijd)}</span>
-            {[workshop.rondeLabel, workshop.ruimte, workshop.docent ? `begeleiding ${workshop.docent}` : null]
+            {/* Tijd en ronde breken niet midden in, zodat "Workshopronde 1" heel blijft. */}
+            <span className="whitespace-nowrap tabular-nums">{tijdKort(workshop.tijd)}</span>
+            {workshop.rondeLabel ? (
+              <>
+                {" · "}
+                <span className="whitespace-nowrap">{workshop.rondeLabel}</span>
+              </>
+            ) : null}
+            {[workshop.ruimte, workshop.docent ? `begeleiding ${workshop.docent}` : null]
               .filter(Boolean)
               .map((deel) => ` · ${deel}`)
               .join("")}
