@@ -111,3 +111,31 @@ describe("van het team", () => {
     expect(stiekem).not.toContain("<script>x</script>");
   });
 });
+
+describe("planning met lokalen", () => {
+  const html = maakMailHtml({
+    tekst: "Hoi Lissa,\n\nDit zijn jouw workshops:",
+    handtekening: TEAM_HANDTEKENING,
+    tabel: [
+      { tijd: "09:15 tot 10:15", wat: "Workshop Smartphone Fotografie · Groep B", ruimte: "Lokaal 2.11 (tweede verdieping)" },
+      { tijd: "10:15 tot 10:30", wat: "Pauze", zacht: true },
+      { tijd: "10:30 tot 11:30", wat: "Nog niet ingedeeld", ruimte: null },
+    ],
+  });
+
+  it("zet tijd, workshop en lokaal in eigen vakken met een kopregel", () => {
+    expect(html).toContain(">09:15 tot 10:15</td>");
+    expect(html).toContain(">Workshop Smartphone Fotografie · Groep B</div>");
+    expect(html).toContain(">Lokaal 2.11 (tweede verdieping)</div>");
+    expect(html).toMatch(/>Tijd<\/td>/);
+    expect(html).toMatch(/>Workshop<\/div>/);
+    expect(html).toMatch(/>Lokaal<\/div>/);
+    expect(html.match(/>Pauze</g)).toHaveLength(1);
+  });
+
+  it("blijft zonder stylesheet en classes, met een vangnet voor Outlook", () => {
+    expect(html).not.toContain("<style");
+    expect(html).not.toContain("class=");
+    expect(html).toContain("<!--[if mso]>");
+  });
+});

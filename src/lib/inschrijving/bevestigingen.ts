@@ -29,8 +29,8 @@ type Planning = NonNullable<Awaited<ReturnType<typeof getBevestiging>>>;
 
 /**
  * De planning voor in de mail, in drie stukken: een zin vooraf, de tabel met
- * per regel de tijd en de workshop, en wat er daarna nog bij hoort (apps en
- * spullen). Een pauze staat er één keer in, grijs: "Pauze", zonder herhaling.
+ * per regel de tijd, de workshop en het lokaal, en wat er daarna nog bij
+ * hoort (apps en spullen). Een pauze staat er één keer in, grijs: "Pauze", zonder herhaling.
  * Aanhef en groet komen uit de huisstijl.
  */
 export function planningVoorMail(bevestiging: Planning): {
@@ -45,8 +45,9 @@ export function planningVoorMail(bevestiging: Planning): {
   const tabel: MailTabelRegel[] = bevestiging.rondes.map((ronde) => {
     const tijd = `${formatTime(ronde.begin)} tot ${formatTime(ronde.eind)}`;
     if (ronde.pauze) return { tijd, wat: ronde.label || "Pauze", zacht: true };
-    const wat = [ronde.workshop ?? "Nog niet ingedeeld", ronde.uitvoering, ronde.ruimte].filter(Boolean).join(" · ");
-    return { tijd, wat };
+    // Workshop en lokaal apart, zodat ze in de mail in eigen kolommen staan.
+    const wat = [ronde.workshop ?? "Nog niet ingedeeld", ronde.uitvoering].filter(Boolean).join(" · ");
+    return { tijd, wat, ruimte: ronde.workshop ? (ronde.ruimte ?? null) : null };
   });
 
   const regels: string[] = [];

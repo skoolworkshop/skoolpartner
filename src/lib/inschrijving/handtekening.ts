@@ -22,10 +22,15 @@
  *   plaats van dat er iets plausibels wordt ingevuld.
  */
 
-/** Eén regel in een tabel in de mail. Zacht is grijs, bijvoorbeeld een pauze. */
+/**
+ * Eén regel in een tabel in de mail. Zacht is grijs, bijvoorbeeld een pauze.
+ * Met een ruimte erbij wordt het een planning met drie vaste delen: tijd,
+ * workshop en lokaal.
+ */
 export interface MailTabelRegel {
   tijd: string;
   wat: string;
+  ruimte?: string | null;
   zacht?: boolean;
 }
 
@@ -302,6 +307,86 @@ export function metDomein(gegevens: Handtekening, siteUrl: string): Handtekening
   return { ...gegevens, logo: `${siteUrl.replace(/\/+$/, "")}${gegevens.logo}` };
 }
 
+/**
+ * De planning in de mail.
+ *
+ * WAAROM ZO EN NIET MET EEN MEDIA QUERY
+ *
+ *   Mails blijven hier bewust zonder stylesheet en zonder classes (zie boven),
+ *   dus een media query voor telefoons kan niet. Daarom de bekende "fluid
+ *   hybrid" opbouw: workshop en lokaal zijn twee inline-blokken met een vaste
+ *   maximale breedte. Is er ruimte, dan staan ze naast elkaar en vormen ze
+ *   over alle regels heen rechte kolommen: tijd, workshop, lokaal. Op een
+ *   smal scherm zakt het lokaal vanzelf onder de workshop, net als in de app.
+ *   Outlook op Windows kent geen inline-block en krijgt daarom via een
+ *   voorwaardelijk commentaar dezelfde drie kolommen als gewone tabel.
+ *
+ *   Zonder ruimtes in de planning blijft het de tabel met twee kolommen.
+ */
+const TIJD_BREEDTE = 124;
+const WORKSHOP_BREEDTE = 240;
+const LOKAAL_BREEDTE = 156;
+
+function mailTabel(regels: MailTabelRegel[]): string {
+  const metLokaal = regels.some((regel) => !regel.zacht && regel.ruimte?.trim());
+  const rand = `border-bottom:1px solid ${LIJN};`;
+  const tijdCel = (inhoud: string, stijl: string) =>
+    `<td valign="top" width="${TIJD_BREEDTE}" style="width:${TIJD_BREEDTE}px;padding:9px 12px 9px 0;${rand}${stijl}white-space:nowrap;">${inhoud}</td>`;
+
+  if (!metLokaal) {
+    return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 16px 0;border-collapse:collapse;">
+                ${regels
+                  .map(
+                    (regel) => `<tr>
+                  ${tijdCel(veilig(regel.tijd), `font:${regel.zacht ? "" : "bold "}14px/20px ${LETTERS};color:${regel.zacht ? GRIJS : INKT};`)}
+                  <td valign="top" style="padding:9px 0;${rand}font:14px/20px ${LETTERS};color:${regel.zacht ? GRIJS : INKT};">${veilig(regel.wat)}</td>
+                </tr>`,
+                  )
+                  .join("")}
+              </table>`;
+  }
+
+  // Twee blokken naast elkaar die op een smal scherm onder elkaar zakken.
+  const tweeDelen = (links: string, rechts: string) => `<!--[if mso]><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td valign="top" width="${WORKSHOP_BREEDTE}"><![endif]-->
+                    <div style="display:inline-block;vertical-align:top;width:100%;max-width:${WORKSHOP_BREEDTE}px;">${links}</div>
+                    <!--[if mso]></td><td valign="top" width="${LOKAAL_BREEDTE}"><![endif]-->
+                    ${rechts ? `<div style="display:inline-block;vertical-align:top;width:100%;max-width:${LOKAAL_BREEDTE}px;">${rechts}</div>` : ""}
+                    <!--[if mso]></td></tr></table><![endif]-->`;
+
+  const kopStijl = `font:bold 11px/16px ${LETTERS};color:${GRIJS};letter-spacing:0.5px;text-transform:uppercase;`;
+  const kop = `<tr>
+                  ${tijdCel("Tijd", `padding-top:0;padding-bottom:7px;vertical-align:bottom;${kopStijl}`)}
+                  <td valign="bottom" style="padding:0 0 7px 0;${rand}font-size:0;line-height:0;">
+                    ${tweeDelen(`<div style="${kopStijl}padding-right:12px;">Workshop</div>`, `<div style="${kopStijl}">Lokaal</div>`)}
+                  </td>
+                </tr>`;
+
+  const rijen = regels
+    .map((regel) => {
+      if (regel.zacht) {
+        return `<tr>
+                  ${tijdCel(veilig(regel.tijd), `font:14px/20px ${LETTERS};color:${GRIJS};`)}
+                  <td valign="top" style="padding:9px 0;${rand}font:14px/20px ${LETTERS};color:${GRIJS};">${veilig(regel.wat)}</td>
+                </tr>`;
+      }
+      const ruimte = regel.ruimte?.trim();
+      return `<tr>
+                  ${tijdCel(veilig(regel.tijd), `font:bold 14px/20px ${LETTERS};color:${INKT};`)}
+                  <td valign="top" style="padding:9px 0;${rand}font-size:0;line-height:0;">
+                    ${tweeDelen(
+                      `<div style="font:bold 14px/20px ${LETTERS};color:${INKT};padding-right:12px;">${veilig(regel.wat)}</div>`,
+                      ruimte ? `<div style="font:14px/20px ${LETTERS};color:${GRIJS};">${veilig(ruimte)}</div>` : "",
+                    )}
+                  </td>
+                </tr>`;
+    })
+    .join("");
+
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 16px 0;border-collapse:collapse;">
+                ${kop}${rijen}
+              </table>`;
+}
+
 export function maakMailHtml(params: {
   tekst: string;
   handtekening?: Handtekening;
@@ -332,23 +417,7 @@ export function maakMailHtml(params: {
     )
     .join("\n              ");
 
-  const tabel =
-    params.tabel && params.tabel.length > 0
-      ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 16px 0;border-collapse:collapse;">
-                ${params.tabel
-                  .map(
-                    (regel) => `<tr>
-                  <td valign="top" width="130" style="width:130px;padding:8px 14px 8px 0;border-bottom:1px solid ${LIJN};font:${
-                    regel.zacht ? "" : "bold "
-                  }14px/20px ${LETTERS};color:${regel.zacht ? GRIJS : INKT};white-space:nowrap;">${veilig(regel.tijd)}</td>
-                  <td valign="top" style="padding:8px 0;border-bottom:1px solid ${LIJN};font:14px/20px ${LETTERS};color:${
-                    regel.zacht ? GRIJS : INKT
-                  };">${veilig(regel.wat)}</td>
-                </tr>`,
-                  )
-                  .join("")}
-              </table>`
-      : "";
+  const tabel = params.tabel && params.tabel.length > 0 ? mailTabel(params.tabel) : "";
 
   const naTabel = (params.naTabel ?? "")
     .split(/\n\s*\n/)
@@ -406,8 +475,8 @@ export function maakMailHtml(params: {
 <body style="margin:0;padding:0;background:#F6F6F6;">
   <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background:#F6F6F6;">
     <tr>
-      <td align="center" style="padding:24px 12px;">
-        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="width:600px;max-width:100%;background:#FFFFFF;border-radius:12px;">
+      <td align="center" style="padding:24px 8px;">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="width:100%;max-width:600px;background:#FFFFFF;border-radius:12px;">
           <tr>
             <td style="height:6px;line-height:6px;font-size:0;background:${ORANJE};border-radius:12px 12px 0 0;">&nbsp;</td>
           </tr>
@@ -426,9 +495,9 @@ export function maakMailHtml(params: {
             </td>
           </tr>
         </table>
-        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="width:600px;max-width:100%;">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="width:100%;max-width:600px;">
           <tr>
-            <td align="center" style="padding:18px 12px 0 12px;">
+            <td align="center" style="padding:18px 0 0 0;">
               <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>${socialRij(gegevens)}</tr></table>
             </td>
           </tr>

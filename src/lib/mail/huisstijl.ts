@@ -54,7 +54,7 @@ export async function huisstijlBericht(params: {
   const platteTekst = [
     kern,
     ...(params.tabel && params.tabel.length > 0
-      ? ["", ...params.tabel.map((regel) => `${regel.tijd}   ${regel.wat}`)]
+      ? ["", ...params.tabel.map((regel) => `${regel.tijd}   ${[regel.wat, regel.ruimte].filter(Boolean).join(" · ")}`)]
       : []),
     ...(params.naTabel?.trim() ? ["", params.naTabel.trim()] : []),
     ...(params.knop ? ["", `${params.knop.tekst}: ${params.knop.url}`] : []),
