@@ -35,8 +35,12 @@ export const CREDIT_TYPE_LABELS: Record<CreditType, string> = {
   refund: "Terugboeking",
 };
 
-/** Zo hoog dat geen enkele school er tegenaan loopt, laag genoeg om een typefout te vangen. */
-export const MAX_AMOUNT_CENTS = 5_000_000;
+/**
+ * Geen maximumbedrag voor scholen. Dit is alleen de technische grens van het
+ * getal in de database (ruim 21 miljoen euro), zodat een veel te lang getal
+ * een nette melding geeft in plaats van een fout.
+ */
+export const MAX_AMOUNT_CENTS = 2_147_483_647;
 
 /* -------------------------------------------------------------------------- */
 /* Bedragen                                                                    */
@@ -103,7 +107,7 @@ export function parseAmountToCents(raw: string): AmountResult {
   if (cents > MAX_AMOUNT_CENTS) {
     return {
       ok: false,
-      message: "Dit bedrag lijkt niet te kloppen. Neem even contact met ons op.",
+      message: "Dit bedrag is te groot om te verwerken. Controleer het bedrag.",
     };
   }
 
@@ -149,7 +153,8 @@ export interface ParkingValidation {
 const EMAIL = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 
 /**
- * Er is geen minimumbedrag: elk bedrag groter dan nul mag geparkeerd worden.
+ * Er is geen minimum- en geen maximumbedrag: elk bedrag groter dan nul mag
+ * geparkeerd worden.
  */
 export function validateParkingInput(input: ParkingInput): ParkingValidation {
   const errors: ParkingValidation["errors"] = {};

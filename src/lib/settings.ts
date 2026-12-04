@@ -28,7 +28,8 @@ export const SETTING_DEFAULTS = {
   cjp_bonus_points: 1000,
   cjp_bonus_cooldown_days: 0,
   cjp_bonus_minimum_amount_cents: 100000,
-  cjp_minimum_amount_cents: 100000,
+  /** Niet meer gebruikt: parkeren kent geen minimum en geen maximum. */
+  cjp_minimum_amount_cents: 0,
   /** Leeg betekent: de melding gaat naar support_email. Nooit een persoonlijk adres in de code. */
   cjp_notify_email: "",
   chat_enabled: true,

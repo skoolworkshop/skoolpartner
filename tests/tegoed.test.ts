@@ -13,6 +13,14 @@ import {
 } from "@/lib/tegoed/regels";
 
 describe("bedragen inlezen", () => {
+  it("kent geen minimum en geen maximum voor het parkeren", () => {
+    expect(parseAmountToCents("0,01").cents).toBe(1);
+    expect(parseAmountToCents("25").cents).toBe(2500);
+    expect(parseAmountToCents("75.000").cents).toBe(7500000);
+    expect(parseAmountToCents("250.000,00").cents).toBe(25000000);
+    expect(parseAmountToCents("0").ok).toBe(false);
+  });
+
   it("leest een rond bedrag", () => {
     expect(parseAmountToCents("1250").cents).toBe(125000);
   });

@@ -67,6 +67,27 @@ type Taak = Wijziging | Rest;
 
 const sleutelVan = (sessieId: string, deelnemerId: string) => `${sessieId}:${deelnemerId}`;
 
+/**
+ * Hoe lang een niet verzonden wijziging op het toestel mag blijven. Daarna is
+ * de activiteit voorbij en de link verlopen, en wordt hij weggegooid.
+ *
+ * Er staan alleen nummers in (welke uitvoering, welke leerling, welke keuze),
+ * geen namen. Zodra alles is opgeslagen, wordt het meteen verwijderd.
+ */
+const BEWAAR_MS = 48 * 60 * 60 * 1000;
+
+function leesBewaard(waarde: string | null): Taak[] | null {
+  if (!waarde) return null;
+  try {
+    const gelezen = JSON.parse(waarde) as { bewaardOp?: number; taken?: Taak[] };
+    if (typeof gelezen?.bewaardOp !== "number" || !Array.isArray(gelezen.taken)) return null;
+    if (Date.now() - gelezen.bewaardOp > BEWAAR_MS) return null;
+    return gelezen.taken;
+  } catch {
+    return null;
+  }
+}
+
 function bevestigdeStanden(indeling: PresentieIndeling): Record<string, Status> {
   const uit: Record<string, Status> = {};
   for (const ronde of indeling.rondes) {
@@ -112,13 +133,18 @@ export function PresentieLijst({
   React.useEffect(() => {
     const timer = window.setTimeout(() => {
       try {
-        const bewaard = window.localStorage.getItem(opslag);
-        if (bewaard) {
-          const taken = JSON.parse(bewaard) as Taak[];
-          if (Array.isArray(taken) && taken.length > 0) {
-            wachtrijRef.current = [...taken, ...wachtrijRef.current];
-            setWachtrij(wachtrijRef.current);
-          }
+        // Opruimen: wachtrijen van andere lijsten op dit toestel die te oud
+        // zijn, of in een oude vorm. Er blijft niets onnodig achter.
+        for (let index = window.localStorage.length - 1; index >= 0; index -= 1) {
+          const sleutel = window.localStorage.key(index);
+          if (!sleutel?.startsWith("skp-presentie:")) continue;
+          const oud = leesBewaard(window.localStorage.getItem(sleutel));
+          if (!oud) window.localStorage.removeItem(sleutel);
+        }
+        const bewaard = leesBewaard(window.localStorage.getItem(opslag));
+        if (bewaard && bewaard.length > 0) {
+          wachtrijRef.current = [...bewaard, ...wachtrijRef.current];
+          setWachtrij(wachtrijRef.current);
         }
       } catch {
         // Geen opslag in de browser: dan alleen in het geheugen.
@@ -134,8 +160,11 @@ export function PresentieLijst({
       setWachtrij(taken);
       if (!geladenRef.current) return;
       try {
-        if (taken.length > 0) window.localStorage.setItem(opslag, JSON.stringify(taken));
-        else window.localStorage.removeItem(opslag);
+        if (taken.length > 0) {
+          window.localStorage.setItem(opslag, JSON.stringify({ bewaardOp: Date.now(), taken }));
+        } else {
+          window.localStorage.removeItem(opslag);
+        }
       } catch {
         // Zie hierboven.
       }
