@@ -29,7 +29,18 @@ const nextConfig: NextConfig = {
     ],
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // De presentielijst: leerlingnamen en een sleutel in het adres. Nergens
+      // bewaren en het adres niet doorgeven aan een andere site.
+      {
+        source: "/presentie/:path*",
+        headers: [
+          { key: "Cache-Control", value: "private, no-store, max-age=0" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      },
+    ];
   },
 };
 

@@ -13,6 +13,9 @@ import { getInschrijfdag } from "@/lib/inschrijving/dagen";
 import { cellenVan, klassenLijsten } from "@/lib/inschrijving/lijsten";
 import type { KlasInhoud } from "@/components/admin/klas-popup";
 import { resolveSiteUrl } from "@/lib/site-url";
+import { linksVoorDag } from "@/lib/inschrijving/aanwezigheid";
+import { presentieIndelingen } from "@/lib/inschrijving/presentie";
+import { presentieLinkBeheerAction } from "../actions";
 import { DagScherm, leesTabblad } from "./dag-scherm";
 
 export const metadata: Metadata = { title: "Inschrijfdag" };
@@ -24,7 +27,7 @@ export default async function InschrijfdagPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ tab?: string }>;
 }) {
-  await requireAdmin();
+  const sessie = await requireAdmin();
   const { id } = await params;
   const { tab } = await searchParams;
 
@@ -39,7 +42,25 @@ export default async function InschrijfdagPage({
 
   if (!detail || !ontbrekend) notFound();
 
-  const inschrijflink = `${await resolveSiteUrl()}/inschrijven/${detail.dag.slug}`;
+  const site = await resolveSiteUrl();
+  const inschrijflink = `${site}/inschrijven/${detail.dag.slug}`;
+
+  // De digitale presentielinks, alleen als dat tabblad open staat.
+  let presentie = null;
+  if (leesTabblad(tab) === "aanwezigheid" && lijstGegevens) {
+    const indelingen = presentieIndelingen(lijstGegevens);
+    const links = await linksVoorDag({ dagId: id, datum: detail.dag.event_date, indelingen, doorId: sessie.userId });
+    presentie = {
+      indelingen,
+      links: Object.fromEntries(
+        Object.entries(links).map(([sleutel, link]) => [
+          sleutel,
+          { url: link.pad ? `${site}${link.pad}` : null, verlooptOp: link.verlooptOp },
+        ]),
+      ),
+      linkBeheer: presentieLinkBeheerAction.bind(null, id),
+    };
+  }
 
   // Per klas wie erin zit en wat ze per ronde hebben, voor de pop-up. Zonder pauzes.
   const perKlas: Record<string, KlasInhoud> = {};
@@ -65,7 +86,7 @@ export default async function InschrijfdagPage({
   return (
     <DagScherm
       detail={detail}
-      extra={{ inschrijflink, ontbrekend, ontvanger, toegangen, verzendingen, perKlas }}
+      extra={{ inschrijflink, ontbrekend, ontvanger, toegangen, verzendingen, perKlas, presentie }}
       tab={leesTabblad(tab)}
     />
   );

@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 
 import { recordAudit } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth/session";
+import { createServiceSupabase } from "@/lib/supabase/server";
+import { trekLinkIn, vernieuwLink } from "@/lib/inschrijving/aanwezigheid";
 import {
   bewaarLijst,
   maakClaimVrij,
@@ -741,4 +743,20 @@ export async function verwijderDeelnemerAction(_prev: AdminState, formData: Form
 
   verversDag(dagId);
   return { status: "ok", message: "Verwijderd." };
+}
+
+/** Een presentielink vernieuwen of intrekken, door een beheerder. */
+export async function presentieLinkBeheerAction(dagId: string, formData: FormData): Promise<void> {
+  const sessie = await requireAdmin();
+  const sleutel = String(formData.get("sleutel") ?? "");
+  const wat = String(formData.get("wat") ?? "");
+  const supabase = createServiceSupabase();
+  const { data: dag } = await supabase.from("enrollment_events").select("id, event_date").eq("id", String(dagId)).maybeSingle();
+  if (!dag) return;
+  if (wat === "intrekken") {
+    await trekLinkIn({ dagId: dag.id, sleutel, doorId: sessie.userId, doorEmail: sessie.email });
+  } else if (wat === "vernieuwen") {
+    await vernieuwLink({ dagId: dag.id, datum: dag.event_date, sleutel, doorId: sessie.userId, doorEmail: sessie.email });
+  }
+  revalidatePath(`/admin/inschrijvingen/${dag.id}`);
 }

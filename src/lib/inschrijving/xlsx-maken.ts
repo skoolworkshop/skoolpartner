@@ -20,10 +20,19 @@
  *   regel, want daar scrol je anders in een lijst van 200 namen op stuk.
  */
 
+/**
+ * Een cel met een kleur: groen voor aanwezig, rood voor afwezig. De tekst zelf
+ * draagt het vinkje of kruisje, zodat het ook zwart-wit te lezen is.
+ */
+export interface XlsxKleurCel {
+  tekst: string;
+  kleur: "groen" | "rood";
+}
+
 export interface XlsxBlad {
   naam: string;
   /** De eerste rij is de kopregel en wordt vet. */
-  rijen: (string | number | null)[][];
+  rijen: (string | number | null | XlsxKleurCel)[][];
   /** Breedte per kolom in tekens. Weggelaten betekent automatisch. */
   breedtes?: number[];
   /**
@@ -108,6 +117,11 @@ function bladXml(blad: XlsxBlad): string {
         .map((waarde, kolomIndex) => {
           if (waarde === null || waarde === undefined || waarde === "") return "";
           const verwijzing = `${kolomLetter(kolomIndex)}${rijIndex + 1}`;
+          if (typeof waarde === "object") {
+            return `<c r="${verwijzing}" s="${waarde.kleur === "groen" ? 4 : 5}" t="inlineStr"><is><t xml:space="preserve">${tekens(
+              waarde.tekst,
+            )}</t></is></c>`;
+          }
           const stijl = stijlVoor(blad, rijIndex);
           if (typeof waarde === "number" && Number.isFinite(waarde)) {
             return `<c r="${verwijzing}"${stijl}><v>${waarde}</v></c>`;
@@ -156,11 +170,11 @@ function stijlVoor(blad: XlsxBlad, rijIndex: number): string {
 
 const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
+<fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><sz val="11"/><color rgb="FF16803C"/><name val="Calibri"/></font><font><sz val="11"/><color rgb="FFC21F1F"/><name val="Calibri"/></font></fonts>
 <fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF1DC"/><bgColor indexed="64"/></patternFill></fill></fills>
 <borders count="2"><border/><border><left/><right/><top/><bottom style="thin"><color rgb="FFF49700"/></bottom><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="bottom" wrapText="1"/></xf></cellXfs>
+<cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="bottom" wrapText="1"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf></cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
 

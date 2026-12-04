@@ -19,6 +19,10 @@ const PUBLIC_PATHS = [
   // De inzagepagina voor de school. Beveiligd met een token in de link en een
   // losse code die apart wordt doorgegeven, niet met een account.
   "/indeling",
+  // De digitale presentielijst voor workshopdocenten en leerkrachten. Geen
+  // account: de lange willekeurige sleutel in de link is de toegang, en de
+  // server controleert hem bij elke vraag en elke wijziging.
+  "/presentie",
   "/api/webhooks",
   "/api/cron",
 ];

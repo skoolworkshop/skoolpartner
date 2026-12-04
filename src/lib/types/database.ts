@@ -766,6 +766,50 @@ export type EnrollmentAccessRow = {
   created_at: string;
 };
 
+/** Een presentielink per workshopindeling. Het token staat er alleen gehasht en versleuteld in. */
+export type EnrollmentAttendanceLinkRow = {
+  id: string;
+  event_id: string;
+  workshop_id: string;
+  label_key: string;
+  token_hash: string;
+  token_secret: string;
+  expires_at: string;
+  revoked_at: string | null;
+  last_seen_at: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+
+export type EnrollmentAttendanceStatus = "aanwezig" | "afwezig";
+export type EnrollmentAttendanceVia = "link" | "beheer" | "portaal";
+
+/** De centrale aanwezigheid: één rij per leerling per ronde. Geen rij is niet afgetekend. */
+export type EnrollmentAttendanceRow = {
+  participant_id: string;
+  round_id: string;
+  session_id: string;
+  status: EnrollmentAttendanceStatus;
+  version: number;
+  via: EnrollmentAttendanceVia;
+  link_id: string | null;
+  profile_id: string | null;
+  updated_at: string;
+};
+
+export type EnrollmentAttendanceLogRow = {
+  id: number;
+  event_id: string;
+  participant_id: string;
+  round_id: string;
+  old_status: EnrollmentAttendanceStatus | null;
+  new_status: EnrollmentAttendanceStatus | null;
+  via: EnrollmentAttendanceVia;
+  link_id: string | null;
+  profile_id: string | null;
+  created_at: string;
+};
+
 /** Logboek: welke lijsten zijn wanneer naar wie gestuurd. */
 export type EnrollmentDeliveryRow = {
   id: string;
@@ -924,6 +968,9 @@ export type Database = {
       enrollment_choices: TableDef<EnrollmentChoiceRow>;
       enrollment_access: TableDef<EnrollmentAccessRow>;
       enrollment_deliveries: TableDef<EnrollmentDeliveryRow>;
+      enrollment_attendance_links: TableDef<EnrollmentAttendanceLinkRow>;
+      enrollment_attendance: TableDef<EnrollmentAttendanceRow>;
+      enrollment_attendance_log: TableDef<EnrollmentAttendanceLogRow>;
     };
     Views: {
       loyalty_balances: ViewDef<LoyaltyBalanceRow>;
@@ -931,6 +978,27 @@ export type Database = {
       enrollment_session_occupancy: ViewDef<EnrollmentSessionOccupancyRow>;
     };
     Functions: {
+      enrollment_attendance_set: {
+        Args: {
+          p_participant: string;
+          p_session: string;
+          p_status: EnrollmentAttendanceStatus | null;
+          p_expected: EnrollmentAttendanceStatus | "leeg";
+          p_via: EnrollmentAttendanceVia;
+          p_link?: string | null;
+          p_profile?: string | null;
+        };
+        Returns: { resultaat: "ok" | "conflict" | "niet_in_workshop" | "onbekend"; huidige: string | null }[];
+      };
+      enrollment_attendance_rest: {
+        Args: {
+          p_session: string;
+          p_via: EnrollmentAttendanceVia;
+          p_link?: string | null;
+          p_profile?: string | null;
+        };
+        Returns: { aantal: number }[];
+      };
       enrollment_choose: {
         Args: {
           p_participant: string;

@@ -12,6 +12,8 @@ import { WorkshopKiezer } from "@/components/admin/workshop-kiezer";
 import { StatusBadge } from "@/components/admin/inschrijving-badges";
 import { LijstUpload } from "@/components/admin/lijst-upload";
 import { RoosterBord } from "@/components/admin/rooster-bord";
+import { PresentieOverzicht, type OverzichtLink } from "@/components/presentie/presentie-overzicht";
+import type { PresentieIndeling } from "@/lib/inschrijving/presentie";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Alert, EmptyState } from "@/components/ui/feedback";
@@ -96,6 +98,7 @@ export const TABBLADEN = [
   { sleutel: "overzicht", label: "Overzicht" },
   { sleutel: "rooster", label: "Rooster" },
   { sleutel: "klassen", label: "Klassen en leerlingen" },
+  { sleutel: "aanwezigheid", label: "Aanwezigheid" },
   { sleutel: "afronden", label: "Afronden" },
   { sleutel: "gegevens", label: "Gegevens" },
 ] as const;
@@ -133,6 +136,12 @@ function Klap({
 export interface DagExtra {
   /** Het volledige adres van de inschrijfpagina, zoals de school hem krijgt. */
   inschrijflink: string;
+  /** Alleen gevuld op het tabblad Aanwezigheid. */
+  presentie?: {
+    indelingen: PresentieIndeling[];
+    links: Record<string, OverzichtLink>;
+    linkBeheer: (formData: FormData) => Promise<void>;
+  } | null;
   ontbrekend: Ontbrekend;
   /** Naar wie de lijsten waarschijnlijk moeten, en waar dat adres vandaan komt. */
   ontvanger: {
@@ -545,6 +554,29 @@ export function DagScherm({ detail, extra, tab = "overzicht" }: { detail: DagDet
               </CardBody>
             </Card>
           </>
+        ) : null}
+
+        {/* ===================== Aanwezigheid ===================== */}
+        {tab === "aanwezigheid" ? (
+          extra.presentie && extra.presentie.indelingen.length > 0 ? (
+            <PresentieOverzicht
+              indelingen={extra.presentie.indelingen}
+              links={extra.presentie.links}
+              dagNaam={dag.name}
+              datumTekst={formatShortDate(dag.event_date)}
+              linkBeheer={extra.presentie.linkBeheer}
+              corrigeerHref={(sleutel) => `/admin/inschrijvingen/${dag.id}/presentie/${encodeURIComponent(sleutel)}`}
+            />
+          ) : (
+            <Card>
+              <CardBody>
+                <p className="text-sm text-muted">
+                  Er zijn nog geen workshops met {taal.deelnemers} ingedeeld. Zodra dat zo is, staan hier de digitale
+                  presentielijsten per workshop.
+                </p>
+              </CardBody>
+            </Card>
+          )
         ) : null}
 
         {/* ===================== Afronden ===================== */}

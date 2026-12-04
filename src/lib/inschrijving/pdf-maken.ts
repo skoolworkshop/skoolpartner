@@ -29,6 +29,9 @@ export interface PdfKolom {
   vakje?: boolean;
 }
 
+/** Digitaal afgetekend: een groen vinkje of een rood kruisje, ook zwart-wit herkenbaar. */
+export type PdfMarkering = "aanwezig" | "afwezig";
+
 export type PdfBlok =
   | { soort: "kop"; tekst: string }
   | { soort: "subkop"; tekst: string }
@@ -44,6 +47,12 @@ export type PdfBlok =
       rijen: string[][];
       /** Hoger dan standaard als er met de hand in geschreven of afgevinkt wordt. */
       regelhoogte?: number;
+      /**
+       * Per rij en kolom een vinkje of kruisje. In een kolom met vakjes komt
+       * het in het vakje; in een tekstkolom staat het klein voor de tekst.
+       * Leeg betekent: niets, zoals altijd.
+       */
+      markeringen?: (PdfMarkering | null | undefined)[][];
     }
   | { soort: "ruimte"; hoogte?: number }
   | { soort: "nieuwePagina" };
@@ -307,13 +316,35 @@ export function maakPdf(opties: PdfOpties): Uint8Array {
       );
     };
 
+    // Een vinkje of kruisje in een vak van `maat` punten, linksonder op (gx, gy).
+    // Groen en rood voor wie in kleur afdrukt, en twee verschillende vormen
+    // voor wie zwart-wit afdrukt.
+    const teken = (markering: PdfMarkering, gx: number, gy: number, maat: number) => {
+      const p = (fx: number, fy: number) => `${(gx + fx * maat).toFixed(2)} ${(gy + fy * maat).toFixed(2)}`;
+      if (markering === "aanwezig") {
+        huidige.push(`q 1.6 w 1 J 1 j 0.09 0.5 0.25 RG ${p(0.18, 0.5)} m ${p(0.42, 0.24)} l ${p(0.84, 0.8)} l S Q`);
+      } else {
+        huidige.push(
+          `q 1.6 w 1 J 0.76 0.12 0.12 RG ${p(0.22, 0.22)} m ${p(0.78, 0.78)} l S ${p(0.22, 0.78)} m ${p(0.78, 0.22)} l S Q`,
+        );
+      }
+    };
+    const MARKERING_RUIMTE = 12;
+
     /*
       Zet de cellen van een rij neer. Past alles op één regel, dan staat de
       tekst in het midden van de rij. Loopt een cel over meerdere regels, dan
       beginnen alle cellen bovenaan: zo staan naam, workshops en lokalen op
       dezelfde hoogte en leest de rij als één regel.
     */
-    const tekenCellen = (cellen: Celregel[][], top: number, hoogte: number, vet: boolean, metVakjes: boolean) => {
+    const tekenCellen = (
+      cellen: Celregel[][],
+      top: number,
+      hoogte: number,
+      vet: boolean,
+      metVakjes: boolean,
+      markering: (PdfMarkering | null | undefined)[] = [],
+    ) => {
       const middenY = top - hoogte / 2;
       const meerRegels = cellen.some((regels) => regels.length > 1);
       let x = MARGE;
@@ -322,12 +353,19 @@ export function maakPdf(opties: PdfOpties): Uint8Array {
           // Een leeg vakje van 10 bij 10: midden in de rij, of bovenaan bij een hoge rij.
           const vakY = meerRegels ? top - 15 : middenY - 5;
           huidige.push(`q 0.8 w 0.2 G ${(x + 2).toFixed(2)} ${vakY.toFixed(2)} 10 10 re S Q`);
+          const merk = markering[index];
+          if (merk) teken(merk, x + 2, vakY, 10);
         } else {
           const regels = cellen[index] ?? [];
           const eerste = meerRegels
             ? top - 4 - grootte * 0.82
             : middenY + ((regels.length - 1) * lijnHoogte) / 2 - midden;
-          regels.forEach((regel, nummer) => tekstOp(regel, x, eerste - nummer * lijnHoogte, vet));
+          const merk = markering[index];
+          // Met een vinkje of kruisje schuift de tekst een stukje op, zodat
+          // de workshops in de kolom nog steeds recht onder elkaar staan.
+          if (merk) teken(merk, x, eerste - 1.5, 9);
+          const tekstX = merk ? x + MARKERING_RUIMTE : x;
+          regels.forEach((regel, nummer) => tekstOp(regel, tekstX, eerste - nummer * lijnHoogte, vet));
         }
         x += kolom.breedte;
       }
@@ -375,14 +413,17 @@ export function maakPdf(opties: PdfOpties): Uint8Array {
     }
     kopregel();
 
-    for (const rij of blok.rijen) {
+    for (const [rijNummer, rij] of blok.rijen.entries()) {
+      const markering = blok.markeringen?.[rijNummer] ?? [];
       const cellen = blok.kolommen.map((kolom, index) =>
-        kolom.vakje ? [] : celRegels(rij[index] ?? "", kolom.breedte),
+        kolom.vakje
+          ? []
+          : celRegels(rij[index] ?? "", kolom.breedte - (markering[index] ? MARKERING_RUIMTE : 0)),
       );
       const aantal = Math.max(1, ...cellen.map((regels) => regels.length));
       const hoogte = Math.max(regelhoogte, aantal * lijnHoogte + (aantal > 1 ? 9 : 6));
       if (boven - hoogte < ONDERGRENS) nieuweTabelPagina();
-      tekenCellen(cellen, boven, hoogte, false, true);
+      tekenCellen(cellen, boven, hoogte, false, true, markering);
       if (huisstijl) {
         // Een dunne lijn onder elke rij: wie afvinkt, schiet zo niet een regel mis.
         const lijn = boven - hoogte;

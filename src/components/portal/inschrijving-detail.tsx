@@ -5,6 +5,8 @@ import { Card, CardBody } from "@/components/ui/card";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { aantalOpenPlekken, berekenVoortgang, type KlantDag } from "@/lib/inschrijving/voortgang";
 import { klassenLijsten, workshopLijsten, type LijstGegevens } from "@/lib/inschrijving/lijsten";
+import type { PresentieIndeling } from "@/lib/inschrijving/presentie";
+import { PresentieOverzicht, type OverzichtLink } from "@/components/presentie/presentie-overzicht";
 
 /**
  * Een inschrijfdag zoals de school hem in het klantportaal ziet.
@@ -93,9 +95,16 @@ export function InschrijvingDetail({
   gegevens,
   vandaag,
   downloads,
+  presentie,
 }: {
   dag: KlantDag;
   gegevens: LijstGegevens;
+  /** De digitale presentielinks. Leeg: dan geen tabblad Aanwezigheid. */
+  presentie?: {
+    indelingen: PresentieIndeling[];
+    links: Record<string, OverzichtLink>;
+    linkBeheer?: (formData: FormData) => Promise<void>;
+  } | null;
   /** De lijsten die de school mag downloaden. Codelijsten horen daar niet bij. */
   downloads: { label: string; href: string }[];
   /** Datum als jjjj-mm-dd. Meegegeven zodat de weergave zelf geen klok leest. */
@@ -136,6 +145,22 @@ export function InschrijvingDetail({
             workshops={workshopLijsten(gegevens)}
             aantalOpen={aantalOpenPlekken(gegevens)}
             downloads={downloads}
+            aanwezigheid={
+              presentie && presentie.indelingen.length > 0
+                ? {
+                    teller: presentie.indelingen.length,
+                    inhoud: (
+                      <PresentieOverzicht
+                        indelingen={presentie.indelingen}
+                        links={presentie.links}
+                        dagNaam={dag.naam}
+                        datumTekst={formatDate(dag.datum)}
+                        linkBeheer={presentie.linkBeheer}
+                      />
+                    ),
+                  }
+                : null
+            }
           />
         </div>
       )}

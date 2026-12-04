@@ -58,6 +58,25 @@ function fkKolom(bron: string, embed: Embed, kolommenVanBron?: Set<string>): str
   return kolommenVanBron.has(zonder) ? zonder : standaard;
 }
 
+/**
+ * Bij een-op-veel staat de verwijzing in de andere tabel: enrollment_choices
+ * heeft participant_id voor enrollment_participants. Alleen als deze tabel
+ * zelf geen kolom heeft die naar de andere wijst.
+ */
+async function terugKolom(
+  db: PGlite,
+  bron: string,
+  embed: Embed,
+  kolommenVanBron?: Set<string>,
+): Promise<string | null> {
+  if (!kolommenVanBron || kolommenVanBron.has(fkKolom(bron, embed, kolommenVanBron))) return null;
+  const doelKolommen = await kolommenVan(db, embed.tabel);
+  const enkelvoud = bron.replace(/s$/, "");
+  const voorvoegsel = bron.split("_")[0];
+  const kandidaten = [`${enkelvoud}_id`, enkelvoud.startsWith(`${voorvoegsel}_`) ? `${enkelvoud.slice(voorvoegsel.length + 1)}_id` : ""];
+  return kandidaten.find((k) => k && doelKolommen.has(k)) ?? null;
+}
+
 const kolomCache = new WeakMap<PGlite, Map<string, Set<string>>>();
 async function kolommenVan(db: PGlite, tabel: string): Promise<Set<string>> {
   let perDb = kolomCache.get(db);
@@ -133,6 +152,11 @@ class Vraag
     this.filters.push({ sql: `"${kolom}" is not null`, waarden: [] });
     return this;
   }
+  is(kolom: string, waarde: null) {
+    if (waarde !== null) throw new Error("is() wordt alleen met null ondersteund");
+    this.filters.push({ sql: `"${kolom}" is null`, waarden: [] });
+    return this;
+  }
   in(kolom: string, waarden: unknown[]) {
     this.filters.push({ sql: `"${kolom}" = any($)`, waarden: [waarden] });
     return this;
@@ -180,7 +204,8 @@ class Vraag
       if (this.alleenTellen) return { data: null, count };
       // De kolommen waarmee ingesloten tabellen worden opgezocht, altijd mee ophalen.
       const bronKolommen = this.embeds.length > 0 ? await kolommenVan(this.db, this.tabel) : undefined;
-      const fkKolommen = this.embeds.map((embed) => fkKolom(this.tabel, embed, bronKolommen));
+      const terugen = await Promise.all(this.embeds.map((embed) => terugKolom(this.db, this.tabel, embed, bronKolommen)));
+      const fkKolommen = this.embeds.map((embed, index) => (terugen[index] ? "id" : fkKolom(this.tabel, embed, bronKolommen)));
       const cols =
         this.cols === "*" || fkKolommen.length === 0
           ? this.cols
@@ -193,7 +218,19 @@ class Vraag
       for (const rij of r.rows) {
         const kopie: Record<string, unknown> = { ...rij };
         for (const embed of this.embeds) {
-          // Alleen veel-op-een: de kolom in deze rij wijst naar één rij daar.
+          // Een-op-veel: de andere tabel wijst naar deze rij, bijvoorbeeld de
+          // keuzes van een deelnemer. Dan komt er een lijst terug.
+          const terug = terugen[this.embeds.indexOf(embed)];
+          if (terug) {
+            const lijst = kolommen(embed.kolommen).lijst;
+            const doel = await this.db.query<Record<string, unknown>>(
+              `select ${lijst} from public."${embed.tabel}" where "${terug}" = $1`,
+              [kopie.id],
+            );
+            kopie[embed.sleutel] = doel.rows;
+            continue;
+          }
+          // Veel-op-een: de kolom in deze rij wijst naar één rij daar.
           const kolom = fkKolom(this.tabel, embed, bronKolommen);
           const waarde = kopie[kolom];
           if (waarde === null || waarde === undefined) {

@@ -75,9 +75,10 @@ describe("workshoplijsten", () => {
       docent: "Dathen",
       maximum: 25,
     });
+    // Niet digitaal afgetekend: aanwezig is leeg, het vakje op de lijst ook.
     expect(lijsten[0].deelnemers).toEqual([
-      { naam: "Jan-Peter Bakker", klas: "2 VWO" },
-      { naam: "Lissa van der Velde", klas: "1 HAVO" },
+      { naam: "Jan-Peter Bakker", klas: "2 VWO", aanwezig: null },
+      { naam: "Lissa van der Velde", klas: "1 HAVO", aanwezig: null },
     ]);
   });
 

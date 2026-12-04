@@ -141,6 +141,7 @@ function tijdVan(ronde: EnrollmentRoundRow): string {
 export async function getLijstGegevens(dagId: string): Promise<LijstGegevens | null> {
   const ruw = await haalDag(dagId);
   if (!ruw) return null;
+  const aanwezigheid = await haalAanwezigheid(ruw.rondes.map((ronde) => ronde.id));
 
   const workshopNaam = new Map(ruw.workshops.map((workshop) => [workshop.id, workshop.name]));
 
@@ -156,12 +157,15 @@ export async function getLijstGegevens(dagId: string): Promise<LijstGegevens | n
       label: ronde.label,
       tijd: tijdVan(ronde),
       pauze: ronde.kind === "pauze",
+      begin: formatTime(ronde.starts_at),
+      eind: formatTime(ronde.ends_at),
     })),
     uitvoeringen: ruw.sessies
       .filter((sessie) => sessie.is_active)
       .map((sessie) => ({
         id: sessie.id,
         rondeId: sessie.round_id,
+        workshopId: sessie.workshop_id,
         workshopNaam: workshopNaam.get(sessie.workshop_id) ?? "Workshop",
         label: sessie.label,
         ruimte: sessie.room,
@@ -177,8 +181,41 @@ export async function getLijstGegevens(dagId: string): Promise<LijstGegevens | n
       keuzes: Object.fromEntries(
         (deelnemer.enrollment_choices ?? []).map((keuze) => [keuze.round_id, keuze.session_id]),
       ),
+      aanwezigheid: aanwezigheid.get(deelnemer.id),
     })),
   };
+}
+
+/**
+ * De digitale aanwezigheid van een dag, per leerling en ronde.
+ *
+ * Lukt het lezen niet, bijvoorbeeld omdat de tabel er op deze omgeving nog
+ * niet is, dan is er gewoon niets afgetekend. De lijsten werken dan precies
+ * zoals voorheen, met lege vakjes.
+ */
+async function haalAanwezigheid(
+  rondeIds: string[],
+): Promise<Map<string, Record<string, { status: "aanwezig" | "afwezig"; sessieId: string }>>> {
+  const perDeelnemer = new Map<string, Record<string, { status: "aanwezig" | "afwezig"; sessieId: string }>>();
+  if (rondeIds.length === 0) return perDeelnemer;
+  try {
+    const supabase = createServiceSupabase();
+    const { data, error } = await supabase
+      .from("enrollment_attendance")
+      .select("participant_id, round_id, session_id, status")
+      .in("round_id", rondeIds)
+      .limit(20000);
+    if (error || !data) return perDeelnemer;
+    for (const rij of data as unknown as { participant_id: string; round_id: string; session_id: string; status: string }[]) {
+      if (rij.status !== "aanwezig" && rij.status !== "afwezig") continue;
+      const lijst = perDeelnemer.get(rij.participant_id) ?? {};
+      lijst[rij.round_id] = { status: rij.status, sessieId: rij.session_id };
+      perDeelnemer.set(rij.participant_id, lijst);
+    }
+  } catch {
+    // Zie hierboven: zonder aanwezigheid blijven de lijsten zoals ze waren.
+  }
+  return perDeelnemer;
 }
 
 export async function getOntbrekend(dagId: string): Promise<Ontbrekend | null> {

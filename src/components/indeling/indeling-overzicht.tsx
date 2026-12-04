@@ -1,8 +1,8 @@
-import { ChevronDown, Download } from "lucide-react";
+import { Check, ChevronDown, Download, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Tabbladen } from "@/components/ui/tabbladen";
-import { cellenVan, type RondeCel } from "@/lib/inschrijving/cellen";
+import { cellenVan, type Aanwezigheid, type RondeCel } from "@/lib/inschrijving/cellen";
 import type { KlasLijst, WorkshopLijst } from "@/lib/inschrijving/lijsten";
 import { aantalMet } from "@/lib/inschrijving/regels";
 
@@ -50,14 +50,49 @@ function isKlaar(cellen: RondeCel[], vrijgesteld: boolean): boolean {
   return vrijgesteld || !cellen.some((cel) => cel.soort === "open");
 }
 
+/**
+ * Digitaal afgetekend: een groen vinkje of een rood kruisje, met de tekst
+ * erbij voor een schermlezer. Niet afgetekend: niets, zoals altijd.
+ */
+export function AanwezigTeken({ status, className = "" }: { status: Aanwezigheid | null | undefined; className?: string }) {
+  if (!status) return null;
+  return status === "aanwezig" ? (
+    <span className={`inline-flex size-4 shrink-0 items-center justify-center rounded-pill bg-success text-white ${className}`}>
+      <Check className="size-3" strokeWidth={3.5} aria-hidden />
+      <span className="sr-only">aanwezig</span>
+    </span>
+  ) : (
+    <span className={`inline-flex size-4 shrink-0 items-center justify-center rounded-pill bg-danger text-white ${className}`}>
+      <X className="size-3" strokeWidth={3.5} aria-hidden />
+      <span className="sr-only">afwezig</span>
+    </span>
+  );
+}
+
 /** Workshop met het lokaal eronder. Lange namen lopen door, ze duwen niets weg. */
-function Cel({ cel, leeg = null }: { cel: RondeCel; leeg?: React.ReactNode }) {
+function Cel({
+  cel,
+  leeg = null,
+  ruimteVoorTeken = false,
+}: {
+  cel: RondeCel;
+  leeg?: React.ReactNode;
+  /** Ruimte houden voor een vinkje, zodat workshops met en zonder recht onder elkaar staan. */
+  ruimteVoorTeken?: boolean;
+}) {
   if (cel.soort === "open") return <>{leeg}</>;
   if (cel.soort === "vrijgesteld") return <span className="text-muted">Vrijgesteld</span>;
   return (
-    <span className="block min-w-0">
-      <span className="block font-medium break-words">{cel.workshop}</span>
-      {cel.ruimte ? <span className="block text-xs break-words text-muted">{cel.ruimte}</span> : null}
+    <span className="flex min-w-0 items-start gap-1.5">
+      {cel.aanwezig ? (
+        <AanwezigTeken status={cel.aanwezig} className="mt-0.5" />
+      ) : ruimteVoorTeken ? (
+        <span aria-hidden className="size-4 shrink-0" />
+      ) : null}
+      <span className="block min-w-0">
+        <span className="block font-medium break-words">{cel.workshop}</span>
+        {cel.ruimte ? <span className="block text-xs break-words text-muted">{cel.ruimte}</span> : null}
+      </span>
     </span>
   );
 }
@@ -72,6 +107,8 @@ function KlasRegel({ klas }: { klas: KlasLijst }) {
     const cellen = kolommen.map(({ index }) => alle[index] ?? { soort: "open" as const, workshop: null, ruimte: null });
     return { ...regel, cellen, klaar: isKlaar(cellen, regel.vrijgesteld) };
   });
+  // Is er in deze klas digitaal afgetekend? Dan staan alle workshops een vinkje ver in.
+  const afgetekend = regels.some((regel) => regel.cellen.some((cel) => cel.aanwezig));
 
   const totaal = regels.length;
   const klaar = regels.filter((regel) => regel.klaar).length;
@@ -146,7 +183,11 @@ function KlasRegel({ klas }: { klas: KlasLijst }) {
                 {regel.cellen.map((cel, positie) => (
                   <td key={kolommen[positie]?.ronde.id ?? positie} className="px-3 py-2.5">
                     {/* Nog niets gekozen: zelfde rustige tekst als op de telefoon. */}
-                    <Cel cel={cel} leeg={<span className="text-muted-soft">Nog niet gekozen</span>} />
+                    <Cel
+                      cel={cel}
+                      ruimteVoorTeken={afgetekend}
+                      leeg={<span className="text-muted-soft">Nog niet gekozen</span>}
+                    />
                   </td>
                 ))}
               </tr>
@@ -170,7 +211,11 @@ function KlasRegel({ klas }: { klas: KlasLijst }) {
                 <div key={kolommen[positie]?.ronde.id ?? positie} className="grid grid-cols-[3.25rem_minmax(0,1fr)] gap-x-3">
                   <dt className="tabular-nums text-muted">{tijdKort(kolommen[positie]?.ronde.tijd ?? "").split("–")[0]}</dt>
                   <dd className="min-w-0">
-                    <Cel cel={cel} leeg={<span className="text-muted-soft">Nog niet gekozen</span>} />
+                    <Cel
+                      cel={cel}
+                      ruimteVoorTeken={afgetekend}
+                      leeg={<span className="text-muted-soft">Nog niet gekozen</span>}
+                    />
                   </dd>
                 </div>
               ))}
@@ -184,6 +229,8 @@ function KlasRegel({ klas }: { klas: KlasLijst }) {
 
 function WorkshopRegel({ workshop }: { workshop: WorkshopLijst }) {
   const vol = workshop.deelnemers.length >= workshop.maximum;
+  // Alleen een extra kolom als er in deze ronde digitaal is afgetekend.
+  const afgetekend = workshop.deelnemers.some((deelnemer) => deelnemer.aanwezig);
   return (
     <details className="group overflow-hidden rounded-card border border-line-soft bg-white shadow-card lg:open:col-span-2">
       <summary className={KOP}>
@@ -221,11 +268,14 @@ function WorkshopRegel({ workshop }: { workshop: WorkshopLijst }) {
             {workshop.deelnemers.map((deelnemer, index) => (
               <li
                 key={`${deelnemer.klas}-${deelnemer.naam}`}
-                className="grid break-inside-avoid grid-cols-[1.75rem_minmax(0,1fr)_6.5rem] gap-x-2 border-b border-line-soft py-1.5"
+                className={`grid break-inside-avoid gap-x-2 border-b border-line-soft py-1.5 ${
+                  afgetekend ? "grid-cols-[1.75rem_minmax(0,1fr)_6.5rem_1rem]" : "grid-cols-[1.75rem_minmax(0,1fr)_6.5rem]"
+                }`}
               >
                 <span className="tabular-nums text-muted-soft">{index + 1}</span>
                 <span className="min-w-0 break-words">{deelnemer.naam}</span>
                 <span className="min-w-0 truncate text-muted">{deelnemer.klas}</span>
+                {afgetekend ? <AanwezigTeken status={deelnemer.aanwezig} className="mt-0.5" /> : null}
               </li>
             ))}
           </ol>
@@ -283,6 +333,7 @@ export function IndelingOverzicht({
   aantalOpen,
   downloads,
   toonKop = true,
+  aanwezigheid,
 }: {
   dag: OverzichtDag;
   klassen: KlasLijst[];
@@ -291,6 +342,8 @@ export function IndelingOverzicht({
   downloads: { label: string; href: string }[];
   /** In het klantportaal staat de naam van de dag al in de paginakop. */
   toonKop?: boolean;
+  /** De digitale presentielinks en de aanwezigheid, als derde tabblad. */
+  aanwezigheid?: { teller: number; inhoud: React.ReactNode } | null;
 }) {
   return (
     <div className="space-y-4">
@@ -343,6 +396,16 @@ export function IndelingOverzicht({
               </div>
             ),
           },
+          ...(aanwezigheid
+            ? [
+                {
+                  sleutel: "aanwezigheid",
+                  label: "Aanwezigheid",
+                  teller: aanwezigheid.teller,
+                  inhoud: aanwezigheid.inhoud,
+                },
+              ]
+            : []),
         ]}
       />
     </div>

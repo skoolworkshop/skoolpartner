@@ -12,7 +12,12 @@ export interface RondeCel {
   soort: "workshop" | "open" | "vrijgesteld";
   workshop: string | null;
   ruimte: string | null;
+  /** Digitaal afgetekend in deze ronde. Leeg of weg: nog niet afgetekend. */
+  aanwezig?: Aanwezigheid | null;
 }
+
+/** De enige twee keuzes bij het aftekenen. Niets gekozen is niet afwezig. */
+export type Aanwezigheid = "aanwezig" | "afwezig";
 
 /**
  * De cellen van een regel. Ontbreken ze, bijvoorbeeld bij gegevens van

@@ -78,6 +78,9 @@ const ALLEEN_SERVER = [
   "spend_cjp_credit(uuid,integer,uuid,text,uuid,text)",
   "enrollment_poging(uuid,text,integer,integer)",
   "enrollment_choose(uuid,uuid,text)",
+  // Digitale aanwezigheid: alleen via de server, die de link of de beheerder controleert.
+  "enrollment_attendance_set(uuid,uuid,text,text,text,uuid,uuid)",
+  "enrollment_attendance_rest(uuid,text,uuid,uuid)",
 ];
 
 interface Functie {

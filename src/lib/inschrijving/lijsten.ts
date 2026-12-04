@@ -1,10 +1,10 @@
+import { cellenVan, type Aanwezigheid, type RondeCel } from "@/lib/inschrijving/cellen";
 import { toonCode } from "@/lib/inschrijving/codes";
 import { LOGO_JPEG } from "@/lib/inschrijving/logo-jpeg";
-import { maakPdf, type PdfBlok, type PdfLogo } from "@/lib/inschrijving/pdf-maken";
-import { maakXlsx, type XlsxBlad } from "@/lib/inschrijving/xlsx-maken";
-import { cellenVan, type RondeCel } from "@/lib/inschrijving/cellen";
+import { maakPdf, type PdfBlok, type PdfLogo, type PdfMarkering } from "@/lib/inschrijving/pdf-maken";
+import { maakXlsx, type XlsxBlad, type XlsxKleurCel } from "@/lib/inschrijving/xlsx-maken";
 
-export { cellenVan, type RondeCel };
+export { cellenVan, type Aanwezigheid, type RondeCel };
 
 /**
  * De lijsten die de school krijgt.
@@ -45,11 +45,16 @@ export interface LijstRonde {
   label: string;
   tijd: string;
   pauze: boolean;
+  /** Begin en einde als uu:mm. Voor de presentielijst: welke ronde is nu bezig. */
+  begin?: string;
+  eind?: string;
 }
 
 export interface LijstUitvoering {
   id: string;
   rondeId: string;
+  /** De workshop. Met het label samen de workshopindeling voor de presentielink. */
+  workshopId?: string;
   workshopNaam: string;
   label: string | null;
   ruimte: string | null;
@@ -66,6 +71,22 @@ export interface LijstDeelnemer {
   keuzes: Record<string, string>;
   /** De persoonlijke inschrijfcode. Alleen gevuld voor de codelijst. */
   code?: string | null;
+  /**
+   * De digitale aanwezigheid per ronde, met de uitvoering waarin is
+   * afgetekend. Geldt alleen zolang de leerling nog in die uitvoering zit.
+   */
+  aanwezigheid?: Record<string, { status: Aanwezigheid; sessieId: string }>;
+}
+
+/**
+ * Is deze leerling in deze ronde digitaal afgetekend? Alleen als dat in de
+ * uitvoering was waar hij nu in zit: wie daarna is verplaatst, staat op de
+ * nieuwe lijst gewoon open.
+ */
+export function aanwezigheidVan(deelnemer: LijstDeelnemer, rondeId: string): Aanwezigheid | null {
+  const rij = deelnemer.aanwezigheid?.[rondeId];
+  if (!rij) return null;
+  return rij.sessieId === deelnemer.keuzes[rondeId] ? rij.status : null;
 }
 
 export interface LijstGegevens {
@@ -111,7 +132,12 @@ export function klassenLijsten(gegevens: LijstGegevens): KlasLijst[] {
           if (deelnemer.vrijgesteld) return { soort: "vrijgesteld", workshop: "Vrijgesteld", ruimte: null };
           const uitvoering = uitvoeringen.get(deelnemer.keuzes[ronde.id] ?? "");
           if (!uitvoering) return { soort: "open", workshop: null, ruimte: null };
-          return { soort: "workshop", workshop: volledigeNaam(uitvoering), ruimte: uitvoering.ruimte };
+          return {
+            soort: "workshop",
+            workshop: volledigeNaam(uitvoering),
+            ruimte: uitvoering.ruimte,
+            aanwezig: aanwezigheidVan(deelnemer, ronde.id),
+          };
         }),
         perRonde: rondes.map((ronde) => {
           if (deelnemer.vrijgesteld) return "Vrijgesteld";
@@ -157,22 +183,24 @@ export function codeLijsten(gegevens: LijstGegevens): CodeLijst[] {
 }
 
 export interface WorkshopLijst {
+  /** De uitvoering. */
+  id?: string;
   rondeLabel: string;
   tijd: string;
   workshop: string;
   ruimte: string | null;
   docent: string | null;
   maximum: number;
-  deelnemers: { naam: string; klas: string }[];
+  deelnemers: { naam: string; klas: string; aanwezig?: Aanwezigheid | null }[];
 }
 
 export function workshopLijsten(gegevens: LijstGegevens): WorkshopLijst[] {
-  const perSessie = new Map<string, { naam: string; klas: string }[]>();
+  const perSessie = new Map<string, { naam: string; klas: string; aanwezig: Aanwezigheid | null }[]>();
   for (const deelnemer of gegevens.deelnemers) {
     if (deelnemer.vrijgesteld) continue;
-    for (const sessieId of Object.values(deelnemer.keuzes)) {
+    for (const [rondeId, sessieId] of Object.entries(deelnemer.keuzes)) {
       const lijst = perSessie.get(sessieId);
-      const regel = { naam: deelnemer.naam, klas: deelnemer.groepNaam };
+      const regel = { naam: deelnemer.naam, klas: deelnemer.groepNaam, aanwezig: aanwezigheidVan(deelnemer, rondeId) };
       if (lijst) lijst.push(regel);
       else perSessie.set(sessieId, [regel]);
     }
@@ -190,6 +218,7 @@ export function workshopLijsten(gegevens: LijstGegevens): WorkshopLijst[] {
     .map((uitvoering) => {
       const ronde = rondes.get(uitvoering.rondeId);
       return {
+        id: uitvoering.id,
         rondeLabel: ronde?.label ?? "",
         tijd: ronde?.tijd ?? "",
         workshop: volledigeNaam(uitvoering),
@@ -266,8 +295,26 @@ export function ontbrekendOverzicht(gegevens: LijstGegevens): Ontbrekend {
  * krijgt een leeg vak: dat leest rustiger dan een lijst vol "Nog niet
  * ingedeeld", en wie wel is ingedeeld valt zo meteen op.
  */
-function bestandsRij(regel: KlasLijst["regels"][number]): string[] {
-  return [regel.naam, ...regel.perRonde.map((tekst) => (tekst === "Nog niet ingedeeld" ? "" : tekst))];
+function bestandsRij(regel: KlasLijst["regels"][number]): (string | XlsxKleurCel)[] {
+  const cellen = cellenVan(regel);
+  return [
+    regel.naam,
+    ...regel.perRonde.map((tekst, index) => {
+      if (tekst === "Nog niet ingedeeld") return "";
+      const aanwezig = cellen[index]?.aanwezig;
+      return aanwezig ? excelMerk(aanwezig, tekst) : tekst;
+    }),
+  ];
+}
+
+/**
+ * Digitaal afgetekend in Excel: het teken voorop, zodat het ook zwart-wit te
+ * zien is, en de cel groen of rood. Niet afgetekend blijft gewone tekst.
+ */
+function excelMerk(aanwezig: Aanwezigheid, tekst: string): XlsxKleurCel {
+  return aanwezig === "aanwezig"
+    ? { tekst: `${VINKJE} ${tekst}`, kleur: "groen" }
+    : { tekst: `${KRUISJE} ${tekst}`, kleur: "rood" };
 }
 
 function kopregel(dag: LijstDag): string {
@@ -312,7 +359,12 @@ export function workshopsXlsx(gegevens: LijstGegevens): Uint8Array {
       [`Totaal: ${lijst.deelnemers.length} van ${lijst.maximum} plaatsen`],
       [],
       ["Nr", "Leerling", "Klas", "Aanwezig"],
-      ...lijst.deelnemers.map((deelnemer, index) => [index + 1, deelnemer.naam, deelnemer.klas, VAKJE]),
+      ...lijst.deelnemers.map((deelnemer, index) => [
+        index + 1,
+        deelnemer.naam,
+        deelnemer.klas,
+        deelnemer.aanwezig ? excelMerk(deelnemer.aanwezig, deelnemer.aanwezig) : VAKJE,
+      ]),
     ],
   }));
 
@@ -342,6 +394,11 @@ export function klassenPdf(gegevens: LijstGegevens): Uint8Array {
         ...cellenVan(regel).map((cel) =>
           cel.soort === "open" ? "" : cel.ruimte ? `${cel.workshop}\n${cel.ruimte}` : (cel.workshop ?? ""),
         ),
+      ]),
+      // Digitaal afgetekend: een vinkje of kruisje voor de workshop.
+      markeringen: lijst.regels.map((regel): (PdfMarkering | null)[] => [
+        null,
+        ...cellenVan(regel).map((cel) => cel.aanwezig ?? null),
       ]),
     });
   });
@@ -385,6 +442,8 @@ export function workshopsPdf(gegevens: LijstGegevens): Uint8Array {
         { titel: "Aanwezig", breedte: 60, vakje: true },
       ],
       rijen: lijst.deelnemers.map((deelnemer, nummer) => [String(nummer + 1), deelnemer.naam, deelnemer.klas, ""]),
+      // Digitaal afgetekend: het vakje is al ingevuld. Anders blijft het leeg.
+      markeringen: lijst.deelnemers.map((deelnemer): (PdfMarkering | null)[] => [null, null, null, deelnemer.aanwezig ?? null]),
     });
   });
 
@@ -450,6 +509,8 @@ export function codesPdf(gegevens: LijstGegevens): Uint8Array {
 
 /** Een leeg vakje om af te vinken, in de Excel-versie. */
 const VAKJE = "\u2610";
+const VINKJE = "\u2713";
+const KRUISJE = "\u2717";
 
 /** Het logo voor bovenaan de lijsten. Eén keer omgezet, daarna hergebruikt. */
 let logoCache: PdfLogo | null = null;
