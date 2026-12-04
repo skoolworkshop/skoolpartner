@@ -2,6 +2,7 @@ import { ChevronDown, Download } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Tabbladen } from "@/components/ui/tabbladen";
+import { cellenVan, type RondeCel } from "@/lib/inschrijving/cellen";
 import type { KlasLijst, WorkshopLijst } from "@/lib/inschrijving/lijsten";
 import { aantalMet } from "@/lib/inschrijving/regels";
 
@@ -29,10 +30,8 @@ import { aantalMet } from "@/lib/inschrijving/regels";
 
 /** De regel waarop je klikt om een klas of workshop open te klappen. */
 const KOP =
-  "flex cursor-pointer list-none items-center gap-3 px-5 py-3 transition-colors hover:bg-surface-2 [&::-webkit-details-marker]:hidden";
+  "flex cursor-pointer list-none items-center gap-3 px-4 py-3 transition-colors hover:bg-surface-2 sm:px-5 [&::-webkit-details-marker]:hidden";
 const PIJL = "size-4 shrink-0 text-muted transition-transform group-open:rotate-180 motion-reduce:transition-none";
-
-const NOG_NIETS = "Nog niet ingedeeld";
 
 export interface OverzichtDag {
   naam: string;
@@ -41,14 +40,41 @@ export interface OverzichtDag {
   locatie: string | null;
 }
 
+/** "09:15 tot 10:15" wordt "09:15–10:15", overal hetzelfde. */
+export function tijdKort(tijd: string): string {
+  return tijd.replace(/\s*tot\s*/i, "–");
+}
+
 /** Is deze leerling klaar? Vrijgesteld telt als klaar: daar valt niets te kiezen. */
-function isKlaar(regel: KlasLijst["regels"][number]): boolean {
-  return regel.vrijgesteld || !regel.perRonde.includes(NOG_NIETS);
+function isKlaar(cellen: RondeCel[], vrijgesteld: boolean): boolean {
+  return vrijgesteld || !cellen.some((cel) => cel.soort === "open");
+}
+
+/** Workshop met het lokaal eronder. Lange namen lopen door, ze duwen niets weg. */
+function Cel({ cel, leeg = null }: { cel: RondeCel; leeg?: React.ReactNode }) {
+  if (cel.soort === "open") return <>{leeg}</>;
+  if (cel.soort === "vrijgesteld") return <span className="text-muted">Vrijgesteld</span>;
+  return (
+    <span className="block min-w-0">
+      <span className="block font-medium break-words">{cel.workshop}</span>
+      {cel.ruimte ? <span className="block text-xs break-words text-muted">{cel.ruimte}</span> : null}
+    </span>
+  );
 }
 
 function KlasRegel({ klas }: { klas: KlasLijst }) {
-  const totaal = klas.regels.length;
-  const klaar = klas.regels.filter(isKlaar).length;
+  // Pauzes horen niet in de lijst: daar valt niets te kiezen.
+  const kolommen = klas.rondes
+    .map((ronde, index) => ({ ronde, index }))
+    .filter(({ ronde }) => !ronde.pauze);
+  const regels = klas.regels.map((regel) => {
+    const alle = cellenVan(regel);
+    const cellen = kolommen.map(({ index }) => alle[index] ?? { soort: "open" as const, workshop: null, ruimte: null });
+    return { ...regel, cellen, klaar: isKlaar(cellen, regel.vrijgesteld) };
+  });
+
+  const totaal = regels.length;
+  const klaar = regels.filter((regel) => regel.klaar).length;
   const open = totaal - klaar;
   const procent = totaal > 0 ? Math.round((klaar / totaal) * 100) : 0;
 
@@ -56,11 +82,11 @@ function KlasRegel({ klas }: { klas: KlasLijst }) {
     <details className="group overflow-hidden rounded-card border border-line-soft bg-white shadow-card lg:open:col-span-2">
       <summary className={KOP}>
         <span className="min-w-0 flex-1">
-          <span className="block font-semibold">{klas.klas}</span>
+          <span className="block truncate font-semibold">{klas.klas}</span>
           <span className="block text-sm text-muted">{aantalMet(totaal, "leerling", "leerlingen")}</span>
         </span>
-        {/* Hoe ver deze klas is, in een oogopslag. */}
-        <span className="hidden w-28 sm:block" aria-hidden>
+        {/* Hoe ver deze klas is, in een oogopslag. Vaste breedtes, zodat de balkjes onder elkaar staan. */}
+        <span className="hidden w-24 shrink-0 sm:block" aria-hidden>
           <span className="block h-1.5 overflow-hidden rounded-pill bg-surface-3">
             <span
               className={`block h-full rounded-pill ${open === 0 ? "bg-success" : "bg-accent"}`}
@@ -68,12 +94,12 @@ function KlasRegel({ klas }: { klas: KlasLijst }) {
             />
           </span>
         </span>
-        <span className="w-28 shrink-0 text-right text-sm">
+        <span className="w-28 shrink-0 text-right text-sm tabular-nums">
           {open === 0 ? (
             <span className="font-semibold text-success">Iedereen klaar</span>
           ) : (
             <>
-              <span className="font-semibold tabular-nums">
+              <span className="font-semibold">
                 {klaar} van {totaal}
               </span>{" "}
               <span className="text-muted">klaar</span>
@@ -83,85 +109,163 @@ function KlasRegel({ klas }: { klas: KlasLijst }) {
         <ChevronDown aria-hidden className={PIJL} />
       </summary>
 
-      <div className="overflow-x-auto border-t border-line-soft">
-        <table className="w-full min-w-[640px] text-sm">
+      {/* Groter scherm: een tabel met vaste kolommen, in elke klas even breed. */}
+      <div className="hidden border-t border-line-soft md:block">
+        <table className="w-full table-fixed text-sm">
+          <colgroup>
+            <col className="w-52 lg:w-60" />
+            {kolommen.map(({ ronde }) => (
+              <col key={ronde.id} />
+            ))}
+          </colgroup>
           <thead>
-            <tr className="border-b border-line-soft text-left text-xs uppercase tracking-wide text-muted">
-              <th className="px-5 py-2 font-semibold">Naam</th>
-              {klas.rondes.map((ronde) => (
-                <th key={ronde.id} className="px-3 py-2 font-semibold">
-                  {ronde.label}
-                  <span className="block font-normal normal-case tracking-normal">{ronde.tijd}</span>
+            <tr className="border-b border-line-soft bg-surface-2 text-left align-bottom">
+              <th className="py-2 pr-3 pl-6 text-xs font-semibold tracking-wide text-muted uppercase">Naam</th>
+              {kolommen.map(({ ronde }) => (
+                <th key={ronde.id} className="px-3 py-2">
+                  <span className="block text-xs font-semibold tracking-wide text-muted uppercase">{ronde.label}</span>
+                  <span className="block text-xs font-normal tabular-nums text-muted">{tijdKort(ronde.tijd)}</span>
                 </th>
               ))}
             </tr>
           </thead>
           <tbody className="divide-y divide-line-soft">
-            {klas.regels.map((regel) => {
-              const klaar = isKlaar(regel);
-              return (
-                <tr key={regel.naam} className={klaar ? "" : "bg-accent-wash/60"}>
-                  <td className="px-5 py-2 font-medium">
-                    <span className="inline-flex items-center gap-2">
-                      {klaar ? null : (
-                        <span role="img" aria-label="Nog niet klaar" className="size-2 shrink-0 rounded-pill bg-accent" />
-                      )}
-                      {regel.naam}
-                    </span>
+            {regels.map((regel, index) => (
+              <tr key={`${regel.naam}-${index}`} className={`align-top ${regel.klaar ? "" : "bg-accent-wash/60"}`}>
+                <td className="relative py-2.5 pr-3 pl-6 font-medium">
+                  {/* Het stipje staat in de marge, zodat alle namen recht onder elkaar blijven. */}
+                  {regel.klaar ? null : (
+                    <span
+                      role="img"
+                      aria-label="Nog niet klaar"
+                      className="absolute top-[17px] left-2.5 size-2 rounded-pill bg-accent"
+                    />
+                  )}
+                  <span className="block break-words">{regel.naam}</span>
+                </td>
+                {regel.cellen.map((cel, positie) => (
+                  <td key={kolommen[positie]?.ronde.id ?? positie} className="px-3 py-2.5">
+                    {/* Nog niets gekozen: zelfde rustige tekst als op de telefoon. */}
+                    <Cel cel={cel} leeg={<span className="text-muted-soft">Nog niet gekozen</span>} />
                   </td>
-                  {regel.perRonde.map((tekst, positie) => (
-                    <td key={klas.rondes[positie]?.id ?? positie} className="px-3 py-2">
-                      {/* Nog niets gekozen: het vak blijft leeg, net als op de lijst. */}
-                      {tekst === NOG_NIETS ? null : tekst}
-                    </td>
-                  ))}
-                </tr>
-              );
-            })}
+                ))}
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
+
+      {/* Telefoon: per leerling de rondes onder elkaar, tijd links en workshop rechts. */}
+      <ul className="divide-y divide-line-soft border-t border-line-soft md:hidden">
+        {regels.map((regel, index) => (
+          <li key={`${regel.naam}-${index}`} className={`px-4 py-3 ${regel.klaar ? "" : "bg-accent-wash/60"}`}>
+            <p className="flex items-center gap-2 font-semibold">
+              {regel.klaar ? null : (
+                <span role="img" aria-label="Nog niet klaar" className="size-2 shrink-0 rounded-pill bg-accent" />
+              )}
+              <span className="min-w-0 break-words">{regel.naam}</span>
+            </p>
+            <dl className="mt-1.5 space-y-1.5 text-sm">
+              {regel.cellen.map((cel, positie) => (
+                <div key={kolommen[positie]?.ronde.id ?? positie} className="grid grid-cols-[3.25rem_minmax(0,1fr)] gap-x-3">
+                  <dt className="tabular-nums text-muted">{tijdKort(kolommen[positie]?.ronde.tijd ?? "").split("–")[0]}</dt>
+                  <dd className="min-w-0">
+                    <Cel cel={cel} leeg={<span className="text-muted-soft">Nog niet gekozen</span>} />
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ul>
     </details>
   );
 }
 
 function WorkshopRegel({ workshop }: { workshop: WorkshopLijst }) {
+  const vol = workshop.deelnemers.length >= workshop.maximum;
   return (
     <details className="group overflow-hidden rounded-card border border-line-soft bg-white shadow-card lg:open:col-span-2">
       <summary className={KOP}>
         <span className="min-w-0 flex-1">
-          <span className="block font-semibold">{workshop.workshop}</span>
-          <span className="block text-sm text-muted">
-            {[
-              workshop.rondeLabel,
-              workshop.tijd,
-              workshop.ruimte,
-              workshop.docent ? `begeleiding ${workshop.docent}` : null,
-            ]
+          <span className="block font-semibold break-words">{workshop.workshop}</span>
+          <span className="block text-sm break-words text-muted">
+            <span className="tabular-nums">{tijdKort(workshop.tijd)}</span>
+            {[workshop.rondeLabel, workshop.ruimte, workshop.docent ? `begeleiding ${workshop.docent}` : null]
               .filter(Boolean)
-              .join(" · ")}
+              .map((deel) => ` · ${deel}`)
+              .join("")}
           </span>
         </span>
-        <Badge tone={workshop.deelnemers.length > workshop.maximum ? "warning" : "neutral"}>
-          {workshop.deelnemers.length} van {workshop.maximum}
+        <Badge tone={workshop.deelnemers.length > workshop.maximum ? "warning" : vol ? "success" : "neutral"}>
+          <span className="tabular-nums">
+            {workshop.deelnemers.length} van {workshop.maximum}
+          </span>
         </Badge>
         <ChevronDown aria-hidden className={PIJL} />
       </summary>
-      <div className="border-t border-line-soft px-5 py-4">
+      <div className="border-t border-line-soft px-4 py-3 sm:px-5">
         {workshop.deelnemers.length === 0 ? (
           <p className="text-sm text-muted">Nog niemand ingedeeld.</p>
         ) : (
-          <ul className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2 lg:grid-cols-3">
-            {workshop.deelnemers.map((deelnemer) => (
-              <li key={`${deelnemer.klas}-${deelnemer.naam}`} className="flex justify-between gap-3">
-                <span className="truncate">{deelnemer.naam}</span>
-                <span className="shrink-0 text-muted">{deelnemer.klas}</span>
+          // Naam en klas in vaste kolommen, zodat de klassen recht onder elkaar staan.
+          // Kolommen die van boven naar beneden lopen, zodat de nummers op volgorde blijven.
+          <ol className="gap-x-8 text-sm sm:columns-2 xl:columns-3">
+            {workshop.deelnemers.map((deelnemer, index) => (
+              <li
+                key={`${deelnemer.klas}-${deelnemer.naam}`}
+                className="grid break-inside-avoid grid-cols-[1.75rem_minmax(0,1fr)_6.5rem] gap-x-2 border-b border-line-soft py-1.5"
+              >
+                <span className="tabular-nums text-muted-soft">{index + 1}</span>
+                <span className="min-w-0 break-words">{deelnemer.naam}</span>
+                <span className="min-w-0 truncate text-muted">{deelnemer.klas}</span>
               </li>
             ))}
-          </ul>
+          </ol>
         )}
       </div>
     </details>
+  );
+}
+
+/** De lijsten als bestand, per soort op een eigen regel. */
+function soortVan(bestand: { label: string; href: string }): "pdf" | "excel" | "overig" {
+  if (/pdf$/i.test(bestand.href) || /\(pdf\)/i.test(bestand.label)) return "pdf";
+  if (/xlsx$/i.test(bestand.href) || /\(excel\)/i.test(bestand.label)) return "excel";
+  return "overig";
+}
+
+function Downloads({ downloads }: { downloads: { label: string; href: string }[] }) {
+  const groepen = [
+    { titel: "PDF", items: downloads.filter((d) => soortVan(d) === "pdf") },
+    { titel: "Excel", items: downloads.filter((d) => soortVan(d) === "excel") },
+    { titel: "Overig", items: downloads.filter((d) => soortVan(d) === "overig") },
+  ].filter((groep) => groep.items.length > 0);
+
+  return (
+    <div className="space-y-2 rounded-card border border-line-soft bg-white px-4 py-3 shadow-card sm:px-5">
+      <p className="text-sm font-semibold">Lijsten downloaden</p>
+      {groepen.map((groep) => (
+        <div key={groep.titel} className="grid gap-1 sm:grid-cols-[3.5rem_minmax(0,1fr)] sm:items-center sm:gap-x-3">
+          <span className="text-xs font-semibold tracking-wide text-muted uppercase">{groep.titel}</span>
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+            {groep.items.map((bestand) => (
+              <a
+                key={bestand.href}
+                href={bestand.href}
+                // Een pdf opent in een nieuw tabblad; een Excel-bestand downloadt gewoon.
+                target={soortVan(bestand) === "pdf" ? "_blank" : undefined}
+                rel={soortVan(bestand) === "pdf" ? "noopener" : undefined}
+                className="inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-pill border border-line-soft bg-white px-3 text-sm font-semibold transition-colors hover:border-accent hover:bg-accent-wash sm:justify-start"
+              >
+                <Download aria-hidden className="size-3.5 shrink-0 text-accent-strong" />
+                {bestand.label.replace(/\s*\((pdf|excel)\)\s*$/i, "")}
+              </a>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -202,25 +306,8 @@ export function IndelingOverzicht({
         </p>
       ) : null}
 
-      {/* De lijsten als bestand, op één regel. Ze kloppen met wat hieronder staat. */}
-      {downloads.length > 0 ? (
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-          <span className="col-span-2 text-sm font-semibold sm:mr-1">Downloaden:</span>
-          {downloads.map((bestand) => (
-            <a
-              key={bestand.href}
-              href={bestand.href}
-              // Een pdf opent in een nieuw tabblad; een Excel-bestand downloadt gewoon.
-              target={bestand.href.endsWith("-pdf") ? "_blank" : undefined}
-              rel={bestand.href.endsWith("-pdf") ? "noopener" : undefined}
-              className="inline-flex items-center gap-1.5 rounded-pill border border-line-soft bg-white px-3 py-1.5 text-xs font-semibold transition-colors hover:border-accent hover:bg-accent-wash sm:text-sm"
-            >
-              <Download aria-hidden className="size-3.5 text-accent-strong" />
-              {bestand.label}
-            </a>
-          ))}
-        </div>
-      ) : null}
+      {/* De lijsten als bestand. Ze kloppen met wat hieronder staat. */}
+      {downloads.length > 0 ? <Downloads downloads={downloads} /> : null}
 
       <Tabbladen
         label="Indeling bekijken"

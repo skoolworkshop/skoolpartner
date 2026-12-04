@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, MapPin } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/feedback";
@@ -944,7 +944,11 @@ export function RondeRij({
           {nummer}
         </span>
         <span className="sr-only">{ronde.label}</span>
-        <span className="text-sm font-medium tabular-nums text-muted">{formatTime(ronde.begin)}</span>
+        {/* Begin- en eindtijd onder elkaar, in een vaste breedte. */}
+        <span className="w-10 text-sm leading-tight tabular-nums">
+          <span className="block font-medium text-ink">{formatTime(ronde.begin)}</span>
+          <span className="block text-xs text-muted">{formatTime(ronde.eind)}</span>
+        </span>
       </label>
 
       {ronde.mogelijkheden.length === 0 ? (
@@ -966,7 +970,7 @@ export function RondeRij({
             {gekozen ? null : <option value="">Kies een workshop</option>}
             {ronde.mogelijkheden.map((optie) => {
               const vol = optie.vrij <= 0 && !optie.gekozen;
-              const naam = `${optie.naam}${optie.label ? ` · ${optie.label}` : ""}`;
+              const naam = `${optie.naam}${optie.label ? ` · ${optie.label}` : ""}${optie.ruimte ? ` (${optie.ruimte})` : ""}`;
               const staat = optie.gekozen ? "" : optie.alGekozen ? " (doe je al)" : vol ? " (vol)" : "";
               return (
                 <option key={optie.id} value={optie.id} disabled={!optie.gekozen && (vol || optie.alGekozen)}>
@@ -982,8 +986,11 @@ export function RondeRij({
               gekozen ? "border-success bg-white font-semibold" : "border-line bg-surface-2 text-muted"
             }`}
           >
-            <span className="break-words">
+            <span className="min-w-0 break-words">
               {gekozen ? `${gekozen.naam}${gekozen.label ? ` · ${gekozen.label}` : ""}` : "Kies een workshop"}
+              {gekozen?.ruimte ? (
+                <span className="block text-xs font-normal text-muted">{gekozen.ruimte}</span>
+              ) : null}
             </span>
             <ChevronDown className="absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted sm:right-3.5" />
           </div>
@@ -1051,24 +1058,49 @@ export function Bevestigingsblok({ bevestiging }: { bevestiging: NonNullable<Sta
         {bevestiging.locatie ? ` · ${bevestiging.locatie}` : ""}
       </p>
 
-      <ul className="mt-2 divide-y divide-line-soft text-sm">
-        {bevestiging.rondes.filter((ronde) => !ronde.pauze).map((ronde) => (
-          <li key={ronde.label} className="grid grid-cols-[6.5rem_1fr] gap-x-3 py-1.5 sm:grid-cols-[11.5rem_1fr]">
-            <span className={`tabular-nums ${ronde.pauze ? "text-muted" : "font-semibold"}`}>
-              {formatTime(ronde.begin)}–{formatTime(ronde.eind)}
-            </span>
-            <span className={ronde.pauze ? "text-muted" : ""}>
-              {ronde.pauze
-                ? ronde.label
-                : ronde.workshop
-                  ? `${ronde.workshop}${ronde.uitvoering ? ` · ${ronde.uitvoering}` : ""}${
-                      ronde.ruimte ? ` · ${ronde.ruimte}` : ""
-                    }`
-                  : "Nog niets gekozen"}
-            </span>
-          </li>
-        ))}
-      </ul>
+      {/*
+        Drie vaste kolommen: tijd, workshop en lokaal. Op een telefoon blijft
+        de tijd links staan en komt het lokaal onder de workshop, zodat er
+        genoeg ruimte is voor lange namen.
+      */}
+      <div className="mt-3 overflow-hidden rounded-card border border-line-soft">
+        <div className="hidden grid-cols-[6.5rem_minmax(0,1fr)_minmax(0,8.5rem)] gap-x-4 bg-surface-2 px-3 py-1.5 text-xs font-semibold tracking-wide text-muted uppercase sm:grid">
+          <span>Tijd</span>
+          <span>Workshop</span>
+          <span>Lokaal</span>
+        </div>
+        <ul className="divide-y divide-line-soft text-sm">
+          {bevestiging.rondes.filter((ronde) => !ronde.pauze).map((ronde) => (
+            <li
+              key={ronde.label}
+              className="grid grid-cols-[5.75rem_minmax(0,1fr)] gap-x-3 px-3 py-2 sm:grid-cols-[6.5rem_minmax(0,1fr)_minmax(0,8.5rem)] sm:gap-x-4"
+            >
+              <span className="font-semibold tabular-nums">
+                {formatTime(ronde.begin)}–{formatTime(ronde.eind)}
+              </span>
+              <span className="min-w-0">
+                {ronde.workshop ? (
+                  <>
+                    <span className="block font-medium break-words">{ronde.workshop}</span>
+                    {ronde.uitvoering ? <span className="block text-xs text-muted">{ronde.uitvoering}</span> : null}
+                  </>
+                ) : (
+                  <span className="text-muted">Nog niets gekozen</span>
+                )}
+              </span>
+              <span className="col-start-2 min-w-0 break-words text-muted sm:col-start-auto">
+                {ronde.workshop && ronde.ruimte ? (
+                  <>
+                    <span className="sr-only">Lokaal: </span>
+                    <MapPin aria-hidden className="mr-1 inline size-3.5 -translate-y-px sm:hidden" />
+                    {ronde.ruimte}
+                  </>
+                ) : null}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
 
       {apps.length > 0 ? (
         <div className="mt-3 rounded-card bg-accent-wash p-3 text-sm">

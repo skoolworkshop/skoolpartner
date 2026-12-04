@@ -182,9 +182,13 @@ const extra: DagExtra = {
   perKlas: {
     "1 HAVO": {
       rondes: ["Workshopronde 1", "Workshopronde 2", "Workshopronde 3"],
+      tijden: ["09:15 tot 10:15", "10:45 tot 11:45", "13:00 tot 14:00"],
       leerlingen: [
-        { naam: "Anne-Marie de Jong", vrijgesteld: false, perRonde: ["Workshop Hiphop", "Workshop Vloggen", "Nog niet ingedeeld"] },
-        { naam: "Lissa van der Velde", vrijgesteld: false, perRonde: ["Workshop Ghetto Drums", "Workshop Vloggen", "Workshop Hiphop"] },
+        { naam: "Anne-Marie de Jong", vrijgesteld: false, perRonde: ["Workshop Hiphop (Gymzaal)", "Workshop Vloggen (Lokaal 2.11)", "Nog niet ingedeeld"] },
+        { naam: "Daan de Vries", vrijgesteld: false, perRonde: ["Workshop Ghetto Drums (Aula)", "Workshop DJ Skills (Lokaal 1.04)", "Workshop Graffiti (Buiten)"] },
+        { naam: "Emma van den Heuvel-Lindqvist", vrijgesteld: false, perRonde: ["Workshop Smartphone Fotografie (Mediatheek)", "Workshop Hiphop (Gymzaal)", "Workshop Ghetto Drums (Aula)"] },
+        { naam: "Ilse Mooren-Verstegen", vrijgesteld: true, perRonde: ["Vrijgesteld", "Vrijgesteld", "Vrijgesteld"] },
+        { naam: "Lissa van der Velde", vrijgesteld: false, perRonde: ["Workshop Ghetto Drums (Aula)", "Workshop Vloggen (Lokaal 2.11)", "Workshop Hiphop (Gymzaal)"] },
       ],
     },
   },

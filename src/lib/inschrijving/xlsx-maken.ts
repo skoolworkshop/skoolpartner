@@ -26,6 +26,16 @@ export interface XlsxBlad {
   rijen: (string | number | null)[][];
   /** Breedte per kolom in tekens. Weggelaten betekent automatisch. */
   breedtes?: number[];
+  /**
+   * De rij met de kolomkoppen van de tabel, geteld vanaf 0. Die krijgt de
+   * huisstijl (vet, licht oranje, oranje lijn eronder) en blijft staan bij
+   * scrollen. De regels erboven zijn de titel; de regels eronder lopen door op
+   * een volgende regel als een naam te lang is. Weggelaten: de eerste rij is
+   * de kopregel, zoals altijd.
+   */
+  kopRij?: number;
+  /** Liggend afdrukken, op de breedte van één vel. */
+  liggend?: boolean;
 }
 
 const CRC_TABEL = (() => {
@@ -98,7 +108,7 @@ function bladXml(blad: XlsxBlad): string {
         .map((waarde, kolomIndex) => {
           if (waarde === null || waarde === undefined || waarde === "") return "";
           const verwijzing = `${kolomLetter(kolomIndex)}${rijIndex + 1}`;
-          const stijl = rijIndex === 0 ? ' s="1"' : "";
+          const stijl = stijlVoor(blad, rijIndex);
           if (typeof waarde === "number" && Number.isFinite(waarde)) {
             return `<c r="${verwijzing}"${stijl}><v>${waarde}</v></c>`;
           }
@@ -111,23 +121,46 @@ function bladXml(blad: XlsxBlad): string {
     })
     .join("");
 
-  // De bovenste regel vastzetten, zodat de kopregel blijft staan bij scrollen.
+  // Tot en met de kopregel vastzetten, zodat die blijft staan bij scrollen.
+  const vast = (blad.kopRij ?? 0) + 1;
   const bevriezen =
-    blad.rijen.length > 1
-      ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+    blad.rijen.length > vast
+      ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${vast}" topLeftCell="A${vast + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
       : "";
 
+  // Afdrukken op de breedte van één vel, met de kopregel op elke pagina.
+  const afdrukken = blad.kopRij !== undefined
+    ? {
+        voor: '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>',
+        na: `<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${
+          blad.liggend ? "landscape" : "portrait"
+        }" fitToWidth="1" fitToHeight="0"/>`,
+      }
+    : { voor: "", na: "" };
+
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${bevriezen}${kolommen}<sheetData>${rijen}</sheetData></worksheet>`;
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${afdrukken.voor}${bevriezen}${kolommen}<sheetData>${rijen}</sheetData>${afdrukken.na}</worksheet>`;
+}
+
+/**
+ * Welke opmaak een cel krijgt. Zonder kopRij werkt het zoals altijd: alleen de
+ * eerste rij vet. Met kopRij: de titel vet, de kopregel in de huisstijl en de
+ * rest met doorlopende tekst, bovenaan uitgelijnd.
+ */
+function stijlVoor(blad: XlsxBlad, rijIndex: number): string {
+  if (blad.kopRij === undefined) return rijIndex === 0 ? ' s="1"' : "";
+  if (rijIndex === blad.kopRij) return ' s="3"';
+  if (rijIndex > blad.kopRij) return ' s="2"';
+  return rijIndex === 0 ? ' s="1"' : "";
 }
 
 const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
-<fills count="1"><fill><patternFill patternType="none"/></fill></fills>
-<borders count="1"><border/></borders>
+<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF1DC"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="2"><border/><border><left/><right/><top/><bottom style="thin"><color rgb="FFF49700"/></bottom><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>
+<cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="bottom" wrapText="1"/></xf></cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
 

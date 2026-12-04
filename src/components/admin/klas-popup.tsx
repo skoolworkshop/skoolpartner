@@ -3,6 +3,8 @@
 import { useRef } from "react";
 import { X } from "lucide-react";
 
+import { cellenVan, type RondeCel } from "@/lib/inschrijving/cellen";
+
 /**
  * Een klas aanklikken en in een pop-up zien wie erin zit.
  *
@@ -15,7 +17,9 @@ import { X } from "lucide-react";
 
 export interface KlasInhoud {
   rondes: string[];
-  leerlingen: { naam: string; perRonde: string[]; vrijgesteld: boolean }[];
+  /** De tijd per ronde, zoals "09:15 tot 10:15". */
+  tijden?: string[];
+  leerlingen: { naam: string; perRonde: string[]; cellen?: RondeCel[]; vrijgesteld: boolean }[];
 }
 
 function isOpen(waarde: string): boolean {
@@ -76,28 +80,57 @@ export function KlasPopup({
         {leerlingen.length === 0 ? (
           <p className="px-5 py-6 text-sm text-muted">Er staan nog geen leerlingen in deze klas.</p>
         ) : (
+          // Vaste kolommen: elke ronde even breed, de namen in een eigen kolom die
+          // blijft staan als je opzij schuift.
           <div className="overflow-auto">
-            <table className="w-full border-collapse text-sm">
-              <thead className="sticky top-0 bg-accent-wash text-left">
-                <tr>
-                  <th className="px-5 py-2 font-semibold">Leerling</th>
-                  {inhoud?.rondes.map((ronde) => (
-                    <th key={ronde} className="px-3 py-2 font-semibold whitespace-nowrap">
-                      {ronde}
+            <table
+              className="w-full table-fixed border-collapse text-sm"
+              // Namen 9rem en elke ronde minstens 10rem: op een telefoon schuif je
+              // dan opzij in plaats van dat kopjes en namen gaan breken.
+              style={{ minWidth: `${9 + (inhoud?.rondes.length ?? 0) * 10}rem` }}
+            >
+              <colgroup>
+                <col className="w-36 sm:w-52" />
+                {inhoud?.rondes.map((ronde) => (
+                  <col key={ronde} />
+                ))}
+              </colgroup>
+              <thead className="sticky top-0 z-10 bg-surface-2 text-left">
+                <tr className="border-b border-line-soft align-bottom">
+                  <th className="sticky left-0 bg-surface-2 py-2 pr-3 pl-4 sm:pl-5 text-xs font-semibold tracking-wide text-muted uppercase">
+                    Leerling
+                  </th>
+                  {inhoud?.rondes.map((ronde, index) => (
+                    <th key={ronde} className="px-3 py-2">
+                      <span className="block text-xs font-semibold tracking-wide text-muted uppercase">{ronde}</span>
+                      {inhoud.tijden?.[index] ? (
+                        <span className="block text-xs font-normal tabular-nums text-muted">
+                          {inhoud.tijden[index].replace(/\s*tot\s*/i, "–")}
+                        </span>
+                      ) : null}
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-line-soft">
                 {leerlingen.map((leerling, index) => (
-                  <tr key={`${leerling.naam}-${index}`}>
-                    <td className="px-5 py-2 font-medium whitespace-nowrap">
-                      {leerling.naam}
-                      {leerling.vrijgesteld ? <span className="ml-1 text-xs text-muted">(vrijgesteld)</span> : null}
+                  <tr key={`${leerling.naam}-${index}`} className="align-top">
+                    <td className="sticky left-0 bg-white py-2.5 pr-3 pl-4 font-medium sm:pl-5">
+                      <span className="block break-words">{leerling.naam}</span>
+                      {leerling.vrijgesteld ? <span className="block text-xs text-muted">vrijgesteld</span> : null}
                     </td>
-                    {leerling.perRonde.map((waarde, ronde) => (
-                      <td key={ronde} className={`px-3 py-2 ${isOpen(waarde) ? "text-danger" : ""}`}>
-                        {isOpen(waarde) ? "Nog niets" : waarde}
+                    {cellenVan(leerling).map((cel, ronde) => (
+                      <td key={ronde} className="px-3 py-2.5">
+                        {cel.soort === "open" ? (
+                          <span className="text-danger">Nog niets</span>
+                        ) : cel.soort === "vrijgesteld" ? (
+                          <span className="text-muted">Vrijgesteld</span>
+                        ) : (
+                          <>
+                            <span className="block font-medium break-words">{cel.workshop}</span>
+                            {cel.ruimte ? <span className="block text-xs break-words text-muted">{cel.ruimte}</span> : null}
+                          </>
+                        )}
                       </td>
                     ))}
                   </tr>

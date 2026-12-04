@@ -33,6 +33,11 @@ export type PdfBlok =
   | { soort: "kop"; tekst: string }
   | { soort: "subkop"; tekst: string }
   | { soort: "regel"; tekst: string; vet?: boolean }
+  /**
+   * Gegevens als label en waarde, met alle waarden recht onder elkaar:
+   * "Tijd:    09:15 tot 10:15", "Ruimte:  Aula".
+   */
+  | { soort: "gegevens"; rijen: [string, string][]; vetLaatste?: boolean }
   | {
       soort: "tabel";
       kolommen: PdfKolom[];
@@ -169,6 +174,12 @@ interface Pagina {
   regels: string[];
 }
 
+/** Eén regel in een tabelcel, met de alinea waar hij uit komt. */
+interface Celregel {
+  tekst: string;
+  alinea: number;
+}
+
 export function maakPdf(opties: PdfOpties): Uint8Array {
   const paginas: Pagina[] = [];
   let huidige: string[] = [];
@@ -230,8 +241,35 @@ export function maakPdf(opties: PdfOpties): Uint8Array {
         titelOpPagina();
       }
       ruimte(6);
-      schrijf(blok.tekst, MARGE, grootte, true);
+      // Een lange kop loopt door op een volgende regel, in plaats van over de
+      // rand van het papier.
+      const regels = ombreek(blok.tekst, BREEDTE - 2 * MARGE, grootte * 1.08);
+      regels.forEach((regel, index) => {
+        if (index > 0) ruimte(grootte + 3);
+        schrijf(regel, MARGE, grootte, true);
+      });
       ruimte(grootte + 6);
+      continue;
+    }
+
+    if (blok.soort === "gegevens") {
+      const labelBreedte = Math.max(...blok.rijen.map(([label]) => breedteVan(label, 10))) + 14;
+      blok.rijen.forEach(([label, waarde], index) => {
+        if (y < ONDERGRENS) {
+          nieuwePagina();
+          titelOpPagina();
+        }
+        const vet = Boolean(blok.vetLaatste && index === blok.rijen.length - 1);
+        huidige.push(
+          `q 0.4 g BT /F1 10 Tf 1 0 0 1 ${MARGE} ${y.toFixed(2)} Tm (${pdfTekst(label)}) Tj ET Q`,
+        );
+        const regels = ombreek(waarde, BREEDTE - 2 * MARGE - labelBreedte, 10);
+        regels.forEach((regel, nummer) => {
+          if (nummer > 0) ruimte(13);
+          schrijf(regel, MARGE + labelBreedte, 10, vet);
+        });
+        ruimte(14);
+      });
       continue;
     }
 
@@ -260,31 +298,49 @@ export function maakPdf(opties: PdfOpties): Uint8Array {
     // De bovenkant van de volgende rij.
     let boven = y + grootte;
 
-    const tekstOp = (tekst: string, x: number, basis: number, vet: boolean) => {
+    // Een regel tekst. Een tweede alinea in een cel (na een \n), zoals het
+    // lokaal onder de workshop of de tijd onder de ronde, staat in grijs en niet vet.
+    const tekstOp = (regel: Celregel, x: number, basis: number, vet: boolean) => {
+      const zacht = regel.alinea > 0;
       huidige.push(
-        `BT /${vet ? "F2" : "F1"} ${grootte} Tf 1 0 0 1 ${x.toFixed(2)} ${basis.toFixed(2)} Tm (${pdfTekst(tekst)}) Tj ET`,
+        `${zacht ? "q 0.42 g " : ""}BT /${vet && !zacht ? "F2" : "F1"} ${grootte} Tf 1 0 0 1 ${x.toFixed(2)} ${basis.toFixed(2)} Tm (${pdfTekst(regel.tekst)}) Tj ET${zacht ? " Q" : ""}`,
       );
     };
 
-    // Zet de cellen van een rij neer, elke cel verticaal in het midden van de rij.
-    const tekenCellen = (cellen: string[][], top: number, hoogte: number, vet: boolean, metVakjes: boolean) => {
+    /*
+      Zet de cellen van een rij neer. Past alles op één regel, dan staat de
+      tekst in het midden van de rij. Loopt een cel over meerdere regels, dan
+      beginnen alle cellen bovenaan: zo staan naam, workshops en lokalen op
+      dezelfde hoogte en leest de rij als één regel.
+    */
+    const tekenCellen = (cellen: Celregel[][], top: number, hoogte: number, vet: boolean, metVakjes: boolean) => {
       const middenY = top - hoogte / 2;
+      const meerRegels = cellen.some((regels) => regels.length > 1);
       let x = MARGE;
       for (const [index, kolom] of blok.kolommen.entries()) {
         if (kolom.vakje && metVakjes) {
-          // Een leeg vakje van 10 bij 10, midden in de rij.
-          huidige.push(`q 0.8 w 0.2 G ${(x + 2).toFixed(2)} ${(middenY - 5).toFixed(2)} 10 10 re S Q`);
+          // Een leeg vakje van 10 bij 10: midden in de rij, of bovenaan bij een hoge rij.
+          const vakY = meerRegels ? top - 15 : middenY - 5;
+          huidige.push(`q 0.8 w 0.2 G ${(x + 2).toFixed(2)} ${vakY.toFixed(2)} 10 10 re S Q`);
         } else {
           const regels = cellen[index] ?? [];
-          const eerste = middenY + ((regels.length - 1) * lijnHoogte) / 2 - midden;
+          const eerste = meerRegels
+            ? top - 4 - grootte * 0.82
+            : middenY + ((regels.length - 1) * lijnHoogte) / 2 - midden;
           regels.forEach((regel, nummer) => tekstOp(regel, x, eerste - nummer * lijnHoogte, vet));
         }
         x += kolom.breedte;
       }
     };
 
+    const celRegels = (tekst: string, breedte: number): Celregel[] =>
+      (tekst ?? "")
+        .split("\n")
+        .flatMap((alinea, nummer) => ombreek(alinea, breedte, grootte).map((regel) => ({ tekst: regel, alinea: nummer })))
+        .filter((regel, index, alle) => regel.tekst !== "" || alle.length === 1);
+
     const kopregel = () => {
-      const cellen = blok.kolommen.map((kolom) => ombreek(kolom.titel, kolom.breedte, grootte));
+      const cellen = blok.kolommen.map((kolom) => celRegels(kolom.titel, kolom.breedte));
       const aantal = Math.max(1, ...cellen.map((regels) => regels.length));
       const hoogte = aantal * lijnHoogte + (huisstijl ? 8 : 6);
       if (huisstijl) {
@@ -321,10 +377,10 @@ export function maakPdf(opties: PdfOpties): Uint8Array {
 
     for (const rij of blok.rijen) {
       const cellen = blok.kolommen.map((kolom, index) =>
-        kolom.vakje ? [] : ombreek(rij[index] ?? "", kolom.breedte, grootte),
+        kolom.vakje ? [] : celRegels(rij[index] ?? "", kolom.breedte),
       );
       const aantal = Math.max(1, ...cellen.map((regels) => regels.length));
-      const hoogte = Math.max(regelhoogte, aantal * lijnHoogte + 6);
+      const hoogte = Math.max(regelhoogte, aantal * lijnHoogte + (aantal > 1 ? 9 : 6));
       if (boven - hoogte < ONDERGRENS) nieuweTabelPagina();
       tekenCellen(cellen, boven, hoogte, false, true);
       if (huisstijl) {

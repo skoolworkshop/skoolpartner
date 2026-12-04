@@ -325,11 +325,12 @@ export function DagScherm({ detail, extra, tab = "overzicht" }: { detail: DagDet
                   {rondes.map((ronde) => (
                     <li key={ronde.id} className={ronde.pauze ? "bg-surface-2" : ""}>
                       <details>
-                        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-5 py-2.5 hover:bg-surface-2">
-                          <span className={ronde.pauze ? "text-muted" : "font-semibold"}>{ronde.label}</span>
+                        {/* Tijd vooraan in een vaste kolom, zodat de rondes recht onder elkaar staan. */}
+                        <summary className="grid cursor-pointer list-none grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-3 px-5 py-2.5 hover:bg-surface-2">
                           <span className="text-sm tabular-nums text-muted">
-                            {formatTime(ronde.begin)} tot {formatTime(ronde.eind)}
+                            {formatTime(ronde.begin)}–{formatTime(ronde.eind)}
                           </span>
+                          <span className={`break-words ${ronde.pauze ? "text-muted" : "font-semibold"}`}>{ronde.label}</span>
                         </summary>
                         <div className="space-y-2 px-5 pb-3">
                           <ActionForm action={bewaarRondeAction} submitLabel="Opslaan" inline>

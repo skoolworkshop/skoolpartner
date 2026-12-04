@@ -159,7 +159,9 @@ describe("de bestanden", () => {
     // De kop van elke ronde staat er helemaal, met de tijd. Geen pauze.
     expect(tekst).toContain("Workshopronde 1");
     expect(tekst).toContain("09:15 tot 10:15");
-    expect(tekst).toContain("Hiphop · Groep A (Gymzaal)");
+    // De workshop met het lokaal op een eigen regel eronder.
+    expect(tekst).toContain("Hiphop · Groep A");
+    expect(tekst).toContain("Gymzaal");
     expect(tekst).not.toContain("Pauze");
     // Wie nog niets heeft gekozen, heeft een leeg vak.
     expect(tekst).not.toContain("Nog niet ingedeeld");
@@ -172,9 +174,10 @@ describe("de bestanden", () => {
     const tekst = await leesPdf(kopie.buffer.slice(0, kopie.byteLength) as ArrayBuffer);
 
     expect(tekst).toContain("Workshopronde 1 · Ghetto Drums");
-    expect(tekst).toContain("Ruimte: Aula");
-    expect(tekst).toContain("Docent: Dathen");
-    expect(tekst).toContain("Totaal: 2 van 25 plaatsen");
+    // Label en waarde staan in twee kolommen.
+    expect(tekst).toMatch(/Ruimte:\s*Aula/);
+    expect(tekst).toMatch(/Docent:\s*Dathen/);
+    expect(tekst).toMatch(/Totaal:\s*2 van 25 plaatsen/);
     // De docent vinkt af wie er is.
     expect(tekst).toContain("Aanwezig");
     expect(tekst).not.toContain("Aantal aanwezig");

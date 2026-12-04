@@ -119,10 +119,10 @@ export function Harness() {
         workshops={workshops}
         aantalOpen={1}
         downloads={[
-          { label: "Klassenlijsten (Excel)", href: "#" },
-          { label: "Workshoplijsten (Excel)", href: "#" },
-          { label: "Klassenlijsten (PDF)", href: "#" },
-          { label: "Workshoplijsten (PDF)", href: "#" },
+          { label: "Klassenlijsten (Excel)", href: "/bestand/klassen-xlsx" },
+          { label: "Workshoplijsten (Excel)", href: "/bestand/workshops-xlsx" },
+          { label: "Klassenlijsten (PDF)", href: "/bestand/klassen-pdf" },
+          { label: "Workshoplijsten (PDF)", href: "/bestand/workshops-pdf" },
         ]}
       />
     </main>

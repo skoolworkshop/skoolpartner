@@ -10,7 +10,7 @@ import {
   getVoorgesteldeOntvanger,
 } from "@/lib/inschrijving/afronden";
 import { getInschrijfdag } from "@/lib/inschrijving/dagen";
-import { klassenLijsten } from "@/lib/inschrijving/lijsten";
+import { cellenVan, klassenLijsten } from "@/lib/inschrijving/lijsten";
 import type { KlasInhoud } from "@/components/admin/klas-popup";
 import { resolveSiteUrl } from "@/lib/site-url";
 import { DagScherm, leesTabblad } from "./dag-scherm";
@@ -48,11 +48,16 @@ export default async function InschrijfdagPage({
       const echte = lijst.rondes.map((ronde, index) => ({ ronde, index })).filter(({ ronde }) => !ronde.pauze);
       perKlas[lijst.klas] = {
         rondes: echte.map(({ ronde }) => ronde.label),
-        leerlingen: lijst.regels.map((regel) => ({
-          naam: regel.naam,
-          vrijgesteld: regel.vrijgesteld,
-          perRonde: echte.map(({ index }) => regel.perRonde[index]),
-        })),
+        tijden: echte.map(({ ronde }) => ronde.tijd),
+        leerlingen: lijst.regels.map((regel) => {
+          const cellen = cellenVan(regel);
+          return {
+            naam: regel.naam,
+            vrijgesteld: regel.vrijgesteld,
+            perRonde: echte.map(({ index }) => regel.perRonde[index]),
+            cellen: echte.map(({ index }) => cellen[index]),
+          };
+        }),
       };
     }
   }

@@ -66,22 +66,38 @@ function Cel({
   }
 
   return (
-    <div className="space-y-1">
-      {uitvoeringen.map((uitvoering) => (
-        <div key={uitvoering.id} className="text-xs">
-          {uitvoering.actief ? (
-            <>
-              <span className="font-semibold tabular-nums">
-                {uitvoering.bezet}/{uitvoering.maximum}
-              </span>
-              {uitvoering.label ? <span className="text-muted"> · {uitvoering.label}</span> : null}
-              <div className="truncate text-muted">{klasTekst(uitvoering, groepen, taal)}</div>
-            </>
-          ) : (
-            <span className="text-muted-soft">uit</span>
-          )}
-        </div>
-      ))}
+    <div className="space-y-2">
+      {uitvoeringen.map((uitvoering) => {
+        const procent = uitvoering.maximum > 0 ? Math.min(100, Math.round((uitvoering.bezet / uitvoering.maximum) * 100)) : 0;
+        const vol = uitvoering.bezet >= uitvoering.maximum;
+        return (
+          <div key={uitvoering.id} className="text-xs">
+            {uitvoering.actief ? (
+              <>
+                {/* Bezetting: getal en een kort balkje, in elke cel even breed. */}
+                <div className="flex max-w-36 items-baseline justify-between gap-2">
+                  <span className="font-semibold tabular-nums">
+                    {uitvoering.bezet}/{uitvoering.maximum}
+                    {uitvoering.label ? <span className="font-normal text-muted"> · {uitvoering.label}</span> : null}
+                  </span>
+                  {vol ? <span className="shrink-0 font-semibold text-success">vol</span> : null}
+                </div>
+                <div className="mt-1 h-1 w-full max-w-36 overflow-hidden rounded-pill bg-surface-3" aria-hidden>
+                  <div
+                    className={`h-full rounded-pill ${vol ? "bg-success" : "bg-accent"}`}
+                    style={{ width: `${procent}%` }}
+                  />
+                </div>
+                <div className="mt-1 break-words text-muted">
+                  {[uitvoering.ruimte, klasTekst(uitvoering, groepen, taal)].filter(Boolean).join(" · ")}
+                </div>
+              </>
+            ) : (
+              <span className="text-muted-soft">uit</span>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -124,15 +140,29 @@ export function RoosterBord({
           description={`${workshops.length} workshops in ${rondes.length} ${rondes.length === 1 ? "ronde" : "rondes"}`}
         />
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px] border-collapse text-sm">
+          {/* Vaste kolommen: elke ronde even breed, de workshopnaam in een eigen kolom.
+              Elke ronde krijgt minstens 10rem, zodat je op een telefoon opzij schuift
+              in plaats van dat kopjes en balkjes gaan breken. */}
+          <table
+            className="w-full table-fixed border-collapse text-sm"
+            style={{ minWidth: `${10 + rondes.length * 10}rem` }}
+          >
+            <colgroup>
+              <col className="w-40 sm:w-48 lg:w-56" />
+              {rondes.map((ronde) => (
+                <col key={ronde.id} />
+              ))}
+            </colgroup>
             <thead>
-              <tr className="border-b border-line-soft">
-                <th className="sticky left-0 bg-white px-5 py-2 text-left font-semibold">Workshop</th>
+              <tr className="border-b border-line-soft bg-surface-2 align-bottom">
+                <th className="sticky left-0 bg-surface-2 py-2 pr-3 pl-4 text-left sm:pl-5 text-xs font-semibold tracking-wide text-muted uppercase">
+                  Workshop
+                </th>
                 {rondes.map((ronde) => (
-                  <th key={ronde.id} className="px-3 py-2 text-left font-semibold">
-                    <div>{ronde.label}</div>
-                    <div className="text-xs font-normal text-muted">
-                      {formatTime(ronde.begin)} tot {formatTime(ronde.eind)}
+                  <th key={ronde.id} className="px-3 py-2 text-left">
+                    <div className="text-xs font-semibold tracking-wide text-muted uppercase">{ronde.label}</div>
+                    <div className="text-xs font-normal tabular-nums text-muted">
+                      {formatTime(ronde.begin)}–{formatTime(ronde.eind)}
                     </div>
                   </th>
                 ))}
@@ -141,13 +171,13 @@ export function RoosterBord({
             <tbody>
               {workshops.map((workshop) => (
                 <tr key={workshop.id} className="border-b border-line-soft last:border-0 align-top">
-                  <th className="sticky left-0 bg-white px-5 py-2 text-left font-semibold">
+                  <th className="sticky left-0 bg-white py-2.5 pr-3 pl-4 text-left font-semibold sm:pl-5 break-words">
                     <a href={`#workshop-${workshop.id}`} className="hover:underline">
                       {workshop.naam}
                     </a>
                   </th>
                   {rondes.map((ronde) => (
-                    <td key={ronde.id} className="px-3 py-2">
+                    <td key={ronde.id} className="px-3 py-2.5">
                       <Cel
                         uitvoeringen={workshop.uitvoeringen.filter((u) => u.rondeId === ronde.id)}
                         groepen={groepen}
@@ -230,7 +260,7 @@ export function RoosterBord({
                   <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
                     <span className="font-semibold">{ronde.label}</span>
                     <span className="text-xs text-muted">
-                      {formatTime(ronde.begin)} tot {formatTime(ronde.eind)}
+                      {formatTime(ronde.begin)}–{formatTime(ronde.eind)}
                     </span>
                   </div>
 

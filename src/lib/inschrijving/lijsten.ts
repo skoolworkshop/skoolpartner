@@ -2,6 +2,9 @@ import { toonCode } from "@/lib/inschrijving/codes";
 import { LOGO_JPEG } from "@/lib/inschrijving/logo-jpeg";
 import { maakPdf, type PdfBlok, type PdfLogo } from "@/lib/inschrijving/pdf-maken";
 import { maakXlsx, type XlsxBlad } from "@/lib/inschrijving/xlsx-maken";
+import { cellenVan, type RondeCel } from "@/lib/inschrijving/cellen";
+
+export { cellenVan, type RondeCel };
 
 /**
  * De lijsten die de school krijgt.
@@ -83,7 +86,7 @@ function volledigeNaam(uitvoering: LijstUitvoering): string {
 export interface KlasLijst {
   klas: string;
   rondes: LijstRonde[];
-  regels: { naam: string; perRonde: string[]; vrijgesteld: boolean }[];
+  regels: { naam: string; perRonde: string[]; cellen?: RondeCel[]; vrijgesteld: boolean }[];
 }
 
 export function klassenLijsten(gegevens: LijstGegevens): KlasLijst[] {
@@ -104,6 +107,12 @@ export function klassenLijsten(gegevens: LijstGegevens): KlasLijst[] {
       .map((deelnemer) => ({
         naam: deelnemer.naam,
         vrijgesteld: deelnemer.vrijgesteld,
+        cellen: rondes.map((ronde): RondeCel => {
+          if (deelnemer.vrijgesteld) return { soort: "vrijgesteld", workshop: "Vrijgesteld", ruimte: null };
+          const uitvoering = uitvoeringen.get(deelnemer.keuzes[ronde.id] ?? "");
+          if (!uitvoering) return { soort: "open", workshop: null, ruimte: null };
+          return { soort: "workshop", workshop: volledigeNaam(uitvoering), ruimte: uitvoering.ruimte };
+        }),
         perRonde: rondes.map((ronde) => {
           if (deelnemer.vrijgesteld) return "Vrijgesteld";
           const uitvoering = uitvoeringen.get(deelnemer.keuzes[ronde.id] ?? "");
@@ -270,7 +279,9 @@ export function klassenXlsx(gegevens: LijstGegevens): Uint8Array {
 
   const bladen: XlsxBlad[] = lijsten.map((lijst) => ({
     naam: lijst.klas,
-    breedtes: [30, ...lijst.rondes.map(() => 28)],
+    breedtes: [30, ...lijst.rondes.map(() => 34)],
+    kopRij: 3,
+    liggend: lijst.rondes.length > 2,
     rijen: [
       [kopregel(gegevens.dag)],
       [`Klas ${lijst.klas}`],
@@ -288,7 +299,8 @@ export function workshopsXlsx(gegevens: LijstGegevens): Uint8Array {
 
   const bladen: XlsxBlad[] = lijsten.map((lijst) => ({
     naam: `${lijst.rondeLabel} ${lijst.workshop}`,
-    breedtes: [6, 32, 16, 11],
+    breedtes: [6, 34, 18, 11],
+    kopRij: 5,
     rijen: [
       [kopregel(gegevens.dag)],
       [`${lijst.rondeLabel} · ${lijst.tijd} · ${lijst.workshop}`],
@@ -324,7 +336,13 @@ export function klassenPdf(gegevens: LijstGegevens): Uint8Array {
         { titel: "Leerling", breedte: 150 },
         ...lijst.rondes.map((ronde) => ({ titel: `${ronde.label}\n${ronde.tijd}`, breedte })),
       ],
-      rijen: lijst.regels.map(bestandsRij),
+      // De workshop met het lokaal eronder, in grijs. Wie nog niets heeft, krijgt een leeg vak.
+      rijen: lijst.regels.map((regel) => [
+        regel.naam,
+        ...cellenVan(regel).map((cel) =>
+          cel.soort === "open" ? "" : cel.ruimte ? `${cel.workshop}\n${cel.ruimte}` : (cel.workshop ?? ""),
+        ),
+      ]),
     });
   });
 
@@ -343,13 +361,16 @@ export function workshopsPdf(gegevens: LijstGegevens): Uint8Array {
   lijsten.forEach((lijst, index) => {
     if (index > 0) blokken.push({ soort: "nieuwePagina" });
     blokken.push({ soort: "kop", tekst: `${lijst.rondeLabel} · ${lijst.workshop}` });
-    blokken.push({ soort: "regel", tekst: `Tijd: ${lijst.tijd}` });
-    if (lijst.ruimte) blokken.push({ soort: "regel", tekst: `Ruimte: ${lijst.ruimte}` });
-    if (lijst.docent) blokken.push({ soort: "regel", tekst: `Docent: ${lijst.docent}` });
+    // Label en waarde in twee kolommen, zodat alle waarden recht onder elkaar staan.
     blokken.push({
-      soort: "regel",
-      tekst: `Totaal: ${lijst.deelnemers.length} van ${lijst.maximum} plaatsen`,
-      vet: true,
+      soort: "gegevens",
+      rijen: [
+        ["Tijd:", lijst.tijd],
+        ...(lijst.ruimte ? [["Ruimte:", lijst.ruimte] as [string, string]] : []),
+        ...(lijst.docent ? [["Docent:", lijst.docent] as [string, string]] : []),
+        ["Totaal:", `${lijst.deelnemers.length} van ${lijst.maximum} plaatsen`],
+      ],
+      vetLaatste: true,
     });
     blokken.push({ soort: "ruimte" });
     blokken.push({
@@ -380,7 +401,8 @@ export function codesXlsx(gegevens: LijstGegevens): Uint8Array {
 
   const bladen: XlsxBlad[] = lijsten.map((lijst) => ({
     naam: lijst.klas,
-    breedtes: [30, 16, 14],
+    breedtes: [30, 16, 16],
+    kopRij: 4,
     rijen: [
       [kopregel(gegevens.dag)],
       [`Klas ${lijst.klas} · persoonlijke inschrijfcodes`],
