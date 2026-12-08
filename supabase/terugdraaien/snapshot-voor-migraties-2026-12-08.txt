@@ -1,0 +1,40 @@
+Snapshot van productie (project Skoolpartner), 8 december 2026, vlak voor de migraties
+20261204120000_aanwezigheid.sql en 20261204130000_cjp_geen_minimum_of_maximum.sql.
+Er is geen Supabase-back-up (gratis abonnement); dit is wat er vooraf stond.
+
+Tabellen aanwezigheid: enrollment_attendance, enrollment_attendance_links en
+enrollment_attendance_log bestonden nog niet.
+
+CJP-aanvragen: 1, hoogste bedrag 100000 centen (1.000 euro).
+Controles op cjp_parking_requests:
+  cjp_requests_amount_positive      CHECK ((amount_cents > 0))
+  cjp_requests_amount_sane          CHECK ((amount_cents <= 5000000))
+  cjp_requests_email_filled         CHECK ((POSITION(('@'::text) IN (holder_email)) > 1))
+  cjp_requests_school_number_filled CHECK ((length(TRIM(BOTH FROM cjp_school_number)) >= 3))
+  cjp_requests_source_valid         CHECK ((source = ANY (ARRAY['klantportaal','beheer'])))
+  cjp_requests_status_valid         CHECK ((status = ANY (ARRAY['requested','in_review','confirmed','rejected'])))
+
+Instellingen:
+  cjp_bonus_cooldown_days                = 0       (Verouderde bonuswachttijd)
+  cjp_bonus_enabled                      = true    (Bonus bij CJP-tegoed)
+  cjp_bonus_minimum_amount_cents         = 100000  (Minimumbedrag voor de eenmalige CJP-bonus)
+  cjp_bonus_points                       = 1000    (Bonuspunten bij CJP-tegoed)
+  cjp_minimum_amount_cents               = 100000  (Minimumbedrag om CJP-tegoed te parkeren)
+  cjp_notify_email                       = ""      (E-mailadres voor CJP-aanvragen)
+  cjp_parking_enabled                    = true    (CJP-tegoed parkeren aanzetten)
+  loyalty_enabled                        = true
+  milestone_step_points                  = 500
+  minimum_booking_minutes                = 90
+  point_value_cents_per_100              = 250
+  points_expiry_enabled                  = true
+  points_name                            = "SkoolPoints"
+  points_per_workshop_hour               = 100
+  points_validity_months                 = 24
+  program_name                           = "SkoolPartner"
+  redemption_maximum_points_per_booking  = 0
+  redemption_minimum_points              = 500
+  review_bonus_points                    = 50
+  support_email                          = "boekingen@skoolworkshop.nl"
+  welcome_bonus_enabled                  = true
+
+Terugdraaien: zie de twee *_terugdraaien.sql in deze map.
