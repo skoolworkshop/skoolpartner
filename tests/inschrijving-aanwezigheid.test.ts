@@ -205,6 +205,16 @@ describe("workshopindelingen", () => {
     expect(verloopVan("2026-12-18")).toBe("2026-12-20T22:59:59.000Z");
   });
 
+  it("leest de indeling uit het adres, ook als die dubbel gecodeerd is", async () => {
+    const { sleutelUitAdres } = await import("@/lib/inschrijving/presentie");
+    const id = "7e570000-0000-4000-8000-000000000020";
+    expect(sleutelUitAdres(`${id}~groep%25202`)).toBe(`${id}~groep%202`);
+    expect(sleutelUitAdres(`${id}~groep%202`)).toBe(`${id}~groep%202`);
+    expect(sleutelUitAdres(`${id}~Groep 2`)).toBe(`${id}~groep%202`);
+    expect(sleutelUitAdres(id)).toBe(id);
+    expect(sleutelUitAdres("geen-id~x")).toBeNull();
+  });
+
   it("weet welke ronde bezig is", () => {
     const ronde = { begin: "10:15", eind: "11:15" };
     expect(faseVan(ronde, "2099-06-12", { datum: "2099-06-12", tijd: "10:30" })).toBe("bezig");

@@ -7,7 +7,7 @@ import { PresentieLijst } from "@/components/presentie/presentie-lijst";
 import { requireAdmin } from "@/lib/auth/session";
 import { formatShortDate } from "@/lib/format";
 import { presentieVoorIndeling } from "@/lib/inschrijving/aanwezigheid";
-import { nuInNederland } from "@/lib/inschrijving/presentie";
+import { nuInNederland, sleutelUitAdres } from "@/lib/inschrijving/presentie";
 import { restBeheerAction, tekenAfBeheerAction, verversBeheerAction } from "./actions";
 
 export const metadata: Metadata = { title: "Aanwezigheid corrigeren", robots: { index: false, follow: false } };
@@ -21,7 +21,8 @@ export default async function PresentieBeheerPage({
 }) {
   await requireAdmin();
   const { id, sleutel: ruw } = await params;
-  const sleutel = decodeURIComponent(ruw);
+  const sleutel = sleutelUitAdres(ruw);
+  if (!sleutel) notFound();
   const context = await presentieVoorIndeling(id, sleutel);
   if (!context) notFound();
 

@@ -91,6 +91,24 @@ export function leesIndelingSleutel(sleutel: string): { workshopId: string; labe
   }
 }
 
+/**
+ * De sleutel uit een adres, ongeacht hoe vaak hij onderweg is gecodeerd.
+ * Geeft de vaste vorm terug, of null als het geen indeling kan zijn.
+ */
+export function sleutelUitAdres(ruw: string): string | null {
+  let waarde = ruw;
+  for (let poging = 0; poging < 3 && /%[0-9a-f]{2}/i.test(waarde); poging += 1) {
+    try {
+      waarde = decodeURIComponent(waarde);
+    } catch {
+      break;
+    }
+  }
+  const [workshopId, label = ""] = waarde.split("~");
+  if (!/^[0-9a-f-]{36}$/i.test(workshopId ?? "")) return null;
+  return indelingSleutel(workshopId, labelSleutel(label));
+}
+
 export function tel(deelnemers: { status: Aanwezigheid | null }[]): Telling {
   const aanwezig = deelnemers.filter((deelnemer) => deelnemer.status === "aanwezig").length;
   const afwezig = deelnemers.filter((deelnemer) => deelnemer.status === "afwezig").length;
