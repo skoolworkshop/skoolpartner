@@ -330,6 +330,10 @@ export function maakPdf(opties: PdfOpties): Uint8Array {
       }
     };
     const MARKERING_RUIMTE = 12;
+    // Welke kolommen ergens een vinkje of kruisje hebben (niet de vakjes).
+    const kolomMetMerk = blok.kolommen.map(
+      (kolom, index) => !kolom.vakje && (blok.markeringen ?? []).some((rij) => Boolean(rij?.[index])),
+    );
 
     /*
       Zet de cellen van een rij neer. Past alles op één regel, dan staat de
@@ -361,10 +365,11 @@ export function maakPdf(opties: PdfOpties): Uint8Array {
             ? top - 4 - grootte * 0.82
             : middenY + ((regels.length - 1) * lijnHoogte) / 2 - midden;
           const merk = markering[index];
-          // Met een vinkje of kruisje schuift de tekst een stukje op, zodat
-          // de workshops in de kolom nog steeds recht onder elkaar staan.
+          // Staat er ergens in deze kolom een vinkje of kruisje, dan schuift
+          // alle tekst in de kolom een stukje op. Zo blijven de workshops met
+          // en zonder teken recht onder elkaar staan.
           if (merk) teken(merk, x, eerste - 1.5, 9);
-          const tekstX = merk ? x + MARKERING_RUIMTE : x;
+          const tekstX = kolomMetMerk[index] ? x + MARKERING_RUIMTE : x;
           regels.forEach((regel, nummer) => tekstOp(regel, tekstX, eerste - nummer * lijnHoogte, vet));
         }
         x += kolom.breedte;
@@ -418,7 +423,7 @@ export function maakPdf(opties: PdfOpties): Uint8Array {
       const cellen = blok.kolommen.map((kolom, index) =>
         kolom.vakje
           ? []
-          : celRegels(rij[index] ?? "", kolom.breedte - (markering[index] ? MARKERING_RUIMTE : 0)),
+          : celRegels(rij[index] ?? "", kolom.breedte - (kolomMetMerk[index] ? MARKERING_RUIMTE : 0)),
       );
       const aantal = Math.max(1, ...cellen.map((regels) => regels.length));
       const hoogte = Math.max(regelhoogte, aantal * lijnHoogte + (aantal > 1 ? 9 : 6));

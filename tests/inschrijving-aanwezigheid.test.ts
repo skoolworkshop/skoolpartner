@@ -355,6 +355,10 @@ describe("presentielinks", () => {
   it("werkt niet meer na intrekken, en een nieuwe link wel", async () => {
     expect(await trekLinkIn({ dagId, sleutel: G1(), doorId: BEHEERDER })).toBe(true);
     expect(await presentieVoorToken(tokenG1)).toBeNull();
+    // Een ingetrokken link komt niet vanzelf terug bij het openen van het overzicht.
+    const gegevens = await getLijstGegevens(dagId);
+    const zonder = await linksVoorDag({ dagId, datum: "2099-06-12", indelingen: presentieIndelingen(gegevens!), doorId: null });
+    expect(zonder[G1()]).toBeUndefined();
     const nieuw = await vernieuwLink({ dagId, datum: "2099-06-12", sleutel: G1(), doorId: BEHEERDER });
     const nieuwToken = nieuw!.pad!.split("/").pop()!;
     expect(nieuwToken).not.toBe(tokenG1);

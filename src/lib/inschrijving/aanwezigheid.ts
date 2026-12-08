@@ -116,9 +116,10 @@ async function maakLink(params: {
 }
 
 /**
- * De werkende presentielinks van een dag, per indeling. Ontbreekt er een en
- * is de activiteit nog niet lang genoeg voorbij, dan wordt hij gemaakt: zo
- * hoeft niemand eerst op een knop te drukken. Er wordt niets verstuurd.
+ * De werkende presentielinks van een dag, per indeling. Heeft een indeling
+ * nog nooit een link gehad en is de activiteit nog niet voorbij, dan wordt
+ * hij gemaakt: zo hoeft niemand eerst op een knop te drukken. Een
+ * ingetrokken link komt niet vanzelf terug. Er wordt niets verstuurd.
  */
 export async function linksVoorDag(params: {
   dagId: string;
@@ -133,20 +134,23 @@ export async function linksVoorDag(params: {
   const { data, error } = await supabase
     .from("enrollment_attendance_links")
     .select("id, workshop_id, label_key, token_secret, expires_at, last_seen_at, revoked_at")
-    .eq("event_id", params.dagId)
-    .is("revoked_at", null);
+    .eq("event_id", params.dagId);
   // Nog geen tabel op deze omgeving: dan geen links, verder werkt alles.
   if (error) return resultaat;
 
   const nu = new Date().toISOString();
+  const rijen = (data ?? []) as LinkRij[];
   const bestaand = new Map(
-    ((data ?? []) as LinkRij[]).map((rij) => [indelingSleutel(rij.workshop_id, rij.label_key), rij]),
+    rijen.filter((rij) => !rij.revoked_at).map((rij) => [indelingSleutel(rij.workshop_id, rij.label_key), rij]),
   );
+  // Is er ooit een link geweest en is die ingetrokken, dan komt er niet
+  // vanzelf een nieuwe: dat doet de organisator of beheerder zelf.
+  const ooit = new Set(rijen.map((rij) => indelingSleutel(rij.workshop_id, rij.label_key)));
   const nogGeldig = verloopVan(params.datum) > nu;
 
   for (const indeling of params.indelingen) {
     let rij = bestaand.get(indeling.sleutel) ?? null;
-    if (!rij && nogGeldig) {
+    if (!rij && nogGeldig && !ooit.has(indeling.sleutel)) {
       rij = await maakLink({
         dagId: params.dagId,
         workshopId: indeling.workshopId,

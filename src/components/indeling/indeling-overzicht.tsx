@@ -159,7 +159,7 @@ function KlasRegel({ klas }: { klas: KlasLijst }) {
             <tr className="border-b border-line-soft bg-surface-2 text-left align-bottom">
               <th className="py-2 pr-3 pl-6 text-xs font-semibold tracking-wide text-muted uppercase">Naam</th>
               {kolommen.map(({ ronde }) => (
-                <th key={ronde.id} className="px-3 py-2">
+                <th key={ronde.id} className={afgetekend ? "py-2 pr-3 pl-[34px]" : "px-3 py-2"}>
                   <span className="block text-xs font-semibold tracking-wide text-muted uppercase">{ronde.label}</span>
                   <span className="block text-xs font-normal tabular-nums text-muted">{tijdKort(ronde.tijd)}</span>
                 </th>
