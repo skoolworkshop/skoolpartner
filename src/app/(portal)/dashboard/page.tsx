@@ -416,7 +416,7 @@ function CjpTegoedKaart({ bedragCents, puntenNaam }: { bedragCents: number; punt
         </p>
         <p className="text-sm text-muted">Eurotegoed bij Skool Workshop, los van uw {puntenNaam}.</p>
       </div>
-      <span className="inline-flex items-center gap-1 font-semibold">
+      <span className="inline-flex w-full items-center justify-end gap-1 font-semibold sm:w-auto">
         Bekijk tegoed
         <ArrowRight
           aria-hidden
