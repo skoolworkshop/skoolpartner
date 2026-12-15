@@ -36,9 +36,8 @@ export function BookingThankYou({ organizationName }: { organizationName: string
         <p className="eyebrow mt-7">Aanvraag ontvangen</p>
         <h1 className="mt-2 text-[34px] sm:text-[42px]">Bedankt voor je aanvraag!</h1>
         <p className="mx-auto mt-4 max-w-xl text-[16px] leading-relaxed text-muted sm:text-[18px]">
-          De workshopaanvraag van <strong className="text-ink">{organizationName}</strong> is goed
-          bij ons binnengekomen. Skool Workshop neemt contact met je op over de mogelijkheden en
-          vervolgstappen.
+          De aanvraag van <strong className="text-ink">{organizationName}</strong> is binnen. We nemen
+          contact met je op om alles door te spreken.
         </p>
 
         <div className="mt-7 flex flex-wrap justify-center gap-3">

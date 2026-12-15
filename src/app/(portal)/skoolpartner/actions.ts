@@ -29,7 +29,7 @@ export async function requestRedemption(
 ): Promise<RedemptionState> {
   const session = await requireMember();
   if (session.customerPreview) {
-    return { status: "error", message: "Punten verwerkt u vanuit het beheerportaal en niet namens de klant." };
+    return { status: "error", message: "Punten verwerk je vanuit het beheerportaal en niet namens de klant." };
   }
   const points = Number.parseInt(String(formData.get("points") ?? ""), 10);
   const bookingId = String(formData.get("booking_id") ?? "").trim() || null;
@@ -113,7 +113,7 @@ export async function requestRedemption(
   return {
     status: "ok",
     message:
-      "Je verzoek is ontvangen. De punten zijn gereserveerd; wij verwerken het voordeel bij je volgende boeking.",
+      "Je verzoek is binnen. We houden de punten voor je apart en verrekenen het voordeel op de factuur van deze workshop.",
   };
 }
 
@@ -123,7 +123,7 @@ export async function cancelRedemption(
 ): Promise<RedemptionState> {
   const session = await requireMember();
   if (session.customerPreview) {
-    return { status: "error", message: "Punten verwerkt u vanuit het beheerportaal en niet namens de klant." };
+    return { status: "error", message: "Punten verwerk je vanuit het beheerportaal en niet namens de klant." };
   }
   const id = String(formData.get("request_id") ?? "");
   if (!id) return { status: "error", message: "Onbekend verzoek." };

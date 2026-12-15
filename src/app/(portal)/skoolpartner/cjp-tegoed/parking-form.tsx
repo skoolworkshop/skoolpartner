@@ -57,8 +57,7 @@ export function ParkingForm({ prefill, supportEmail }: ParkingFormProps) {
           {state.message}
         </Alert>
         <p className="text-[15px] leading-relaxed text-muted">
-          Zolang wij de aanvraag nog niet hebben bevestigd, staat er nog geen tegoed op je account.
-          Zodra dat wel zo is, zie je het op deze pagina terug. Vragen? Mail ons op {supportEmail}.
+          Na onze bevestiging zie je het tegoed hier staan. Vragen? Mail ons op {supportEmail}.
         </p>
       </div>
     );
@@ -196,9 +195,8 @@ export function ParkingForm({ prefill, supportEmail }: ParkingFormProps) {
       </div>
 
       <p className="text-sm text-muted">
-        Wij hebben alvast ingevuld wat wij van je weten. Klopt er iets niet, of gaat iemand anders
-        over het budget? Pas het gerust aan. Wij bewaren deze gegevens zoals je ze nu invult, zodat
-        bij deze aanvraag altijd zichtbaar blijft wie de budgethouder was.
+        We hebben alvast ingevuld wat we weten. Klopt er iets niet of gaat iemand anders over het
+        budget? Pas het gerust aan.
       </p>
 
       <Button

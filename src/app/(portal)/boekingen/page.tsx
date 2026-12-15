@@ -131,7 +131,7 @@ export default async function BookingsPage() {
             <EmptyState
               icon={CalendarDays}
               title="Geen aankomende workshops"
-              description="Zodra een nieuwe boeking definitief is bevestigd, verschijnt die hier automatisch."
+              description="Zodra een boeking definitief is, staat hij hier."
               action={
                 <ButtonLink href="/nieuwe-boeking">
                   {settings.new_booking_cta_label}
@@ -162,7 +162,7 @@ export default async function BookingsPage() {
             <EmptyState
               icon={CalendarDays}
               title="Nog geen eerdere boekingen"
-              description="SkoolPartner toont boekingen vanaf de start van het portaal. Oudere workshops staan hier niet automatisch bij."
+              description="Workshops van vóór de start van SkoolPartner staan hier niet bij."
             />
           )}
               </Card>

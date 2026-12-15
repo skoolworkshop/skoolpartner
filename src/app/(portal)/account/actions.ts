@@ -398,7 +398,7 @@ export async function leaveOrganization(
   formData: FormData
 ): Promise<AccountState> {
   const session = await requireMember();
-  if (session.customerPreview) return { status: "error", message: "Lidmaatschappen beheert u vanuit het beheerportaal." };
+  if (session.customerPreview) return { status: "error", message: "Lidmaatschappen beheer je vanuit het beheerportaal." };
   const organizationId = String(formData.get("organization_id") ?? "");
 
   if (!session.memberships.some((m) => m.organization.id === organizationId)) {
@@ -439,7 +439,7 @@ export async function leaveOrganization(
  */
 export async function deactivateAccount(): Promise<AccountState> {
   const session = await requireMember();
-  if (session.customerPreview) return { status: "error", message: "Accounts verwijdert of blokkeert u vanuit het beheerportaal." };
+  if (session.customerPreview) return { status: "error", message: "Accounts verwijder of blokkeer je vanuit het beheerportaal." };
   const supabase = createServiceSupabase();
 
   await supabase

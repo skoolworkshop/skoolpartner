@@ -45,7 +45,7 @@ export default async function AdminRedemptionsPage() {
           <>
         Bij een openstaand verzoek zijn de punten gereserveerd, maar nog niet afgeschreven. Zet het
         verzoek op verwerkt zodra de korting daadwerkelijk op de factuur staat, en vul dan het
-        factuurnummer in. Wijst u af, dan komen de punten automatisch weer vrij.
+        factuurnummer in. Wijs je af, dan komen de punten automatisch weer vrij.
           </>
         }
       />

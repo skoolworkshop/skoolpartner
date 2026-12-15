@@ -210,7 +210,7 @@ export async function setUserBlockedAction(
 
   const userId = String(formData.get("user_id") ?? "");
   if (userId === session.userId) {
-    return { status: "error", message: "U kunt uw eigen account niet blokkeren." };
+    return { status: "error", message: "Je kunt je eigen account niet blokkeren." };
   }
   const blocked = String(formData.get("blocked") ?? "") === "1";
   const reason = String(formData.get("reason") ?? "").trim() || null;
@@ -1071,7 +1071,7 @@ export async function decideRedemptionAction(
         ? `Verwerkt en vastgelegd op factuur ${invoiceNumber}.`
         : decision === "rejected"
           ? "Afgewezen. De gereserveerde punten zijn weer beschikbaar."
-          : "Goedgekeurd. De punten blijven gereserveerd tot u het voordeel verwerkt.",
+          : "Goedgekeurd. De punten blijven gereserveerd tot je het voordeel verwerkt.",
   };
 }
 
@@ -1451,7 +1451,7 @@ export async function setUserRoleAction(
   if (userId === session.userId) {
     return {
       status: "error",
-      message: "U kunt uw eigen beheerdersrechten niet wijzigen. Vraag een andere beheerder.",
+      message: "Je kunt je eigen beheerdersrechten niet wijzigen. Vraag een andere beheerder.",
     };
   }
 
@@ -1666,7 +1666,7 @@ export async function setCjpParkingStatusAction(
   if (status === "rejected" && !note) {
     return {
       status: "error",
-      message: "Vul kort in waarom u afwijst. Dat staat later ook bij de aanvraag van de klant.",
+      message: "Vul kort in waarom je afwijst. Dat ziet de klant ook bij de aanvraag.",
     };
   }
 

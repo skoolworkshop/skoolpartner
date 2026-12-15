@@ -8,7 +8,7 @@ import { createServiceSupabase } from "@/lib/supabase/server";
 
 /**
  * Stopt met meekijken en gaat terug naar de organisatie van die klant, daar
- * waar u op "Ga naar klantportaal" klikte.
+ * waar je op "Ga naar klantportaal" klikte.
  */
 export async function stopCustomerPreview() {
   await requireAdmin();

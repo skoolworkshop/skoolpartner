@@ -92,8 +92,8 @@ export default async function CjpTegoedPage({
                   meteen, zodat niemand het bedrag al bij het saldo optelt. */}
               {open ? (
                 <p className="text-sm text-muted">
-                  Er loopt nog een aanvraag van {formatEuroCents(open.amount_cents)}. Dat bedrag
-                  staat pas in je tegoed zodra wij de aanvraag hebben bevestigd.
+                  Er loopt nog een aanvraag van {formatEuroCents(open.amount_cents)}. Na onze
+                  bevestiging staat het bedrag in je tegoed.
                 </p>
               ) : null}
 
@@ -106,9 +106,7 @@ export default async function CjpTegoedPage({
               ) : null}
 
               <p className="max-w-2xl text-[15px] leading-relaxed text-muted">
-                CJP-tegoed is een bedrag in euro&apos;s en staat volledig los van je{" "}
-                {settings.points_name}. Parkeren levert geen {settings.points_name} op. Je geeft bij een
-                boeking aan dat je het tegoed wilt gebruiken, dan verrekenen wij het op de factuur.
+                Wil je het tegoed gebruiken? Zeg het bij je boeking, dan halen wij het van de factuur af.
               </p>
             </CardBody>
           </Card>
@@ -117,10 +115,7 @@ export default async function CjpTegoedPage({
         {/* Historie: elke regel uit het grootboek, met het saldo daarna. */}
         {mutaties.length > 0 ? (
           <Card id="historie" className="scroll-mt-24 lg:col-span-2">
-            <CardHeader
-              title="Historie"
-              description="Elke bijschrijving en afboeking, met het saldo daarna."
-            />
+            <CardHeader title="Historie" />
             {/*
               Bewust een lijst en geen tabel. Op een telefoon zou een tabel met
               vier kolommen zijwaarts moeten schuiven, en dan valt juist het
@@ -171,10 +166,7 @@ export default async function CjpTegoedPage({
         {/* Aanvragen: zichtbaar met hun status. Pas na bevestiging is het tegoed. */}
         {aanvragen.length > 0 ? (
           <Card className="lg:col-span-2">
-            <CardHeader
-              title="Je aanvragen"
-              description="Een aanvraag wordt pas tegoed als wij hem hebben bevestigd."
-            />
+            <CardHeader title="Je aanvragen" />
             <ul className="divide-y divide-line-soft">
               {aanvragen.map((aanvraag) => {
                 const loopt = aanvraag.status === "requested" || aanvraag.status === "in_review";
@@ -191,14 +183,12 @@ export default async function CjpTegoedPage({
                       </p>
                       {loopt ? (
                         <p className="text-sm font-medium text-ink">
-                          Nog niet beschikbaar als tegoed. Zodra wij de aanvraag bevestigen, staat het
-                          bedrag in je tegoed.
+                          Wacht op onze bevestiging.
                         </p>
                       ) : null}
                       {aanvraag.status === "confirmed" && aanvraag.decided_at ? (
                         <p className="text-sm text-muted">
-                          Bevestigd op {formatShortDate(aanvraag.decided_at)}. Het bedrag staat op je
-                          tegoed.
+                          Bevestigd op {formatShortDate(aanvraag.decided_at)} en bijgeschreven op je tegoed.
                         </p>
                       ) : null}
                       {aanvraag.status === "rejected" ? (
@@ -222,22 +212,21 @@ export default async function CjpTegoedPage({
             title="CJP-budget parkeren"
             description={
               settings.cjp_parking_enabled
-                ? `Vul hieronder in welk bedrag je wilt parkeren. Er geldt geen minimum- of maximumbedrag en parkeren levert geen ${settings.points_name} op. Je ziet alles nog een keer op een rij voordat je verstuurt. Geen tijd om het zelf te regelen? Mail ons op ${settings.support_email}, dan verwerken wij de aanvraag namens je school.`
+                ? `Liever dat wij het regelen? Mail ons op ${settings.support_email}.`
                 : undefined
             }
           />
           <CardBody>
             {!settings.cjp_parking_enabled ? (
               <Alert tone="info" title="Tijdelijk niet beschikbaar">
-                CJP-tegoed parkeren staat op dit moment uit. Wil je toch budget parkeren? Mail ons
-                op {settings.support_email}.
+                Parkeren via het portaal staat even uit. Mail ons op {settings.support_email}, dan
+                regelen we het samen.
               </Alert>
             ) : open ? (
               <Alert tone="info" title="Je hebt al een aanvraag lopen">
                 Er staat een aanvraag van {formatEuroCents(open.amount_cents)} open, ingediend op{" "}
-                {formatShortDate(open.created_at)}. Zodra wij die hebben verwerkt, kun je zo nodig
-                een nieuwe indienen. Moet er iets aan deze aanvraag veranderen? Mail ons even op{" "}
-                {settings.support_email}.
+                {formatShortDate(open.created_at)}. Is die verwerkt, dan kun je een nieuwe doen. Moet er
+                iets aan veranderen? Mail ons op {settings.support_email}.
               </Alert>
             ) : (
               <ParkingForm

@@ -74,9 +74,8 @@ export function RedeemForm({
   if (bookings.length === 0) {
     return (
       <Alert tone="info" title="Nog geen bevestigde workshop om het voordeel op te gebruiken">
-        Je kunt {pointsName} gebruiken op een workshop waarvan de datum al definitief is bevestigd en
-        die nog moet komen. Zodra je zo&apos;n boeking hebt, kun je hier je punten inwisselen. Je
-        hebt nu {formatPoints(availablePoints)} punten, goed voor{" "}
+        Je zet {pointsName} in op een bevestigde workshop die nog moet komen. Zodra je die hebt, kun
+        je hier inwisselen. Je hebt nu {formatPoints(availablePoints)} punten, goed voor{" "}
         {formatEuroCents(pointsToCents(availablePoints, pointValueCentsPer100))} voordeel.
       </Alert>
     );
@@ -112,8 +111,8 @@ export function RedeemForm({
           </dl>
 
           <p className="mt-4 text-sm text-muted">
-            Wij reserveren deze punten meteen, zodat ze niet dubbel gebruikt kunnen worden. Zij
-            worden pas definitief afgeschreven zodra wij het voordeel op je factuur hebben verwerkt.
+            We houden deze punten meteen voor je apart. Ze gaan er pas echt af als het voordeel op je
+            factuur staat.
           </p>
         </div>
 
@@ -167,7 +166,7 @@ export function RedeemForm({
           label="Voor welke workshop?"
           htmlFor="booking_id"
           required
-          hint="Alleen workshops waarvan de datum definitief is bevestigd en die nog moeten komen."
+          hint="Alleen bevestigde workshops die nog moeten komen."
         >
           <Select
             id="booking_id"

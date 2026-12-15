@@ -43,7 +43,7 @@ export default async function InschrijvingenPage() {
         backLabel="Terug naar dashboard"
         eyebrow="Cultuurdag"
         title="Inschrijvingen"
-        description="Wie zich heeft ingeschreven en wat ze gekozen hebben. Dit overzicht is altijd actueel."
+        description="Wie zich heeft ingeschreven en wat ze kozen, altijd actueel."
       />
 
       <ul className="space-y-3">

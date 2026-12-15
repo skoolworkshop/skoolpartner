@@ -75,7 +75,7 @@ export default async function AdminSettingsPage() {
         <Card>
           <CardHeader
             title="Beheerders"
-            description="Wie toegang heeft tot het beheer. Een klant maakt u beheerder via Account beheren bij zijn organisatie."
+            description="Wie toegang heeft tot het beheer. Een klant maak je beheerder via Account beheren bij zijn organisatie."
           />
           <ul className="divide-y divide-line-soft">
             {beheerders.map((profiel) => (

@@ -117,8 +117,8 @@ export function RegistrationForm({
       <div>
         <h1 className="text-[28px]">Maak je registratie compleet</h1>
         <p className="mt-2 text-[15px] text-muted">
-          Je e-mailadres is bevestigd. Nog één keer je gegevens, dan is je SkoolPartner-account
-          klaar. Vanaf dat moment sparen nieuwe workshopboekingen SkoolPoints.
+          Je e-mailadres is bevestigd. Nog even je gegevens, dan is je account klaar en spaar je
+          SkoolPoints op elke nieuwe boeking.
         </p>
       </div>
 
@@ -134,9 +134,7 @@ export function RegistrationForm({
         {suggestions.length > 0 ? (
           <>
             <p className="text-sm text-muted">
-              Op basis van je e-mailadres denken wij dat je hierbij hoort. Dit is een suggestie; wij
-              geven direct toegang als je geverifieerde schooladres klopt. Alleen een onbekend
-              adres controleren wij eerst.
+              Op basis van je e-mailadres denken we dat je hierbij hoort.
             </p>
             <ul className="space-y-2">
               {suggestions.map((org) => (
@@ -179,8 +177,7 @@ export function RegistrationForm({
         {gekozen ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-accent/35 bg-accent-soft/25 px-4 py-3">
             <p className="text-sm">
-              Je meldt je aan bij <strong>{gekozen.name}</strong>. Met een herkend schooladres ga
-              je na afronden direct naar het klantportaal.
+              Je meldt je aan bij <strong>{gekozen.name}</strong>.
             </p>
             <button
               type="button"
@@ -408,8 +405,7 @@ export function RegistrationForm({
 
           {cjp === "onbekend" ? (
             <p className="text-sm text-muted">
-              Geen probleem. Je kunt het nummer later toevoegen bij Account, en het is nergens voor
-              nodig om SkoolPartner te gebruiken.
+              Geen probleem, je kunt het later toevoegen bij Account.
             </p>
           ) : null}
         </fieldset>
@@ -417,9 +413,8 @@ export function RegistrationForm({
         <Submit>Registratie afronden</Submit>
 
         <p className="text-sm text-muted">
-          Na een complete registratie ga je direct naar het klantportaal. Alleen wanneer een
-          e-mailadres niet bij een bestaande organisatie kan worden geverifieerd, controleren wij
-          de koppeling eerst om klantgegevens te beschermen.
+          Daarna ga je meteen naar je portaal. Herkennen we je e-mailadres niet, dan checken we
+          eerst even de koppeling.
         </p>
       </form>
     </div>

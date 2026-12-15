@@ -61,7 +61,7 @@ export function ProfileForm({
         label="Telefoonnummer"
         htmlFor="phone"
         required
-        hint="Zodat wij je op de dag van de workshop kunnen bereiken. Een nummer uit het buitenland? Zet de landcode ervoor, bijvoorbeeld +32."
+        hint="Zodat we je op de workshopdag kunnen bereiken. Buitenlands nummer? Zet de landcode ervoor, bijvoorbeeld +32."
       >
         <Input
           id="phone"

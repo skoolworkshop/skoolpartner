@@ -146,7 +146,7 @@ describe("CJP-pagina van de klant", () => {
     mocks.aanvragen = [aanvraag("in_review", 75000)];
     const t = tekst(await render());
     expect(t).toContain("In behandeling");
-    expect(t).toContain("Nog niet beschikbaar als tegoed");
+    expect(t).toContain("Wacht op onze bevestiging.");
     expect(t).not.toContain("Totaal geparkeerd");
     expect(t).toContain("Je hebt al een aanvraag lopen");
   });
@@ -164,7 +164,7 @@ describe("CJP-pagina van de klant", () => {
     expect(t).toContain("Bevestigd");
     expect(t).toContain("Afgewezen");
     expect(t).toContain("Er loopt nog een aanvraag van € 250,00");
-    expect(t).toContain("Het bedrag staat op je tegoed");
+    expect(t).toContain("en bijgeschreven op je tegoed");
     expect(t).toContain("Geen CJP-nummer gevonden.");
   });
 
@@ -199,12 +199,11 @@ describe("CJP-pagina van de klant", () => {
     expect(plek("Historie")).toBeLessThan(t.lastIndexOf("CJP-budget parkeren"));
   });
 
-  it("noemt het bedrag in euro's en los van SkoolPoints", async () => {
+  it("legt kort uit hoe je het tegoed gebruikt", async () => {
     mocks.saldo = { available_cents: 100, added_cents: 100, spent_cents: 0, last_movement_at: null };
     mocks.mutaties = [regel("1", "parking", 100, "2026-12-12")];
     const t = tekst(await render());
-    expect(t).toContain("bedrag in euro's");
-    expect(t).toContain("los van je SkoolPoints");
+    expect(t).toContain("Zeg het bij je boeking, dan halen wij het van de factuur af.");
   });
 
   it("toont geen springknop als parkeren uit staat", async () => {
@@ -226,16 +225,15 @@ describe("CJP-pagina van de klant", () => {
     expect(leeg).not.toMatch(/vervalt|looptijd|totdat (u|je) het gebruikt/i);
   });
 
-  it("noemt overal dezelfde voorwaarden: geen minimum of maximum, geen punten, verwerking namens de school, los van SkoolPoints", async () => {
+  it("houdt de klanttekst kort: geen interne voorwaarden, wel het aanbod om het voor de school te regelen", async () => {
     const leeg = tekst(await render());
-    expect(leeg).toContain("Er geldt geen minimum- of maximumbedrag en parkeren levert geen SkoolPoints op.");
-    expect(leeg).toContain("dan verwerken wij de aanvraag namens je school");
+    expect(leeg).toContain("Liever dat wij het regelen? Mail ons op boekingen@skoolworkshop.nl.");
+    expect(leeg).not.toMatch(/minimum|maximum|levert geen|op een rij voordat/i);
 
     mocks.saldo = { available_cents: 100, added_cents: 100, spent_cents: 0, last_movement_at: null };
     mocks.mutaties = [regel("1", "parking", 100, "2026-12-12")];
     const met = tekst(await render());
-    expect(met).toContain("staat volledig los van je SkoolPoints");
-    expect(met).toContain("Parkeren levert geen SkoolPoints op.");
+    expect(met).not.toMatch(/minimum|maximum|levert geen/i);
   });
 
   it("laadt de historie per 25 regels en biedt 'Meer laden' aan als er meer is", async () => {
@@ -296,7 +294,7 @@ describe("CJP-pagina van de klant", () => {
       ),
     );
     expect(t).toContain("De workshops of cultuurdag plannen we samen met jou in, binnen hetzelfde schooljaar.");
-    expect(t).toContain("Je verstuurt nu een aanvraag.");
+    expect(t).toContain("Er wordt nu nog niets afgeschreven.");
     expect(t).not.toMatch(/totdat|vervalt|\b(u|uw|U|Uw)\b/);
   });
 });

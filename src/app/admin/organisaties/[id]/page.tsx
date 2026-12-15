@@ -166,7 +166,7 @@ export default async function OrganizationDetailPage({
                   }`}
                 >
                   {item.label}
-                  {/* Wie wacht op goedkeuring, ziet u al aan het tabblad. */}
+                  {/* Wie wacht op goedkeuring, zie je al aan het tabblad. */}
                   {item.sleutel === "gebruikers" && wachtend > 0 ? (
                     <span className="ml-1.5 rounded-pill bg-accent px-1.5 text-xs text-ink tabular-nums">{wachtend}</span>
                   ) : null}
@@ -248,7 +248,7 @@ export default async function OrganizationDetailPage({
               ) : (
                 <p className="text-sm text-muted">
                   Deze organisatie heeft nog geen SkoolPartner-account. Dat wordt automatisch
-                  aangemaakt zodra u het eerste lidmaatschap goedkeurt.
+                  aangemaakt zodra je het eerste lidmaatschap goedkeurt.
                 </p>
               )}
 
@@ -726,7 +726,7 @@ export default async function OrganizationDetailPage({
                   <Field
                     label="Moneybird-contact"
                     htmlFor="mb-contact"
-                    hint="Vul het contact-ID in, of zoek op naam. Bij meerdere treffers krijgt u de lijst terug."
+                    hint="Vul het contact-ID in, of zoek op naam. Bij meerdere treffers krijg je de lijst terug."
                   >
                     <Input id="mb-contact" name="moneybird_contact" placeholder="De Goudse Waarden" />
                   </Field>
@@ -747,9 +747,9 @@ export default async function OrganizationDetailPage({
                 description="Onomkeerbaar. Alles van deze organisatie verdwijnt uit de database: boekingen, facturen, factuurregels, SkoolPoints, inwisselverzoeken, reviews, berichten, resultaten en inschrijfdagen met hun leerlingen, inclusief de bestanden in de opslag. De accounts van de medewerkers blijven bestaan, alleen hun lidmaatschap verdwijnt."
               />
               <CardBody className="space-y-4">
-                <Alert tone="warning" title="Denk aan uw administratieplicht">
-                  Facturen moet u zeven jaar bewaren. Zorg dat de administratie in Moneybird op orde
-                  is voordat u dit doet, want deze kopieën in SkoolPartner zijn daarna weg.
+                <Alert tone="warning" title="Denk aan je administratieplicht">
+                  Facturen moet je zeven jaar bewaren. Zorg dat de administratie in Moneybird op orde
+                  is voordat je dit doet, want deze kopieën in SkoolPartner zijn daarna weg.
                 </Alert>
 
                 <ActionForm

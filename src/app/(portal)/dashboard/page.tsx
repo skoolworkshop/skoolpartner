@@ -106,9 +106,8 @@ export default async function DashboardPage() {
           er nog niet is. Dat leggen we uit in plaats van een leeg scherm. */}
       {session.activeMembership.organization.verified_at === null ? (
         <Alert tone="info" title="Wij koppelen je gegevens nog" className="mb-5">
-          Fijn dat je er bent. Je boekingen, facturen en SkoolPoints verschijnen zodra wij{" "}
-          {organizationName} hebben gekoppeld aan je dossier. Meestal is dat binnen één werkdag
-          geregeld. Je kunt ondertussen gerust rondkijken.
+          Fijn dat je er bent! Zodra we {organizationName} hebben gekoppeld, zie je hier je
+          boekingen, facturen en SkoolPoints. Meestal is dat binnen één werkdag geregeld.
         </Alert>
       ) : null}
 
@@ -139,7 +138,7 @@ export default async function DashboardPage() {
       {/* Alleen als er echt eurotegoed staat. Bij nul maakt een extra kaart het
           dashboard drukker zonder iets te zeggen; het menu-item blijft er. */}
       {cjpTegoed.available_cents > 0 ? (
-        <CjpTegoedKaart bedragCents={cjpTegoed.available_cents} puntenNaam={settings.points_name} />
+        <CjpTegoedKaart bedragCents={cjpTegoed.available_cents} />
       ) : null}
 
       <div className="grid gap-5 lg:grid-cols-2">
@@ -397,7 +396,7 @@ function InschrijvingKaart({
  * Het CJP-tegoed als eigen, compacte kaart. Bewust los van de SkoolPoints en
  * altijd met het euroteken: dit is geld, geen punten.
  */
-function CjpTegoedKaart({ bedragCents, puntenNaam }: { bedragCents: number; puntenNaam: string }) {
+function CjpTegoedKaart({ bedragCents }: { bedragCents: number }) {
   return (
     <Link
       href="/skoolpartner/cjp-tegoed"
@@ -414,7 +413,7 @@ function CjpTegoedKaart({ bedragCents, puntenNaam }: { bedragCents: number; punt
           </span>
           <span className="text-muted">beschikbaar</span>
         </p>
-        <p className="text-sm text-muted">Eurotegoed bij Skool Workshop, los van je {puntenNaam}.</p>
+        <p className="text-sm text-muted">Te gebruiken voor workshops en cultuurdagen.</p>
       </div>
       <span className="inline-flex w-full items-center justify-end gap-1 font-semibold sm:w-auto">
         Bekijk tegoed

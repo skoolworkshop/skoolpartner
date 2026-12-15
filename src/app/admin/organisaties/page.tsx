@@ -43,7 +43,7 @@ export default async function AdminOrganizationsPage({
         <Card className="mb-5 border-accent/40">
           <CardHeader
             title={aanvragen.length === 1 ? "1 gebruiker wacht op goedkeuring" : `${aanvragen.length} gebruikers wachten op goedkeuring`}
-            description="Een gebruiker krijgt pas toegang tot de gegevens van een organisatie nadat u de koppeling heeft goedgekeurd."
+            description="Een gebruiker krijgt pas toegang tot een organisatie als jij de koppeling goedkeurt."
           />
           <ul className="divide-y divide-line-soft">
             {(aanvragen as unknown as AanvraagRij[]).map((row) => (
@@ -57,7 +57,7 @@ export default async function AdminOrganizationsPage({
         <Card className="mb-5 border-accent/40">
           <CardHeader
             title={`${unverified.length} nieuw aangemeld`}
-            description="Deze scholen hebben zich zelf aangemeld. Koppel ze aan uw dossier en zet ze daarna op gecontroleerd. Zolang dat niet is gebeurd, zien zij een lege omgeving met de melding dat u nog bezig bent."
+            description="Deze scholen hebben zich zelf aangemeld. Koppel ze aan je dossier en zet ze daarna op gecontroleerd. Tot die tijd zien ze een lege omgeving met de melding dat je ermee bezig bent."
           />
           <ul className="divide-y divide-line-soft">
             {unverified.map((organization) => (
@@ -120,7 +120,7 @@ export default async function AdminOrganizationsPage({
       <Card>
         <CardHeader
           title={`${organizations.length} organisaties`}
-          description="Hier staan de locaties die u zelf heeft toegevoegd en de scholen die zich zelf hebben aangemeld."
+          description="De locaties die je zelf hebt toegevoegd en de scholen die zich zelf hebben aangemeld."
           action={
             <form className="flex gap-2">
               <label htmlFor="q" className="sr-only">
@@ -165,7 +165,7 @@ export default async function AdminOrganizationsPage({
         <Card className="mt-5">
           <CardHeader
             title="Accounts zonder organisatie"
-            description="Bijvoorbeeld na een afgewezen aanvraag. Hier kunt u ze nog beheren of verwijderen."
+            description="Bijvoorbeeld na een afgewezen aanvraag. Hier kun je ze nog beheren of verwijderen."
           />
           <ul className="divide-y divide-line-soft">
             {zonderOrganisatie.map((profiel) => (

@@ -22,11 +22,10 @@ export function ParkingSummary({ snapshot }: { snapshot: ParkingSnapshot }) {
 
       <div className="mt-4 space-y-2 border-t border-accent/25 pt-4 text-sm text-muted">
         <p>
-          Dit bedrag blijft een tegoed in euro&apos;s bij Skool Workshop. De workshops of
-          cultuurdag plannen we samen met jou in, binnen hetzelfde schooljaar.
+          De workshops of cultuurdag plannen we samen met jou in, binnen hetzelfde schooljaar.
         </p>
         <p>
-          Je verstuurt nu een aanvraag. Er wordt nog niets afgeschreven en nog niets bijgeschreven.
+          Er wordt nu nog niets afgeschreven.
         </p>
       </div>
     </div>

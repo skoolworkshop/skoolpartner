@@ -135,7 +135,7 @@ export function LoginForm({ mode = "login", next = "/dashboard" }: { mode?: "log
           </form>
           {resendState.status === "sent" ? <p className="text-success">Er is een nieuwe code verstuurd.</p> : null}
           {resendState.status === "error" ? <p className="text-danger">{resendState.message}</p> : null}
-          <p className="border-t border-line-soft pt-4 text-xs italic">De code is tijdelijk geldig en kan maar één keer worden gebruikt. In de e-mail staat ook een beveiligde link als alternatief.</p>
+          <p className="border-t border-line-soft pt-4 text-xs italic">De code werkt één keer. Je kunt ook op de link in de mail klikken.</p>
         </div>
       </div>
     );
@@ -146,7 +146,7 @@ export function LoginForm({ mode = "login", next = "/dashboard" }: { mode?: "log
       <div>
         <p className="eyebrow mb-2 text-accent-strong">Welkom bij SkoolPartner</p>
         <h1 className="text-[30px]">{mode === "register" ? "Account aanmaken" : "Inloggen op SkoolPartner"}</h1>
-        <p className="mt-2 text-[15px] text-muted">{mode === "register" ? "Vul je naam en e-mailadres in. Daarna bevestig je je adres met een tijdelijke code en vul je de schoolgegevens aan." : "Vul je e-mailadres in. Je ontvangt een tijdelijke verificatiecode; een wachtwoord is niet nodig."}</p>
+        <p className="mt-2 text-[15px] text-muted">{mode === "register" ? "Vul je naam en e-mailadres in. Je krijgt een code om je adres te bevestigen." : "Vul je e-mailadres in, dan sturen we je een inlogcode. Een wachtwoord heb je niet nodig."}</p>
       </div>
       {state.status === "error" ? <Alert tone="danger">{state.message}</Alert> : null}
       <form action={formAction} onSubmit={prepareTabChannel} className="space-y-4">

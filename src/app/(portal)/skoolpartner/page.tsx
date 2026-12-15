@@ -134,7 +134,7 @@ export default async function SkoolPartnerPage() {
                       {formatEuroCents(creditBalance.available_cents)}
                     </p>
                     <p className="text-sm text-muted">
-                      Een bedrag in euro&apos;s, los van je {settings.points_name}.
+                      Te gebruiken voor workshops en cultuurdagen.
                     </p>
                   </div>
                   <ButtonLink href="/skoolpartner/cjp-tegoed" variant="secondary">
@@ -163,13 +163,13 @@ export default async function SkoolPartnerPage() {
         <Card>
           <CardHeader
             title={`${settings.points_name} gebruiken`}
-            description={`Geef aan hoeveel punten je wilt inzetten. Wij verwerken het voordeel op je volgende boeking via ${settings.support_email}.`}
+            description="Zet je punten in op een geplande workshop. Wij verrekenen het voordeel op de factuur."
           />
           <CardBody className="space-y-5">
             {openRedemptions.length > 0 ? (
               <Alert tone="info" title="Je hebt een lopend verzoek">
                 Er staat een verzoek van {formatPoints(openRedemptions[0].points)}{" "}
-                {settings.points_name} open. Die punten zijn zolang gereserveerd.
+                {settings.points_name} open. Die punten houden we zolang voor je vast.
               </Alert>
             ) : null}
 
@@ -219,9 +219,8 @@ export default async function SkoolPartnerPage() {
                     {request.status === "applied" ? (
                       <p className="text-sm text-muted">
                         Verwerkt op {formatShortDate(request.applied_at ?? request.updated_at)}
-                        {request.invoice_number ? ` op factuur ${request.invoice_number}` : ""}. De
-                        waarde van {formatEuroCents(request.value_cents)} staat vast op de koers van
-                        het moment van inwisselen.
+                        {request.invoice_number ? ` op factuur ${request.invoice_number}` : ""}, goed voor{" "}
+                        {formatEuroCents(request.value_cents)}.
                       </p>
                     ) : null}
                   </div>

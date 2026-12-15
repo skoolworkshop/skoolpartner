@@ -197,7 +197,7 @@ export default async function AdminCjpPage({
                             <Field
                               label="Notitie"
                               htmlFor={`bevestig-${aanvraag.id}`}
-                              hint={`Hiermee schrijft u ${formatEuroCents(aanvraag.amount_cents)} bij op het tegoed van deze organisatie.`}
+                              hint={`Hiermee schrijf je ${formatEuroCents(aanvraag.amount_cents)} bij op het tegoed van deze organisatie.`}
                               className="max-w-xl"
                             >
                               <Input

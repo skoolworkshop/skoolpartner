@@ -11,9 +11,8 @@ export default function RegisterPage() {
       <LoginForm mode="register" next="/aanmelden" />
       <div className="mt-8 space-y-3 text-sm text-muted">
         <p>
-          SkoolPartner is een programma waar je zelf voor kiest. Je spaart SkoolPoints op nieuwe
-          workshopboekingen vanaf het moment dat je registratie is afgerond. Boekingen en facturen
-          van vóór je deelname tellen niet mee.
+          Met SkoolPartner spaar je SkoolPoints op elke nieuwe workshopboeking, vanaf het moment dat
+          je je aanmeldt. Eerdere boekingen tellen niet mee.
         </p>
         <p>
           Heb je al een account?{" "}

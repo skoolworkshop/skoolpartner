@@ -303,7 +303,7 @@ export async function setParkingStatus(params: {
     return {
       ok: false,
       message:
-        "Deze aanvraag is al bevestigd en het tegoed staat er. Terugdraaien doet u met een correctie op het tegoed, zodat de historie klopt.",
+        "Deze aanvraag is al bevestigd en het tegoed staat er. Terugdraaien doe je met een correctie op het tegoed, zodat de historie klopt.",
     };
   }
 

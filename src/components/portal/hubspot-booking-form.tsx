@@ -331,8 +331,8 @@ export function HubSpotBookingForm({
 
       {status === "error" ? (
         <Alert tone="danger" title="Het aanvraagformulier kon niet worden geladen">
-          Controleer je internetverbinding of probeer het over een paar minuten opnieuw. Schakel
-          zo nodig je advertentie- of trackingblokkering tijdelijk uit voor SkoolPartner.
+          Check je internetverbinding of probeer het zo nog eens. Gebruik je een adblocker? Zet die
+          dan even uit voor SkoolPartner.
         </Alert>
       ) : null}
 

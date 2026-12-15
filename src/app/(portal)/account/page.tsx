@@ -41,9 +41,7 @@ export default async function AccountPage() {
 
       {!status.complete ? (
         <Alert tone="warning" title="Maak je account compleet" className="mb-5">
-          Wij missen nog {missingLabel(status.missing)}. Je naam en telefoonnummer vul je hieronder
-          zelf aan. Ook je inlogadres kun je veilig hieronder wijzigen; het nieuwe adres moet eerst
-          via e-mail worden bevestigd.
+          We missen nog {missingLabel(status.missing)}. Vul het hieronder aan.
         </Alert>
       ) : null}
 
@@ -79,7 +77,7 @@ export default async function AccountPage() {
           <Card>
             <CardHeader
               title="Organisatiegegevens"
-              description="De schoolgegevens zijn gedeeld. Je CJP-nummer hieronder is persoonlijk en wordt niet met collega's samengevoegd."
+              description="Deze gegevens gelden voor iedereen van je school. Je CJP-nummer is alleen van jou."
             />
             <CardBody>
               <OrganisatieGegevens

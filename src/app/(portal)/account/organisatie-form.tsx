@@ -213,7 +213,7 @@ export function OrganisatieGegevens({
           <div>
             <h3 className="font-display text-base">School- en adresgegevens</h3>
             <p className="mt-1 text-sm text-muted">
-              Deze gegevens zijn bij de registratie ingevuld en worden gedeeld met alle gebruikers van deze organisatie.
+              Deze gegevens gelden voor iedereen van je school in SkoolPartner.
             </p>
           </div>
 
@@ -342,7 +342,7 @@ export function OrganisatieGegevens({
             <Field
               label="CJP-schoolnummer"
               htmlFor="cjp_school_number"
-              hint="Leeg laten mag ook. Niet iedere school heeft een nummer, en het is nergens voor nodig om SkoolPartner te gebruiken."
+              hint="Leeg laten mag ook. Niet elke school heeft er een."
             >
               <Input
                 id="cjp_school_number"

@@ -103,7 +103,7 @@ export function GebruikerBeheer({
             </div>
           ) : (
             <p className="text-sm text-muted">
-              Dit is uw eigen beheeraccount; rol, blokkering en verwijdering zijn daarom vergrendeld.
+              Dit is je eigen beheeraccount, dus rol, blokkering en verwijderen staan op slot.
             </p>
           )}
         </div>

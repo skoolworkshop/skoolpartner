@@ -36,7 +36,7 @@ export async function deleteUserPermanently(params: {
   const supabase = createServiceSupabase();
 
   if (params.userId === params.actorId) {
-    return { ok: false, message: "U kunt uw eigen account niet verwijderen." };
+    return { ok: false, message: "Je kunt je eigen account niet verwijderen." };
   }
 
   const { data: profile } = await supabase

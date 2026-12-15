@@ -29,7 +29,7 @@ export async function submitParkingRequest(
 ): Promise<ParkingFormState> {
   const session = await requireMember();
   if (session.customerPreview) {
-    return { status: "error", message: "CJP-aanvragen verwerkt u vanuit het beheerportaal en niet namens de klant." };
+    return { status: "error", message: "CJP-aanvragen verwerk je vanuit het beheerportaal en niet namens de klant." };
   }
   const settings = await getSettings();
 
@@ -84,6 +84,6 @@ export async function submitParkingRequest(
   return {
     status: "ok",
     message:
-      "Je aanvraag is bij ons binnen. Wij nemen hem in behandeling en laten je weten zodra het tegoed klaarstaat.",
+      "Je aanvraag is binnen. We laten je weten zodra het tegoed klaarstaat.",
   };
 }

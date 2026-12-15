@@ -53,7 +53,7 @@ export default async function ResultsPage() {
         backLabel="Terug naar dashboard"
         eyebrow="Na de workshop"
         title="Resultaten"
-        description={`Het werk dat tijdens je workshops is gemaakt. Bestanden staan ${settings.results_available_days} dagen klaar, sla ze daarom meteen op een eigen plek op.`}
+        description={`Het werk uit je workshops. Bestanden staan ${settings.results_available_days} dagen klaar, dus sla ze meteen op.`}
       />
 
       {results.length === 0 ? (
