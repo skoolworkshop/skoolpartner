@@ -32,7 +32,8 @@ export async function getAdminOverview() {
       .in("status", ["requested", "approved"]),
     supabase.from("bookings").select("id", { count: "exact", head: true }).eq("needs_review", true),
     supabase.from("organizations").select("id", { count: "exact", head: true }).eq("status", "active"),
-    supabase.from("profiles").select("id", { count: "exact", head: true }),
+    // Alleen klanten: beheerders van Skool Workshop tellen niet mee als gebruiker.
+    supabase.from("profiles").select("id", { count: "exact", head: true }).eq("is_admin", false),
   ]);
 
   // Tweede ronde: de totalen die de beheerder in één oogopslag wil zien.
