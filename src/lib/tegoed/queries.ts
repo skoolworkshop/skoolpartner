@@ -1,8 +1,10 @@
 import "server-only";
 
 import { createServerSupabase, createServiceSupabase } from "@/lib/supabase/server";
+import { HISTORIE_MAX, HISTORIE_STAP } from "./weergave";
 import type {
   CjpCreditBalanceRow,
+  CjpCreditLedgerRow,
   CjpCreditTransactionRow,
   CjpParkingRequestRow,
 } from "@/lib/types/database";
@@ -68,6 +70,28 @@ export async function getCreditTransactions(organizationId: string, limit = 50) 
     .order("occurred_at", { ascending: false })
     .limit(limit);
   return (data ?? []) as unknown as CreditTransactionWithBooking[];
+}
+
+/**
+ * De nieuwste grootboekregels, met het saldo na elke regel.
+ *
+ * Het saldo per regel rekent de database uit over het hele grootboek van de
+ * locatie (de weergave cjp_credit_ledger). Daardoor klopt het ook als hier
+ * maar een deel van de regels wordt opgehaald.
+ */
+export async function getCreditLedger(organizationId: string, aantal = HISTORIE_STAP) {
+  const limiet = Math.min(Math.max(1, Math.floor(aantal) || HISTORIE_STAP), HISTORIE_MAX);
+  const supabase = await createServerSupabase();
+  const { data } = await supabase
+    .from("cjp_credit_ledger")
+    .select("*")
+    .eq("organization_id", organizationId)
+    .order("occurred_at", { ascending: false })
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(limiet + 1);
+  const rijen = (data ?? []) as CjpCreditLedgerRow[];
+  return { rijen: rijen.slice(0, limiet), meer: rijen.length > limiet };
 }
 
 /** Staat er nog een aanvraag open? Dan waarschuwen wij voor een dubbele. */

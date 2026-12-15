@@ -4,8 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /*
  * De CJP-pagina van de klant, gerenderd met en zonder tegoed. Alleen de
- * opbouw wordt getest; de saldoberekening zelf zit in de database en blijft
- * ongemoeid.
+ * opbouw wordt getest. Het saldo per regel komt uit de database (de weergave
+ * cjp_credit_ledger, getest in cjp-tegoed-grootboek.test.ts); hier rekent de
+ * nep-database het op dezelfde manier uit.
  */
 
 const mocks = vi.hoisted(() => ({
@@ -13,6 +14,10 @@ const mocks = vi.hoisted(() => ({
   mutaties: [] as unknown[],
   aanvragen: [] as unknown[],
   parkerenAan: true,
+  meer: false,
+  gevraagdAantal: 0,
+  orgNummer: null as string | null,
+  profielNummer: null as string | null,
 }));
 
 vi.mock("next/link", () => ({
@@ -22,8 +27,8 @@ vi.mock("next/link", () => ({
 vi.mock("@/lib/auth/session", () => ({
   requireMember: async () => ({
     activeOrganizationId: "org-a",
-    activeMembership: { organization: { name: "Testschool", cjp_school_number: null } },
-    profile: { first_name: "Test", last_name: "Persoon", full_name: "Test Persoon", cjp_school_number: null, phone: null },
+    activeMembership: { organization: { name: "Testschool", cjp_school_number: mocks.orgNummer } },
+    profile: { first_name: "Test", last_name: "Persoon", full_name: "Test Persoon", cjp_school_number: mocks.profielNummer, phone: null },
     email: "test@voorbeeld.test",
   }),
 }));
@@ -35,21 +40,41 @@ vi.mock("@/lib/settings", () => ({
     support_email: "boekingen@skoolworkshop.nl",
   }),
 }));
-vi.mock("@/lib/tegoed/queries", () => ({
-  getCreditBalance: async (organization_id: string) => ({ organization_id, ...mocks.saldo }),
-  getParkingRequests: async () => mocks.aanvragen,
-  getCreditTransactions: async () => mocks.mutaties,
-  heeftOpenAanvraag: (rijen: { status: string }[]) =>
-    rijen.find((r) => r.status === "requested" || r.status === "in_review") ?? null,
-}));
+vi.mock("@/lib/tegoed/queries", () => {
+  return {
+    heeftOpenAanvraag: (rijen: { status: string }[]) =>
+      rijen.find((r) => r.status === "requested" || r.status === "in_review") ?? null,
+    getCreditBalance: async (organization_id: string) => ({ organization_id, ...mocks.saldo }),
+    getParkingRequests: async () => mocks.aanvragen,
+    // Net als de database: het saldo na elke regel over het hele grootboek.
+    getCreditLedger: async (_org: string, aantal: number) => {
+      mocks.gevraagdAantal = aantal;
+      const rijen = mocks.mutaties as {
+        id: string; amount_cents: number; bookings: { workshop_name: string; scheduled_date: string | null } | null;
+      }[];
+      let lopend = 0;
+      const metSaldo = [...rijen].reverse().map((rij) => {
+        lopend += rij.amount_cents;
+        return {
+          ...rij,
+          saldo_na_cents: lopend,
+          booking_workshop_name: rij.bookings?.workshop_name ?? null,
+          booking_scheduled_date: rij.bookings?.scheduled_date ?? null,
+        };
+      }).reverse();
+      return { rijen: metSaldo.slice(0, aantal), meer: mocks.meer };
+    },
+  };
+});
 vi.mock("@/app/(portal)/skoolpartner/cjp-tegoed/parking-form", () => ({
-  ParkingForm: () => createElement("div", null, "formulier"),
+  ParkingForm: ({ prefill }: { prefill: { cjpSchoolNumber: string } }) =>
+    createElement("div", null, `formulier cjp-nummer:[${prefill.cjpSchoolNumber}]`),
 }));
 
 import CjpTegoedPage from "@/app/(portal)/skoolpartner/cjp-tegoed/page";
 
-async function render() {
-  return renderToStaticMarkup(await CjpTegoedPage());
+async function render(regels?: string) {
+  return renderToStaticMarkup(await CjpTegoedPage({ searchParams: Promise.resolve(regels ? { regels } : {}) }));
 }
 
 function tekst(html: string) {
@@ -65,6 +90,10 @@ beforeEach(() => {
   mocks.mutaties = [];
   mocks.aanvragen = [];
   mocks.parkerenAan = true;
+  mocks.meer = false;
+  mocks.gevraagdAantal = 0;
+  mocks.orgNummer = null;
+  mocks.profielNummer = null;
 });
 
 function aanvraag(status: string, bedrag: number, extra: Record<string, unknown> = {}) {
@@ -91,7 +120,7 @@ describe("CJP-pagina van de klant", () => {
     const t = tekst(html);
     expect(t).toContain("CJP-tegoed");
     expect(t).not.toContain("Nog geen CJP-tegoed");
-    expect(t).not.toContain("beschikbaar");
+    expect(t).not.toMatch(/€ ?[\d.,]+ beschikbaar/);
     expect(t).not.toContain("Totaal geparkeerd");
     expect(t).not.toContain("Historie");
     expect(t).toContain("CJP-budget parkeren");
@@ -184,5 +213,52 @@ describe("CJP-pagina van de klant", () => {
     const html = await render();
     expect(html).not.toContain('href="#cjp-budget-parkeren"');
     expect(tekst(html)).toContain("Tijdelijk niet beschikbaar");
+  });
+
+  it("zegt dat geparkeerd tegoed blijft tot het gebruikt wordt, en noemt nergens een schooljaargrens", async () => {
+    mocks.saldo = { available_cents: 100, added_cents: 100, spent_cents: 0, last_movement_at: null };
+    mocks.mutaties = [regel("1", "parking", 100, "2026-12-12")];
+    const t = tekst(await render());
+    expect(t).toContain("blijft bij Skool Workshop beschikbaar totdat u het gebruikt");
+    expect(t).not.toMatch(/binnen hetzelfde schooljaar|vervalt|looptijd/i);
+  });
+
+  it("laadt de historie per 25 regels en biedt 'Meer laden' aan als er meer is", async () => {
+    mocks.saldo = { available_cents: 3000, added_cents: 3000, spent_cents: 0, last_movement_at: null };
+    mocks.mutaties = Array.from({ length: 30 }, (_, i) => regel(String(30 - i), "parking", 100, `2026-11-${String(30 - i).padStart(2, "0")}T10:00:00Z`));
+    mocks.meer = true;
+    const html = await render();
+    expect(mocks.gevraagdAantal).toBe(25);
+    expect(tekst(html)).toContain("Meer laden");
+    expect(html).toContain('href="?regels=50#historie"');
+    // De bovenste regel heeft het actuele saldo.
+    expect(tekst(html)).toMatch(/Saldo € ?30,00/);
+
+    mocks.meer = false;
+    const meer = await render("50");
+    expect(mocks.gevraagdAantal).toBe(50);
+    expect(tekst(meer)).not.toContain("Meer laden");
+  });
+
+  it("vult het CJP-nummer van de organisatie vooraf in", async () => {
+    mocks.orgNummer = "ORG-123";
+    mocks.profielNummer = "PROF-999";
+    mocks.aanvragen = [aanvraag("confirmed", 100000, { cjp_school_number: "AANVR-555" })];
+    expect(tekst(await render())).toContain("cjp-nummer:[ORG-123]");
+  });
+
+  it("herkent zonder nummer bij de organisatie het nummer uit een aanvraag die het beheer invoerde", async () => {
+    mocks.aanvragen = [
+      aanvraag("rejected", 5000, { cjp_school_number: "FOUT-000", created_at: "2027-03-05T10:00:00Z" }),
+      aanvraag("confirmed", 100000, { cjp_school_number: "30489", source: "beheer", created_at: "2026-12-01T10:00:00Z" }),
+    ];
+    expect(tekst(await render())).toContain("cjp-nummer:[30489]");
+  });
+
+  it("valt pas daarna terug op het persoonlijke nummer, en laat anders het veld leeg", async () => {
+    mocks.profielNummer = "PROF-999";
+    expect(tekst(await render())).toContain("cjp-nummer:[PROF-999]");
+    mocks.profielNummer = null;
+    expect(tekst(await render())).toContain("cjp-nummer:[]");
   });
 });

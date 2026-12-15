@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ArrowDown, PiggyBank } from "lucide-react";
 
 import { PageHeader } from "@/components/portal/page-header";
@@ -11,11 +12,12 @@ import { formatDate, formatEuroCents, formatShortDate } from "@/lib/format";
 import { getSettings } from "@/lib/settings";
 import {
   getCreditBalance,
-  getCreditTransactions,
+  getCreditLedger,
   getParkingRequests,
   heeftOpenAanvraag,
-  type CreditTransactionWithBooking,
 } from "@/lib/tegoed/queries";
+import { HISTORIE_STAP, kiesCjpNummer, laatsteCjpNummer } from "@/lib/tegoed/weergave";
+import type { CjpCreditLedgerRow } from "@/lib/types/database";
 import { amountFieldValue } from "@/lib/tegoed/regels";
 import { ParkingForm } from "./parking-form";
 
@@ -24,17 +26,24 @@ export const metadata: Metadata = { title: "CJP-tegoed" };
 /** Het anker van het formulier, zodat de knop bovenaan ernaartoe springt. */
 const FORMULIER = "cjp-budget-parkeren";
 
-export default async function CjpTegoedPage() {
+export default async function CjpTegoedPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ regels?: string }>;
+} = {}) {
+  const params = (await searchParams) ?? {};
+  const aantalRegels = Math.max(HISTORIE_STAP, Number(params.regels) || HISTORIE_STAP);
   const session = await requireMember();
   const settings = await getSettings();
   const organizationId = session.activeOrganizationId;
   const organisatie = session.activeMembership.organization;
 
-  const [saldo, aanvragen, mutaties] = await Promise.all([
+  const [saldo, aanvragen, grootboek] = await Promise.all([
     getCreditBalance(organizationId),
     getParkingRequests(organizationId),
-    getCreditTransactions(organizationId),
+    getCreditLedger(organizationId, aantalRegels),
   ]);
+  const mutaties = grootboek.rijen;
 
   const open = heeftOpenAanvraag(aanvragen);
   // Is er ooit iets in het grootboek geboekt? Zo niet, dan gaat de pagina
@@ -50,7 +59,7 @@ export default async function CjpTegoedPage() {
       <PageHeader
         eyebrow="CJP"
         title="CJP-tegoed"
-        description="Houdt u CJP-budget over? Dan kunt u dat bij ons parkeren voor gebruik binnen hetzelfde schooljaar."
+        description="Houdt u CJP-budget over? Parkeer het bij Skool Workshop. Geparkeerd CJP-tegoed blijft beschikbaar totdat u het gebruikt."
       />
 
       <div className="grid gap-5 lg:grid-cols-2">
@@ -98,9 +107,9 @@ export default async function CjpTegoedPage() {
 
               <p className="max-w-2xl text-[15px] leading-relaxed text-muted">
                 Dit tegoed is een bedrag in euro&apos;s en staat helemaal los van uw{" "}
-                {settings.points_name}. Wij zetten het nooit om naar punten en er zit geen
-                onbeperkte looptijd op: u gebruikt het binnen hetzelfde schooljaar. U geeft bij een
-                boeking aan dat u het wilt gebruiken, dan verrekenen wij het op de factuur.
+                {settings.points_name}. Geparkeerd CJP-tegoed blijft bij Skool Workshop beschikbaar
+                totdat u het gebruikt. U geeft bij een boeking aan dat u het wilt gebruiken, dan
+                verrekenen wij het op de factuur.
               </p>
             </CardBody>
           </Card>
@@ -108,7 +117,7 @@ export default async function CjpTegoedPage() {
 
         {/* Historie: elke regel uit het grootboek, met het saldo daarna. */}
         {mutaties.length > 0 ? (
-          <Card className="lg:col-span-2">
+          <Card id="historie" className="scroll-mt-24 lg:col-span-2">
             <CardHeader
               title="Historie"
               description="Elke bijschrijving en afboeking, met het saldo daarna."
@@ -119,7 +128,7 @@ export default async function CjpTegoedPage() {
               bedrag buiten beeld. Dat is precies wat mensen willen zien.
             */}
             <ul className="divide-y divide-line-soft">
-              {metRestant(mutaties).map((rij) => {
+              {mutaties.map((rij) => {
                 const erbij = rij.amount_cents > 0;
                 return (
                   <li
@@ -139,13 +148,24 @@ export default async function CjpTegoedPage() {
                         {formatEuroCents(Math.abs(rij.amount_cents))}
                       </p>
                       <p className="text-sm text-muted tabular-nums">
-                        Saldo {formatEuroCents(rij.restant)}
+                        Saldo {formatEuroCents(rij.saldo_na_cents)}
                       </p>
                     </div>
                   </li>
                 );
               })}
             </ul>
+            {grootboek.meer ? (
+              <div className="border-t border-line-soft px-5 py-3.5">
+                <Link
+                  href={`?regels=${aantalRegels + HISTORIE_STAP}#historie`}
+                  scroll={false}
+                  className="inline-flex min-h-11 items-center text-sm font-semibold text-ink underline underline-offset-4"
+                >
+                  Meer laden
+                </Link>
+              </div>
+            ) : null}
           </Card>
         ) : null}
 
@@ -224,8 +244,11 @@ export default async function CjpTegoedPage() {
               <ParkingForm
                 prefill={{
                   schoolName: organisatie.name,
-                  cjpSchoolNumber:
-                    session.profile?.cjp_school_number ?? organisatie.cjp_school_number ?? "",
+                  cjpSchoolNumber: kiesCjpNummer({
+                    organisatie: organisatie.cjp_school_number,
+                    laatsteAanvraag: laatsteCjpNummer(aanvragen),
+                    profiel: session.profile?.cjp_school_number,
+                  }),
                   holderName: naam || (session.profile?.full_name ?? ""),
                   holderEmail: session.email,
                   holderPhone: session.profile?.phone ?? "",
@@ -242,12 +265,12 @@ export default async function CjpTegoedPage() {
 }
 
 /** Wat er gebeurde, in woorden die een school herkent. */
-function watGebeurde(rij: CreditTransactionWithBooking): string {
+function watGebeurde(rij: CjpCreditLedgerRow): string {
   switch (rij.type) {
     case "parking":
       return "CJP-budget geparkeerd";
     case "spend":
-      return rij.bookings ? "Gebruikt voor een workshop" : "Tegoed gebruikt";
+      return rij.booking_workshop_name ? "Gebruikt voor een workshop" : "Tegoed gebruikt";
     case "refund":
       return "Terugboeking";
     case "correction":
@@ -258,12 +281,12 @@ function watGebeurde(rij: CreditTransactionWithBooking): string {
 }
 
 /** De workshop, het factuurnummer en waar nodig de omschrijving. */
-function details(rij: CreditTransactionWithBooking): string[] {
+function details(rij: CjpCreditLedgerRow): string[] {
   const uit: string[] = [];
-  if (rij.bookings) {
+  if (rij.booking_workshop_name) {
     uit.push(
-      `${rij.bookings.workshop_name}${
-        rij.bookings.scheduled_date ? `, ${formatDate(rij.bookings.scheduled_date)}` : ""
+      `${rij.booking_workshop_name}${
+        rij.booking_scheduled_date ? `, ${formatDate(rij.booking_scheduled_date)}` : ""
       }`,
     );
   } else if (rij.type === "correction" || rij.type === "refund") {
@@ -271,19 +294,4 @@ function details(rij: CreditTransactionWithBooking): string[] {
   }
   if (rij.invoice_number) uit.push(`Factuur ${rij.invoice_number}`);
   return uit;
-}
-
-/**
- * Het saldo na elke regel.
- *
- * De rijen komen nieuw naar oud binnen. Wij tellen daarom van onder naar boven
- * op, en zetten het resultaat terug in dezelfde volgorde.
- */
-function metRestant<T extends { id: string; amount_cents: number }>(rijen: T[]): (T & { restant: number })[] {
-  let saldo = 0;
-  const omgekeerd = [...rijen].reverse().map((rij) => {
-    saldo += rij.amount_cents;
-    return { ...rij, restant: saldo };
-  });
-  return omgekeerd.reverse();
 }

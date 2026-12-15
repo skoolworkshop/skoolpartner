@@ -838,6 +838,26 @@ export type EnrollmentSessionOccupancyRow = {
 };
 
 /** Altijd berekend uit het grootboek, nooit uit een losse kolom. */
+/** Eén regel uit het CJP-grootboek, met het saldo na die regel over het hele grootboek. */
+export type CjpCreditLedgerRow = {
+  id: string;
+  organization_id: string;
+  amount_cents: number;
+  type: string;
+  description: string;
+  request_id: string | null;
+  booking_id: string | null;
+  invoice_number: string | null;
+  note: string | null;
+  school_year: string;
+  occurred_at: string;
+  created_at: string;
+  saldo_na_cents: number;
+  booking_workshop_name: string | null;
+  booking_scheduled_date: string | null;
+  booking_reference: string | null;
+};
+
 export type CjpCreditBalanceRow = {
   organization_id: string;
   available_cents: number;
@@ -975,6 +995,7 @@ export type Database = {
     Views: {
       loyalty_balances: ViewDef<LoyaltyBalanceRow>;
       cjp_credit_balances: ViewDef<CjpCreditBalanceRow>;
+      cjp_credit_ledger: ViewDef<CjpCreditLedgerRow>;
       enrollment_session_occupancy: ViewDef<EnrollmentSessionOccupancyRow>;
     };
     Functions: {
