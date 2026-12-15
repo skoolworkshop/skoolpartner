@@ -336,25 +336,16 @@ export function checkTerugboeking(raw: string, reden: string, nogTerugTeBoekenCe
 }
 
 /* -------------------------------------------------------------------------- */
-/* Financiële administratie (migratie 057)                                     */
+/* Interne administratie bij een CJP-aanvraag (migratie 057 en 059)            */
 /* -------------------------------------------------------------------------- */
-
-export type FinancieleStatus = "aanvraag" | "weborder_goedgekeurd" | "ontvangen";
-
-export const FINANCIELE_STATUS_LABELS: Record<FinancieleStatus, string> = {
-  aanvraag: "Aanvraag",
-  weborder_goedgekeurd: "Weborder goedgekeurd",
-  ontvangen: "Geld ontvangen",
-};
-
-export const FINANCIELE_STATUS_UITLEG: Record<FinancieleStatus, string> = {
-  aanvraag: "De school heeft het aangevraagd. Er is nog geen goedgekeurde weborder bij CJP.",
-  weborder_goedgekeurd: "De budgethouder heeft de weborder bij CJP goedgekeurd. Het geld is nog niet binnen.",
-  ontvangen: "Het geld van CJP is daadwerkelijk bij Skool Workshop binnengekomen.",
-};
+/*
+ * De CJP-weborder zelf regelt de school in de officiële omgeving van CJP; de
+ * budgethouder keurt hem daar goed. SkoolPartner maakt, keurt en betaalt
+ * niets bij CJP. Deze velden zijn alleen voor onze eigen administratie, elk
+ * los en optioneel, en hebben geen invloed op het tegoed.
+ */
 
 export interface FinancieelInput {
-  status: string;
   webordernummer: string;
   goedgekeurdOp: string;
   ontvangenOp: string;
@@ -363,7 +354,6 @@ export interface FinancieelInput {
 }
 
 export interface FinancieelWaarden {
-  financial_status: FinancieleStatus;
   weborder_number: string | null;
   holder_approved_at: string | null;
   received_at: string | null;
@@ -379,16 +369,10 @@ function geldigeDatum(waarde: string): boolean {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === waarde;
 }
 
-/**
- * Controleert de financiële gegevens van een aanvraag. Dezelfde regels staan
- * ook in de database; hier geven ze een begrijpelijke melding.
- */
+/** Controleert de interne gegevens. Alles is optioneel; alleen wat is ingevuld, moet kloppen. */
 export function validateFinancieel(
   input: FinancieelInput,
 ): { ok: true; waarden: FinancieelWaarden } | { ok: false; message: string } {
-  const status = input.status as FinancieleStatus;
-  if (!(status in FINANCIELE_STATUS_LABELS)) return { ok: false, message: "Kies een financiële status." };
-
   const weborder = input.webordernummer.trim();
   const goedgekeurd = input.goedgekeurdOp.trim();
   const ontvangen = input.ontvangenOp.trim();
@@ -400,19 +384,6 @@ export function validateFinancieel(
   }
   if (goedgekeurd && !geldigeDatum(goedgekeurd)) return { ok: false, message: "De datum van goedkeuring klopt niet." };
   if (ontvangen && !geldigeDatum(ontvangen)) return { ok: false, message: "De datum van ontvangst klopt niet." };
-
-  if (status !== "aanvraag" && (!weborder || !goedgekeurd)) {
-    return {
-      ok: false,
-      message: "Vul voor een goedgekeurde weborder het CJP-webordernummer en de datum van goedkeuring in.",
-    };
-  }
-  if (status === "ontvangen" && !ontvangen) {
-    return { ok: false, message: "Vul de datum in waarop het geld is ontvangen." };
-  }
-  if (status !== "ontvangen" && ontvangen) {
-    return { ok: false, message: "Een ontvangstdatum hoort alleen bij de status Geld ontvangen." };
-  }
   if (ontvangen && goedgekeurd && ontvangen < goedgekeurd) {
     return { ok: false, message: "De datum van ontvangst ligt voor de datum van goedkeuring." };
   }
@@ -420,7 +391,6 @@ export function validateFinancieel(
   return {
     ok: true,
     waarden: {
-      financial_status: status,
       weborder_number: weborder || null,
       holder_approved_at: goedgekeurd || null,
       received_at: ontvangen || null,

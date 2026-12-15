@@ -35,12 +35,24 @@ export interface ProcesStand extends Proces {
   oordeel: Oordeel;
 }
 
+/**
+ * Sinds wanneer de bewaking draait. Een taak die vanaf dat moment nog nooit
+ * heeft gedraaid, telt na zijn termijn als gemist. Zonder dit ijkpunt zou een
+ * taak die helemaal nooit start eeuwig op "nog niet gedraaid" blijven staan,
+ * en zou de externe controle dat niet opmerken.
+ */
+export const BEWAKING_ACTIEF_SINDS = "2026-12-15T16:00:00Z";
+
 export function beoordeelProces(
   rij: { status: string | null; laatsteUitvoering: string | null; laatsteSucces: string | null; laatsteFoutOp: string | null },
   maxUren: number,
   nu: Date,
+  actiefSinds: string = BEWAKING_ACTIEF_SINDS,
 ): Oordeel {
-  if (!rij.laatsteUitvoering) return "nooit";
+  if (!rij.laatsteUitvoering) {
+    const urenSindsStart = (nu.getTime() - new Date(actiefSinds).getTime()) / 3600_000;
+    return urenSindsStart > maxUren ? "gemist" : "nooit";
+  }
   const urenGeleden = (nu.getTime() - new Date(rij.laatsteUitvoering).getTime()) / 3600_000;
   if (urenGeleden > maxUren) return "gemist";
   if (rij.status === "running") {

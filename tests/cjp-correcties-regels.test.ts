@@ -29,27 +29,22 @@ describe("terugboeking", () => {
   });
 });
 
-describe("financiële administratie", () => {
-  const leeg = { status: "aanvraag", webordernummer: "", goedgekeurdOp: "", ontvangenOp: "", moneybirdFactuur: "", notitie: "" };
+describe("interne administratie bij een aanvraag", () => {
+  const leeg = { webordernummer: "", goedgekeurdOp: "", ontvangenOp: "", moneybirdFactuur: "", notitie: "" };
 
-  it("accepteert een aanvraag zonder verdere gegevens", () => {
-    expect(validateFinancieel(leeg)).toMatchObject({ ok: true, waarden: { financial_status: "aanvraag", weborder_number: null } });
+  it("is helemaal optioneel", () => {
+    expect(validateFinancieel(leeg)).toMatchObject({ ok: true, waarden: { weborder_number: null, received_at: null } });
   });
-  it("vraagt bij een goedgekeurde weborder om nummer en datum", () => {
-    expect(validateFinancieel({ ...leeg, status: "weborder_goedgekeurd" }).ok).toBe(false);
-    expect(validateFinancieel({ ...leeg, status: "weborder_goedgekeurd", webordernummer: "WO-1", goedgekeurdOp: "2026-12-10" }).ok).toBe(true);
+
+  it("laat elk veld los invullen", () => {
+    expect(validateFinancieel({ ...leeg, ontvangenOp: "2026-12-14" })).toMatchObject({ ok: true, waarden: { received_at: "2026-12-14" } });
+    expect(validateFinancieel({ ...leeg, webordernummer: "WO-1" })).toMatchObject({ ok: true, waarden: { weborder_number: "WO-1" } });
+    expect(validateFinancieel({ ...leeg, goedgekeurdOp: "2026-12-10" }).ok).toBe(true);
+    expect(validateFinancieel({ ...leeg, moneybirdFactuur: "2026-0101" }).ok).toBe(true);
   });
-  it("vraagt bij ontvangen geld om een ontvangstdatum, niet voor de goedkeuring", () => {
-    const basis = { ...leeg, status: "ontvangen", webordernummer: "WO-1", goedgekeurdOp: "2026-12-10" };
-    expect(validateFinancieel(basis).ok).toBe(false);
-    expect(validateFinancieel({ ...basis, ontvangenOp: "2026-12-09" }).ok).toBe(false);
-    expect(validateFinancieel({ ...basis, ontvangenOp: "2026-12-14", moneybirdFactuur: "2026-0101" })).toMatchObject({
-      ok: true,
-      waarden: { received_at: "2026-12-14", moneybird_invoice_number: "2026-0101" },
-    });
-  });
-  it("weigert een ontvangstdatum zonder status Geld ontvangen en een onmogelijke datum", () => {
-    expect(validateFinancieel({ ...leeg, ontvangenOp: "2026-12-14" }).ok).toBe(false);
-    expect(validateFinancieel({ ...leeg, status: "weborder_goedgekeurd", webordernummer: "WO-1", goedgekeurdOp: "2026-02-30" }).ok).toBe(false);
+
+  it("weigert alleen wat niet kan: een onmogelijke datum of ontvangst voor goedkeuring", () => {
+    expect(validateFinancieel({ ...leeg, goedgekeurdOp: "2026-02-30" }).ok).toBe(false);
+    expect(validateFinancieel({ ...leeg, goedgekeurdOp: "2026-12-10", ontvangenOp: "2026-12-09" }).ok).toBe(false);
   });
 });

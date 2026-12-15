@@ -46,6 +46,16 @@ vi.mock("@/lib/integrations/gmail/client", () => ({
   },
 }));
 vi.mock("@/lib/mail/huisstijl", () => ({ huisstijlBericht: async () => "" }));
+// De bewaking telt vanaf een vaste startdatum. In deze test start ze "nu",
+// zodat taken zonder uitvoering op elke testdatum als "nog niet gedraaid" gelden.
+vi.mock("@/lib/processen/regels", async (importOriginal) => {
+  const echt = await importOriginal<typeof import("@/lib/processen/regels")>();
+  return {
+    ...echt,
+    beoordeelProces: (...args: Parameters<typeof echt.beoordeelProces>) =>
+      echt.beoordeelProces(args[0], args[1], args[2], args[3] ?? new Date().toISOString()),
+  };
+});
 
 import { draaiProces, meldProblemen, standVanProcessen } from "@/lib/processen/bewaking";
 
@@ -92,6 +102,12 @@ describe("beoordeling van een taak", () => {
     expect(beoordeelProces({ status: "error", laatsteUitvoering: geleden(5), laatsteSucces: null, laatsteFoutOp: geleden(5) }, 26, nu)).toBe("mislukt");
     expect(beoordeelProces({ status: "ok", laatsteUitvoering: geleden(27), laatsteSucces: geleden(27), laatsteFoutOp: null }, 26, nu)).toBe("gemist");
     expect(beoordeelProces({ status: "running", laatsteUitvoering: geleden(0.2), laatsteSucces: null, laatsteFoutOp: null }, 26, nu)).toBe("bezig");
+  });
+
+  it("ziet een taak die sinds de start van de bewaking nooit heeft gedraaid na 26 uur als gemist", () => {
+    const leeg = { status: null, laatsteUitvoering: null, laatsteSucces: null, laatsteFoutOp: null };
+    expect(beoordeelProces(leeg, 26, nu, geleden(10))).toBe("nooit");
+    expect(beoordeelProces(leeg, 26, nu, geleden(27))).toBe("gemist");
   });
 
   it("ziet een taak die halverwege is gestopt als mislukt", () => {

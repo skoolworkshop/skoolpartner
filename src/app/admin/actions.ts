@@ -32,6 +32,7 @@ import {
   updateFinancieel,
 } from "@/lib/tegoed/mutations";
 import { getCreditBalanceForAdmin } from "@/lib/tegoed/queries";
+import { controleerBeheeractie } from "@/lib/admin/hoofdbeheer-server";
 import { checkCorrectie, checkSpend, checkTerugboeking, validateFinancieel } from "@/lib/tegoed/regels";
 import { MoneybirdClient } from "@/lib/integrations/moneybird/client";
 import {
@@ -174,6 +175,12 @@ export async function updateUserIdentityAction(
   const { data: before } = await service.from("profiles").select("email, full_name").eq("id", userId).maybeSingle();
   if (!before) return { status: "error", message: "Gebruiker niet gevonden." };
 
+  // Een ander inlogadres voor een hoofdbeheerder kan iedereen buitensluiten.
+  if (email !== String(before.email ?? "").toLowerCase()) {
+    const controle = await controleerBeheeractie("email_wijzigen", session.userId, userId);
+    if (!controle.ok) return { status: "error", message: controle.message };
+  }
+
   const { error: authError } = await service.auth.admin.updateUserById(userId, {
     email,
     email_confirm: true,
@@ -216,6 +223,8 @@ export async function setUserBlockedAction(
     return { status: "error", message: "Je kunt je eigen account niet blokkeren." };
   }
   const blocked = String(formData.get("blocked") ?? "") === "1";
+  const controle = await controleerBeheeractie(blocked ? "blokkeren" : "deblokkeren", session.userId, userId);
+  if (!controle.ok) return { status: "error", message: controle.message };
   const reason = String(formData.get("reason") ?? "").trim() || null;
 
   const supabase = createServiceSupabase();
@@ -1394,6 +1403,9 @@ export async function deleteUserAction(
     };
   }
 
+  const controle = await controleerBeheeractie("verwijderen", session.userId, userId);
+  if (!controle.ok) return { status: "error", message: controle.message };
+
   const result = await deleteUserPermanently({
     userId,
     actorId: session.userId,
@@ -1461,6 +1473,9 @@ export async function setUserRoleAction(
   if (role !== "klant" && role !== "beheerder") {
     return { status: "error", message: "Onbekende rol." };
   }
+
+  const controle = await controleerBeheeractie("rol_wijzigen", session.userId, userId);
+  if (!controle.ok) return { status: "error", message: controle.message };
 
   const rechten =
     role === "beheerder"
@@ -1765,8 +1780,8 @@ export async function refundCjpCreditAction(_prev: AdminState, formData: FormDat
 }
 
 /**
- * Financiële gegevens van een CJP-aanvraag vastleggen. Raakt het tegoed niet
- * en stuurt niets naar Moneybird.
+ * Interne administratie bij een CJP-aanvraag vastleggen (alles optioneel).
+ * Raakt het tegoed niet en stuurt niets naar CJP of Moneybird.
  */
 export async function saveCjpFinancieelAction(_prev: AdminState, formData: FormData): Promise<AdminState> {
   const session = await requireAdmin();
@@ -1774,7 +1789,6 @@ export async function saveCjpFinancieelAction(_prev: AdminState, formData: FormD
   if (!requestId) return { status: "error", message: "Deze aanvraag bestaat niet." };
 
   const controle = validateFinancieel({
-    status: String(formData.get("financial_status") ?? ""),
     webordernummer: String(formData.get("weborder_number") ?? ""),
     goedgekeurdOp: String(formData.get("holder_approved_at") ?? ""),
     ontvangenOp: String(formData.get("received_at") ?? ""),

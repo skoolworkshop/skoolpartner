@@ -16,6 +16,7 @@ export interface BeheerProfiel {
   first_name?: string | null;
   last_name?: string | null;
   is_admin?: boolean | null;
+  is_super_admin?: boolean | null;
   is_blocked?: boolean | null;
 }
 
@@ -42,7 +43,11 @@ export function GebruikerBeheer({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        {profiel.is_admin ? <Badge tone="info">Beheerder</Badge> : null}
+        {profiel.is_super_admin ? (
+          <Badge tone="info">Hoofdbeheerder</Badge>
+        ) : profiel.is_admin ? (
+          <Badge tone="info">Beheerder</Badge>
+        ) : null}
         {profiel.is_blocked ? <Badge tone="danger">Geblokkeerd</Badge> : null}
         {kanPortaalOpenen && !profiel.is_admin && !profiel.is_blocked ? (
           <ActionForm action={startCustomerPreviewAction} submitLabel="Ga naar klantportaal" variant="ink" inline>
@@ -66,8 +71,23 @@ export function GebruikerBeheer({
                 <Input id={`achternaam-${profiel.id}`} name="last_name" defaultValue={achternaam} required />
               </Field>
             </div>
-            <Field label="E-mailadres" htmlFor={`email-${profiel.id}`}>
-              <Input id={`email-${profiel.id}`} name="email" type="email" defaultValue={profiel.email} required />
+            <Field
+              label="E-mailadres"
+              htmlFor={`email-${profiel.id}`}
+              hint={
+                profiel.is_super_admin
+                  ? "Het inlogadres van de hoofdbeheerder staat op slot; wijzigen kan alleen in Supabase."
+                  : undefined
+              }
+            >
+              <Input
+                id={`email-${profiel.id}`}
+                name="email"
+                type="email"
+                defaultValue={profiel.email}
+                readOnly={Boolean(profiel.is_super_admin)}
+                required
+              />
             </Field>
           </ActionForm>
 

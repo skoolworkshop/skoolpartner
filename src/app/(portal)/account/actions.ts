@@ -442,6 +442,12 @@ export async function deactivateAccount(): Promise<AccountState> {
   if (session.customerPreview) return { status: "error", message: "Accounts verwijder of blokkeer je vanuit het beheerportaal." };
   const supabase = createServiceSupabase();
 
+  // Een beheeraccount zet zichzelf nooit buiten spel via het klantportaal.
+  const { data: eigen } = await supabase.from("profiles").select("is_admin, is_super_admin").eq("id", session.userId).maybeSingle();
+  if (eigen?.is_admin || eigen?.is_super_admin) {
+    return { status: "error", message: "Een beheeraccount kan niet via het klantportaal worden gedeactiveerd." };
+  }
+
   await supabase
     .from("organization_members")
     .update({ status: "removed" })

@@ -46,12 +46,6 @@ export default async function AdminCjpPage({
 
   const nieuw = bijgeschreven ? aanvragen.find((a) => a.id === bijgeschreven) : undefined;
 
-  // Bijgeschreven tegoed waarvan het geld van CJP nog niet binnen is. Dat is
-  // de financiële administratie die nog moet worden afgemaakt.
-  const nogNietOntvangen = aanvragen.filter(
-    (a) => a.status === "confirmed" && (a.financial_status ?? "aanvraag") !== "ontvangen",
-  );
-
   const openstaand = saldi.reduce((som, rij) => som + rij.available_cents, 0);
 
   return (
@@ -261,31 +255,6 @@ export default async function AdminCjpPage({
         <Card className="mb-8">
           <div className="px-5 py-10 text-center text-muted">Er staat niets te behandelen.</div>
         </Card>
-      ) : null}
-
-      {/* Bijgeschreven, maar het geld van CJP is nog niet ontvangen. */}
-      {nogNietOntvangen.length > 0 ? (
-        <section className="mb-8">
-          <h2 className="mb-1 text-[22px]">Bijgeschreven, geld nog niet ontvangen ({nogNietOntvangen.length})</h2>
-          <p className="mb-4 max-w-3xl text-[15px] text-muted">
-            Het tegoed staat al bij de school. Leg hier vast wanneer de weborder is goedgekeurd en wanneer het geld
-            van CJP binnen is.
-          </p>
-          <div className="space-y-4">
-            {nogNietOntvangen.map((aanvraag) => (
-              <Card key={aanvraag.id}>
-                <CardHeader
-                  title={`${formatEuroCents(aanvraag.amount_cents)} · ${aanvraag.organizations?.name ?? aanvraag.school_name}`}
-                  description={`Bijgeschreven op ${formatShortDate(aanvraag.decided_at ?? aanvraag.updated_at)} · CJP-schoolnummer ${aanvraag.cjp_school_number}`}
-                  action={<CjpParkingStatusBadge status={aanvraag.status} />}
-                />
-                <div className="px-5 py-4">
-                  <CjpFinancieel aanvraag={aanvraag} />
-                </div>
-              </Card>
-            ))}
-          </div>
-        </section>
       ) : null}
 
       {/* Tegoed per school. Afboeken gebeurt bij de school zelf. */}

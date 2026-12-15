@@ -1,5 +1,6 @@
 import "server-only";
 
+import { controleerBeheeractie } from "@/lib/admin/hoofdbeheer-server";
 import { recordAudit } from "@/lib/audit";
 import { RESULTS_BUCKET } from "@/lib/results/constants";
 import { createServiceSupabase } from "@/lib/supabase/server";
@@ -38,6 +39,10 @@ export async function deleteUserPermanently(params: {
   if (params.userId === params.actorId) {
     return { ok: false, message: "Je kunt je eigen account niet verwijderen." };
   }
+
+  // Ook hier, zodat geen enkele route om de bescherming heen kan.
+  const controle = await controleerBeheeractie("verwijderen", params.actorId, params.userId);
+  if (!controle.ok) return { ok: false, message: controle.message };
 
   const { data: profile } = await supabase
     .from("profiles")

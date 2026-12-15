@@ -497,9 +497,10 @@ export async function refundCredit(params: {
 }
 
 /**
- * Legt de financiële gegevens van een aanvraag vast: webordernummer, datum
- * goedkeuring, financiële status, datum ontvangst, Moneybird-factuurnummer en
- * de interne notitie. Raakt het tegoed niet en stuurt niets naar Moneybird.
+ * Legt de interne administratie bij een aanvraag vast: CJP-webordernummer,
+ * datum goedkeuring door de budgethouder (in CJP), datum ontvangst,
+ * Moneybird-factuurnummer en de interne notitie. Alles optioneel. Raakt het
+ * tegoed niet en stuurt niets naar CJP of Moneybird.
  */
 export async function updateFinancieel(params: {
   requestId: string;
@@ -516,17 +517,16 @@ export async function updateFinancieel(params: {
   if (!voor) return { ok: false, message: "Deze aanvraag bestaat niet." };
   const huidig = voor as CjpParkingRequestRow;
   if (huidig.status === "rejected") {
-    return { ok: false, message: "Deze aanvraag is afgewezen. Daar hoort geen financiële verwerking bij." };
+    return { ok: false, message: "Deze aanvraag is afgewezen. Daar hoort geen administratie bij." };
   }
 
   const { error } = await supabase
     .from("cjp_parking_requests")
     .update({ ...params.waarden })
     .eq("id", params.requestId);
-  if (error) return { ok: false, message: "De financiële gegevens konden niet worden opgeslagen. Kijk de velden na." };
+  if (error) return { ok: false, message: "De gegevens konden niet worden opgeslagen. Kijk de velden na." };
 
   const oud = {
-    financial_status: huidig.financial_status ?? "aanvraag",
     weborder_number: huidig.weborder_number ?? null,
     holder_approved_at: huidig.holder_approved_at ?? null,
     received_at: huidig.received_at ?? null,
@@ -544,7 +544,7 @@ export async function updateFinancieel(params: {
     after: { ...params.waarden },
   });
 
-  return { ok: true, message: "De financiële gegevens zijn opgeslagen." };
+  return { ok: true, message: "Opgeslagen." };
 }
 
 /** Databasefouten omzetten naar begrijpelijke taal, zonder technische details. */

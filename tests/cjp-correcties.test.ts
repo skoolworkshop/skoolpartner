@@ -183,7 +183,7 @@ describe("het grootboek is onveranderlijk", () => {
   });
 });
 
-describe("financiële administratie bij een aanvraag", () => {
+describe("interne administratie bij een aanvraag", () => {
   let id: string;
   beforeAll(async () => {
     id = (await een<{ id: string }>(
@@ -193,22 +193,19 @@ describe("financiële administratie bij een aanvraag", () => {
     )).id;
   });
 
-  it("begint als aanvraag", async () => {
-    expect((await een<{ s: string }>("select financial_status as s from public.cjp_parking_requests where id = $1", [id])).s).toBe("aanvraag");
+  it("laat elk veld los en optioneel invullen", async () => {
+    await db.query("update public.cjp_parking_requests set received_at = '2026-12-14' where id = $1", [id]);
+    await db.query("update public.cjp_parking_requests set weborder_number = 'WO-1234' where id = $1", [id]);
+    await db.query("update public.cjp_parking_requests set moneybird_invoice_number = '2026-0101', received_at = null where id = $1", [id]);
   });
 
-  it("vraagt voor een goedgekeurde weborder een nummer en een datum", async () => {
-    await expect(db.query("update public.cjp_parking_requests set financial_status = 'weborder_goedgekeurd' where id = $1", [id])).rejects.toThrow();
-    await db.query("update public.cjp_parking_requests set financial_status = 'weborder_goedgekeurd', weborder_number = 'WO-1234', holder_approved_at = '2026-12-10' where id = $1", [id]);
+  it("weigert een ontvangstdatum voor de goedkeuringsdatum", async () => {
+    await expect(
+      db.query("update public.cjp_parking_requests set holder_approved_at = '2026-12-10', received_at = '2026-12-01' where id = $1", [id]),
+    ).rejects.toThrow();
   });
 
-  it("vraagt voor ontvangen geld een ontvangstdatum die niet voor de goedkeuring ligt", async () => {
-    await expect(db.query("update public.cjp_parking_requests set financial_status = 'ontvangen' where id = $1", [id])).rejects.toThrow();
-    await expect(db.query("update public.cjp_parking_requests set financial_status = 'ontvangen', received_at = '2026-12-01' where id = $1", [id])).rejects.toThrow();
-    await db.query("update public.cjp_parking_requests set financial_status = 'ontvangen', received_at = '2026-12-14', moneybird_invoice_number = '2026-0101' where id = $1", [id]);
-  });
-
-  it("schrijft door de financiële status geen tegoed bij", async () => {
+  it("verandert niets aan het tegoed of de status van de aanvraag", async () => {
     expect(await saldo(zon)).toBe(102000);
     expect((await een<{ s: string }>("select status as s from public.cjp_parking_requests where id = $1", [id])).s).toBe("requested");
   });
