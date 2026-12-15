@@ -76,7 +76,7 @@ export default async function CjpHistoriePage({
                     <div className="min-w-0">
                       <p className="font-semibold">
                         {CREDIT_TYPE_LABELS[regel.type as CreditType] ?? regel.type}
-                        {regel.booking_workshop_name ? ` · ${regel.booking_workshop_name}` : ` · ${regel.description}`}
+                        {regel.booking_workshop_name ? ` · ${regel.booking_workshop_name}` : ""}
                       </p>
                       <p className="text-sm text-muted">
                         {formatShortDate(regel.occurred_at)}

@@ -139,7 +139,8 @@ export async function standVanProcessen(nu: Date = new Date()): Promise<ProcesSt
   });
 
   // Moneybird-meldingen: geen geplande taak, wel automatisch. Een melding die
-  // na een uur nog niet is verwerkt, telt als probleem.
+  // na een uur nog niet is verwerkt, telt als probleem (behalve verwijderde
+  // concepten, zie hieronder).
   const sindsGisteren = new Date(nu.getTime() - 24 * 3600 * 1000).toISOString();
   const uurGeleden = new Date(nu.getTime() - 3600 * 1000).toISOString();
   const [{ data: laatste }, { count: blijvenHangen }] = await Promise.all([
@@ -154,6 +155,9 @@ export async function standVanProcessen(nu: Date = new Date()): Promise<ProcesSt
       .select("id", { count: "exact", head: true })
       .eq("provider", "moneybird")
       .in("status", ["received", "failed"])
+      // Een verwijderd concept bestaat niet meer bij Moneybird en kan dus niet
+      // worden opgehaald. Die melding blijft op "ontvangen" staan en is geen fout.
+      .neq("event_type", "SalesInvoice.sales_invoice_destroyed")
       .gte("received_at", sindsGisteren)
       .lte("received_at", uurGeleden),
   ]);

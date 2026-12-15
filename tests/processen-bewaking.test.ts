@@ -163,15 +163,17 @@ describe("gemiste uitvoeringen en Moneybird-meldingen", () => {
     expect(await meldProblemen()).toBe(0);
   });
 
-  it("ziet een Moneybird-melding die blijft hangen, maar negeert oude en genegeerde", async () => {
-    const zet = (id: string, status: string, urenGeleden: number) =>
+  it("ziet een Moneybird-melding die blijft hangen, maar negeert oude, genegeerde en verwijderde concepten", async () => {
+    const zet = (id: string, status: string, urenGeleden: number, soort = "SalesInvoice.sales_invoice_updated") =>
       db.query(
-        "insert into public.webhook_events (provider, external_event_id, payload, status, received_at) values ('moneybird', $1, '{}'::jsonb, $2::public.webhook_status, $3)",
-        [id, status, new Date(Date.now() - urenGeleden * UUR).toISOString()],
+        "insert into public.webhook_events (provider, external_event_id, event_type, payload, status, received_at) values ('moneybird', $1, $4, '{}'::jsonb, $2::public.webhook_status, $3)",
+        [id, status, new Date(Date.now() - urenGeleden * UUR).toISOString(), soort],
       );
     await zet("oud", "received", 30 * 24);
     await zet("genegeerd", "ignored", 2);
     await zet("klaar", "processed", 2);
+    // Een verwijderd concept kan Moneybird niet meer leveren; dat is geen fout.
+    await zet("concept-weg", "received", 2, "SalesInvoice.sales_invoice_destroyed");
     let webhook = (await standVanProcessen()).find((s) => s.sleutel === "moneybird-webhook");
     expect(webhook?.oordeel).toBe("ok");
 

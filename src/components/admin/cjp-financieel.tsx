@@ -29,6 +29,9 @@ export function FinancieleStatusBadge({ status }: { status: FinancieleStatus | u
  * tegoed; hier gaat geen geld heen of weer en er gaat niets naar Moneybird.
  */
 export function CjpFinancieel({ aanvraag }: { aanvraag: CjpParkingRequestRow }) {
+  // De velden krijgen een sleutel met hun opgeslagen waarde. Na opslaan zet
+  // het formulier zich terug; zo tonen de velden dan de nieuwe waarde en niet
+  // de oude, zodat een tweede keer opslaan nooit per ongeluk terugzet.
   const status = aanvraag.financial_status ?? "aanvraag";
   const id = aanvraag.id;
 
@@ -57,7 +60,7 @@ export function CjpFinancieel({ aanvraag }: { aanvraag: CjpParkingRequestRow }) 
             <input type="hidden" name="request_id" value={id} />
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Financiële status" htmlFor={`fin-status-${id}`} required>
-                <Select id={`fin-status-${id}`} name="financial_status" defaultValue={status}>
+                <Select key={`s-${status}`} id={`fin-status-${id}`} name="financial_status" defaultValue={status}>
                   {(Object.keys(FINANCIELE_STATUS_LABELS) as FinancieleStatus[]).map((s) => (
                     <option key={s} value={s}>
                       {FINANCIELE_STATUS_LABELS[s]}
@@ -66,19 +69,19 @@ export function CjpFinancieel({ aanvraag }: { aanvraag: CjpParkingRequestRow }) 
                 </Select>
               </Field>
               <Field label="CJP-webordernummer" htmlFor={`fin-weborder-${id}`}>
-                <Input id={`fin-weborder-${id}`} name="weborder_number" maxLength={100} defaultValue={aanvraag.weborder_number ?? ""} />
+                <Input key={`w-${aanvraag.weborder_number ?? ""}`} id={`fin-weborder-${id}`} name="weborder_number" maxLength={100} defaultValue={aanvraag.weborder_number ?? ""} />
               </Field>
               <Field label="Datum goedkeuring budgethouder" htmlFor={`fin-goedgekeurd-${id}`}>
-                <Input id={`fin-goedgekeurd-${id}`} name="holder_approved_at" type="date" defaultValue={aanvraag.holder_approved_at ?? ""} />
+                <Input key={`g-${aanvraag.holder_approved_at ?? ""}`} id={`fin-goedgekeurd-${id}`} name="holder_approved_at" type="date" defaultValue={aanvraag.holder_approved_at ?? ""} />
               </Field>
               <Field label="Datum ontvangst" htmlFor={`fin-ontvangen-${id}`} hint="Alleen bij Geld ontvangen.">
-                <Input id={`fin-ontvangen-${id}`} name="received_at" type="date" defaultValue={aanvraag.received_at ?? ""} />
+                <Input key={`o-${aanvraag.received_at ?? ""}`} id={`fin-ontvangen-${id}`} name="received_at" type="date" defaultValue={aanvraag.received_at ?? ""} />
               </Field>
               <Field label="Moneybird-factuurnummer" htmlFor={`fin-factuur-${id}`} hint="Alleen als verwijzing. Er gaat niets naar Moneybird.">
-                <Input id={`fin-factuur-${id}`} name="moneybird_invoice_number" maxLength={100} defaultValue={aanvraag.moneybird_invoice_number ?? ""} />
+                <Input key={`f-${aanvraag.moneybird_invoice_number ?? ""}`} id={`fin-factuur-${id}`} name="moneybird_invoice_number" maxLength={100} defaultValue={aanvraag.moneybird_invoice_number ?? ""} />
               </Field>
               <Field label="Interne notitie" htmlFor={`fin-notitie-${id}`} className="sm:col-span-2">
-                <Textarea id={`fin-notitie-${id}`} name="internal_note" rows={2} maxLength={1000} defaultValue={aanvraag.internal_note ?? ""} />
+                <Textarea key={`n-${aanvraag.internal_note ?? ""}`} id={`fin-notitie-${id}`} name="internal_note" rows={2} maxLength={1000} defaultValue={aanvraag.internal_note ?? ""} />
               </Field>
             </div>
           </ActionForm>
