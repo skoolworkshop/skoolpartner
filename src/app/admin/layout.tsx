@@ -6,7 +6,7 @@ import { AdminNav } from "@/components/admin/admin-nav";
 import { requireAdmin } from "@/lib/auth/session";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const session = await requireAdmin();
+  await requireAdmin();
 
   return (
     <div className="min-h-dvh bg-surface-2 lg:grid lg:grid-cols-[268px_minmax(0,1fr)]">
@@ -22,7 +22,6 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <AdminNav variant="sidebar" />
         </div>
         <div className="space-y-3 border-t border-line-soft pt-5">
-          <p className="break-all px-3 text-xs text-muted">{session.email}</p>
           <form action="/auth/uitloggen" method="post">
             <button type="submit" className="flex min-h-11 w-full items-center gap-2 rounded-card px-3 py-2 text-sm font-semibold text-muted hover:bg-surface-3 hover:text-ink">
               <LogOut aria-hidden className="size-4" />
