@@ -172,6 +172,34 @@ class Vraag
     this.filters.push({ sql: `"${kolom}" is null`, waarden: [] });
     return this;
   }
+  neq(kolom: string, waarde: unknown) {
+    this.filters.push({ sql: `"${kolom}"::text <> $::text`, waarden: [waarde] });
+    return this;
+  }
+  gte(kolom: string, waarde: unknown) {
+    this.filters.push({ sql: `"${kolom}" >= $`, waarden: [waarde] });
+    return this;
+  }
+  lte(kolom: string, waarde: unknown) {
+    this.filters.push({ sql: `"${kolom}" <= $`, waarden: [waarde] });
+    return this;
+  }
+  /** De PostgREST-vorm "a.eq.x,b.neq.y,c.is.null": een van de voorwaarden. */
+  or(uitdrukking: string) {
+    const delen: string[] = [];
+    const waarden: unknown[] = [];
+    for (const deel of uitdrukking.split(",")) {
+      const [kolom, operator, ...rest] = deel.split(".");
+      const waarde = rest.join(".");
+      if (operator === "is" && waarde === "null") delen.push(`"${kolom}" is null`);
+      else if (operator === "eq") { delen.push(`"${kolom}"::text = $::text`); waarden.push(waarde); }
+      else if (operator === "neq") { delen.push(`"${kolom}"::text is distinct from $::text`); waarden.push(waarde); }
+      else throw new Error(`or(${operator}) wordt niet ondersteund`);
+    }
+    // Eén filter met meerdere plekhouders: elke $ krijgt zijn eigen nummer.
+    this.filters.push({ sql: `(${delen.join(" or ")})`, waarden });
+    return this;
+  }
   ilike(kolom: string, patroon: string) {
     this.filters.push({ sql: `"${kolom}" ilike $`, waarden: [patroon] });
     return this;
@@ -209,7 +237,7 @@ class Vraag
     let n = start;
     const delen = this.filters.map((filter) => {
       waarden.push(...filter.waarden);
-      return filter.sql.replace("$", () => `$${(n += 1)}`);
+      return filter.sql.replace(/\$(?!\d)/g, () => `$${(n += 1)}`);
     });
     return { sql: delen.length ? ` where ${delen.join(" and ")}` : "", waarden };
   }
