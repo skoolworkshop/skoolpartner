@@ -67,6 +67,7 @@ const loyaltyTypeLabels: Record<LoyaltyTransactionType, string> = {
   expiry: "Verlopen",
   reversal: "Teruggedraaid",
   cjp_bonus: "Bonus bij geparkeerd CJP-tegoed",
+  transfer: "Overdracht naar schoolsaldo",
 };
 
 export function loyaltyTypeLabel(type: LoyaltyTransactionType): string {

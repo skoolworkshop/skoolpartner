@@ -68,6 +68,30 @@ export function bookingQualifiesForPoints(
 }
 
 /**
+ * Hoeveel dagen een docent na een boeking de tijd heeft om zich te
+ * registreren. Registreert hij zich binnen deze termijn, dan telt de boeking
+ * alsnog mee voor zijn SkoolPoints.
+ */
+export const REGISTRATIE_TERMIJN_DAGEN = 7;
+
+/**
+ * Levert deze boeking punten op voor de docent die hem deed?
+ *
+ * De punten gaan naar de docent wiens e-mailadres op de definitieve
+ * boekingsbevestiging staat. Ze tellen vanaf zijn registratie, tenzij hij zich
+ * binnen zeven dagen na de boeking registreerde: dan telt die boeking ook.
+ * Anders gezegd: de boeking mag hooguit zeven dagen vóór de registratie liggen.
+ */
+export function bookingQualifiesForDocent(
+  booking: { booked_at?: string | null; created_at: string },
+  docentGeregistreerdOp: string | null | undefined
+): boolean {
+  if (!docentGeregistreerdOp) return false;
+  const grens = new Date(docentGeregistreerdOp).getTime() - REGISTRATIE_TERMIJN_DAGEN * 24 * 60 * 60 * 1000;
+  return new Date(bookingMoment(booking)).getTime() >= grens;
+}
+
+/**
  * Hoort deze factuur bij de SkoolPartner-periode?
  *
  * Een factuur telt mee als zij hoort bij een boeking binnen de periode, of, als

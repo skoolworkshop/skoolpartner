@@ -27,12 +27,12 @@ export default async function BoekingPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const session = await requireMember();
   const [gevonden, settings] = await Promise.all([
-    getBookingDetail(session.activeOrganizationId, id),
+    getBookingDetail(session.activeOrganizationId, id, { userId: session.userId, email: session.email }),
     getSettings(),
   ]);
   if (!gevonden) notFound();
 
-  const { booking, facturen, punten, spaartMee, programma, workshops } = gevonden;
+  const { booking, facturen, punten, spaartMee, vanCollega, programma, workshops } = gevonden;
 
   // Hoe vaak elke workshop die dag werd gegeven, over alle groepen samen.
   const perWorkshop = new Map<string, { naam: string; aantal: number }>();
@@ -222,9 +222,11 @@ export default async function BoekingPage({ params }: { params: Promise<{ id: st
             ) : (
               <CardBody>
                 <p className="text-sm text-muted">
-                  {spaartMee
-                    ? "De punten voor deze boeking verschijnen hier zodra ze zijn toegekend."
-                    : "Deze workshop is geboekt voordat je school meedeed met SkoolPartner en levert daarom geen punten op."}
+                  {vanCollega
+                    ? "De punten van deze boeking gaan naar de collega die hem aanvroeg."
+                    : spaartMee
+                      ? "De punten voor deze boeking verschijnen hier zodra ze zijn toegekend."
+                      : "Deze workshop is geboekt voordat je school meedeed met SkoolPartner en levert daarom geen punten op."}
                 </p>
               </CardBody>
             )}

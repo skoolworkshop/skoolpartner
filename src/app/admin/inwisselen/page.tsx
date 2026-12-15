@@ -92,6 +92,9 @@ export default async function AdminRedemptionsPage() {
                       : "—"}
                   </Regel>
                   <Regel label="Punten">{formatPoints(request.points)}</Regel>
+                  <Regel label="Van">
+                    {request.bron === "school" ? "Gezamenlijk schoolsaldo" : "Eigen punten van de docent"}
+                  </Regel>
                   <Regel label="Waarde">
                     {formatEuroCents(request.value_cents)}{" "}
                     <span className="font-normal text-muted">

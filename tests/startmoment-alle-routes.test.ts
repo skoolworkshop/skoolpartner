@@ -26,7 +26,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/audit", () => ({ recordAudit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/loyalty/ledger", () => ({ awardWelcomeBonus: mocks.awardWelcomeBonus }));
+vi.mock("@/lib/loyalty/ledger", () => ({ awardWelcomeBonus: mocks.awardWelcomeBonus, kenRecenteBoekingenToe: vi.fn(async () => 0) }));
 vi.mock("@/lib/organizations/contacten", () => ({ bewaarGeverifieerdContact: vi.fn(async () => undefined) }));
 vi.mock("@/lib/crypto", () => ({ hashToken: (token: string) => `hash-${token}` }));
 

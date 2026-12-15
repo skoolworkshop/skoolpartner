@@ -34,6 +34,7 @@ export async function requestRedemption(
   const points = Number.parseInt(String(formData.get("points") ?? ""), 10);
   const bookingId = String(formData.get("booking_id") ?? "").trim() || null;
   const note = String(formData.get("note") ?? "").trim() || null;
+  const bron = String(formData.get("bron") ?? "eigen") === "school" ? "school" : "eigen";
 
   if (!Number.isFinite(points) || points <= 0) {
     return { status: "error", message: "Vul een geldig aantal punten in." };
@@ -53,6 +54,7 @@ export async function requestRedemption(
     p_booking_id: bookingId,
     p_booking_reference: null,
     p_note: note,
+    p_bron: bron,
   });
 
   if (error) {
@@ -67,7 +69,7 @@ export async function requestRedemption(
     entityType: "redemption_request",
     entityId: (data as { id?: string } | null)?.id ?? null,
     organizationId: session.activeOrganizationId,
-    after: { points, booking_id: bookingId },
+    after: { points, booking_id: bookingId, bron },
   });
 
   // De aanvraag is al veilig gereserveerd. Een mailfout mag dat niet terugdraaien.
@@ -91,7 +93,7 @@ export async function requestRedemption(
             "",
             `Organisatie: ${organization?.name ?? session.activeOrganizationId}`,
             `Aanvrager: ${session.email}`,
-            `Punten: ${points}`,
+            `Punten: ${points} (${bron === "school" ? "van het gezamenlijke schoolsaldo" : "eigen punten van de docent"})`,
             `Boeking: ${booking?.workshop_name ?? bookingId}`,
             booking?.scheduled_date ? `Datum: ${booking.scheduled_date}` : null,
             note ? `Opmerking: ${note}` : null,
@@ -158,6 +160,10 @@ function vertaalDatabaseFout(message: string): string {
   if (message.includes("Minimaal")) return message.slice(message.indexOf("Minimaal"));
   if (message.includes("Maximaal")) return message.slice(message.indexOf("Maximaal"));
   if (message.includes("niet actief")) return "SkoolPartner is op dit moment niet actief.";
+  if (message.includes("schoolsaldo is pas te gebruiken")) {
+    return "De schoolpunten zijn te gebruiken zodra Skool Workshop je school heeft gecontroleerd.";
+  }
+  if (message.includes("Kies van welk saldo")) return "Kies welke punten je wilt inzetten.";
   if (message.includes("Geen toegang")) return "Je hebt geen toegang tot deze organisatie.";
   if (message.includes("neemt nog niet deel")) {
     return "Je organisatie neemt nog niet deel aan SkoolPartner.";

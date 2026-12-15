@@ -1,7 +1,7 @@
 import "server-only";
 
 import { recordAudit } from "@/lib/audit";
-import { awardWelcomeBonus } from "@/lib/loyalty/ledger";
+import { awardWelcomeBonus, kenRecenteBoekingenToe } from "@/lib/loyalty/ledger";
 import { createServiceSupabase } from "@/lib/supabase/server";
 import { emailDomain, slugify } from "@/lib/utils";
 import type { RegistrationValues } from "@/lib/registration";
@@ -261,6 +261,9 @@ export async function completeRegistration(params: {
       actorEmail: params.userEmail,
     });
 
+    // Boekingen van de zeven dagen vóór deze registratie tellen alsnog mee.
+    await kenRecenteBoekingenToe({ organizationId, userId: params.userId });
+
     await bewaarGeverifieerdContact(supabase, {
       organizationId,
       email: params.userEmail,
@@ -391,6 +394,9 @@ export async function completeRegistration(params: {
       actorId: params.userId,
       actorEmail: params.userEmail,
     });
+
+    // Boekingen van de zeven dagen vóór deze registratie tellen alsnog mee.
+    await kenRecenteBoekingenToe({ organizationId, userId: params.userId });
 
     await bewaarGeverifieerdContact(supabase, {
       organizationId,

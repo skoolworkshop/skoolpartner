@@ -148,6 +148,7 @@ export async function getOrganizationDetail(id: string) {
     invoices,
     threads,
     moneybirdContacts,
+    ownerBalances,
   ] = await Promise.all([
     supabase.from("organizations").select("*").eq("id", id).maybeSingle(),
     supabase
@@ -185,9 +186,23 @@ export async function getOrganizationDetail(id: string) {
       .eq("entity_type", "contact")
       .eq("internal_id", id)
       .order("created_at"),
+    // SkoolPoints per eigenaar: elke docent apart en het gezamenlijke schoolsaldo.
+    supabase
+      .from("loyalty_owner_balances")
+      .select("*")
+      .eq("organization_id", id),
   ]);
 
   if (!organization.data) return null;
+
+  // Namen bij de persoonlijke saldi, ook van wie er niet meer werkt.
+  const eigenaarIds = (ownerBalances.data ?? [])
+    .map((rij) => rij.user_id)
+    .filter((waarde): waarde is string => Boolean(waarde));
+  const { data: eigenaarProfielen } = eigenaarIds.length
+    ? await supabase.from("profiles").select("id, email, full_name").in("id", eigenaarIds)
+    : { data: [] as { id: string; email: string; full_name: string | null }[] };
+  const profielPerId = new Map((eigenaarProfielen ?? []).map((profiel) => [profiel.id, profiel]));
 
   return {
     organization: organization.data,
@@ -199,6 +214,10 @@ export async function getOrganizationDetail(id: string) {
     invoices: invoices.data ?? [],
     threads: threads.data ?? [],
     moneybirdContacts: moneybirdContacts.data ?? [],
+    ownerBalances: (ownerBalances.data ?? []).map((rij) => ({
+      ...rij,
+      profiel: rij.user_id ? profielPerId.get(rij.user_id) ?? null : null,
+    })),
   };
 }
 

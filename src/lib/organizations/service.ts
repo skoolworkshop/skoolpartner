@@ -2,7 +2,7 @@ import "server-only";
 
 import { recordAudit } from "@/lib/audit";
 import { hashToken } from "@/lib/crypto";
-import { awardWelcomeBonus } from "@/lib/loyalty/ledger";
+import { awardWelcomeBonus, kenRecenteBoekingenToe } from "@/lib/loyalty/ledger";
 import { createServiceSupabase } from "@/lib/supabase/server";
 import { emailDomain, slugify } from "@/lib/utils";
 import type { MembershipSource, OrganizationRow } from "@/lib/types/database";
@@ -209,6 +209,10 @@ export async function approveMembership(params: {
     organizationId: member.organization_id,
     actorId: member.user_id,
   });
+
+  // Boekingen die deze docent in de zeven dagen vóór zijn registratie deed,
+  // tellen alsnog mee voor zijn eigen SkoolPoints.
+  await kenRecenteBoekingenToe({ organizationId: member.organization_id, userId: member.user_id });
 
   // Wat de aanvrager invulde over deze organisatie stond geparkeerd. Nu een
   // beheerder de aanvraag goedkeurt, mogen die gegevens erin. Alleen lege
@@ -493,6 +497,8 @@ export async function acceptInvite(params: {
     actorId: params.userId,
     actorEmail: params.userEmail,
   });
+
+  await kenRecenteBoekingenToe({ organizationId: invite.organization_id, userId: params.userId });
 
   await bewaarGeverifieerdContact(supabase, {
     organizationId: invite.organization_id,

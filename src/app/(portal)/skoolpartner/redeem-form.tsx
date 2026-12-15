@@ -35,15 +35,29 @@ function beschrijfBoeking(booking: RedeemableBooking): string {
   return [booking.workshopName, datum].filter(Boolean).join(", ");
 }
 
+type Bron = "eigen" | "school";
+
+const BRON_LABEL: Record<Bron, string> = {
+  eigen: "Jouw punten",
+  school: "Gezamenlijke schoolpunten",
+};
+
 export function RedeemForm({
-  availablePoints,
+  eigenPunten,
+  schoolPunten,
+  schoolsaldoBruikbaar,
   minimumPoints,
   maximumPoints,
   pointValueCentsPer100,
   pointsName,
   bookings,
 }: {
-  availablePoints: number;
+  /** Het persoonlijke saldo van deze docent. */
+  eigenPunten: number;
+  /** Het gezamenlijke schoolsaldo. */
+  schoolPunten: number;
+  /** Alleen een gecontroleerde locatie kan het schoolsaldo gebruiken. */
+  schoolsaldoBruikbaar: boolean;
   minimumPoints: number;
   maximumPoints: number;
   pointValueCentsPer100: number;
@@ -51,22 +65,38 @@ export function RedeemForm({
   bookings: RedeemableBooking[];
 }) {
   const [state, formAction] = useActionState(requestRedemption, initial);
-  const cap = maximumPoints > 0 ? Math.min(availablePoints, maximumPoints) : availablePoints;
+
+  const eigenKan = eigenPunten >= minimumPoints;
+  const schoolKan = schoolsaldoBruikbaar && schoolPunten >= minimumPoints;
+  const [bron, setBron] = useState<Bron>(() => (eigenKan || !schoolKan ? "eigen" : "school"));
+  const availablePoints = bron === "school" ? schoolPunten : eigenPunten;
+  const capVoor = (saldo: number) => (maximumPoints > 0 ? Math.min(saldo, maximumPoints) : saldo);
+  const cap = capVoor(availablePoints);
 
   const [points, setPoints] = useState(() => (cap >= minimumPoints ? cap : 0));
+
+  function kiesBron(nieuw: Bron) {
+    setBron(nieuw);
+    const nieuweCap = capVoor(nieuw === "school" ? schoolPunten : eigenPunten);
+    setPoints(nieuweCap >= minimumPoints ? nieuweCap : 0);
+  }
   const [bookingId, setBookingId] = useState(() => bookings[0]?.id ?? "");
   const [note, setNote] = useState("");
   const [bevestigen, setBevestigen] = useState(false);
 
   const gekozen = bookings.find((b) => b.id === bookingId) ?? null;
   const waardeCents = pointsToCents(points, pointValueCentsPer100);
-  const teWeinig = availablePoints < minimumPoints;
+  const teWeinig = !eigenKan && !schoolKan;
 
   if (teWeinig) {
     return (
       <Alert tone="info" title="Nog niet genoeg punten">
         Je kunt {pointsName} inwisselen vanaf {formatPoints(minimumPoints)} punten. Je hebt er nu{" "}
-        {formatPoints(availablePoints)}.
+        {formatPoints(eigenPunten)}
+        {schoolsaldoBruikbaar && schoolPunten > 0
+          ? `, en de school heeft samen ${formatPoints(schoolPunten)}`
+          : ""}
+        .
       </Alert>
     );
   }
@@ -90,6 +120,10 @@ export function RedeemForm({
         <div className="rounded-card border border-accent/35 bg-accent-soft/25 p-5">
           <p className="font-display text-[19px] leading-snug">Klopt dit zo?</p>
           <dl className="mt-4 space-y-2 text-[15px]">
+            <div className="flex flex-wrap justify-between gap-2">
+              <dt className="text-muted">Van</dt>
+              <dd className="font-semibold">{BRON_LABEL[bron]}</dd>
+            </div>
             <div className="flex flex-wrap justify-between gap-2">
               <dt className="text-muted">Je wisselt in</dt>
               <dd className="font-semibold">
@@ -120,6 +154,7 @@ export function RedeemForm({
           <input type="hidden" name="points" value={points} />
           <input type="hidden" name="booking_id" value={bookingId} />
           <input type="hidden" name="note" value={note} />
+          <input type="hidden" name="bron" value={bron} />
           <ConfirmButton />
           <button
             type="button"
@@ -139,6 +174,43 @@ export function RedeemForm({
     <div className="space-y-4">
       {state.status === "ok" ? <Alert tone="success">{state.message}</Alert> : null}
       {state.status === "error" ? <Alert tone="danger">{state.message}</Alert> : null}
+
+      {schoolsaldoBruikbaar && schoolPunten > 0 ? (
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-semibold">Welke punten zet je in?</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {(["eigen", "school"] as Bron[]).map((optie) => {
+              const saldo = optie === "school" ? schoolPunten : eigenPunten;
+              const kan = optie === "school" ? schoolKan : eigenKan;
+              return (
+                <label
+                  key={optie}
+                  className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-card border px-4 py-3 text-sm ${
+                    bron === optie ? "border-ink bg-accent-wash/60" : "border-line bg-white"
+                  } ${kan ? "" : "cursor-not-allowed opacity-60"}`}
+                >
+                  <input
+                    type="radio"
+                    name="bron-keuze"
+                    value={optie}
+                    checked={bron === optie}
+                    disabled={!kan}
+                    onChange={() => kiesBron(optie)}
+                    className="size-4 accent-ink"
+                  />
+                  <span>
+                    <span className="block font-semibold">{BRON_LABEL[optie]}</span>
+                    <span className="block text-muted">
+                      {formatPoints(saldo)} {pointsName}
+                      {kan ? "" : ` · minimaal ${formatPoints(minimumPoints)}`}
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+      ) : null}
 
       <dl className="grid gap-3 rounded-card bg-surface-2 px-4 py-3 text-sm sm:grid-cols-2">
         <div>

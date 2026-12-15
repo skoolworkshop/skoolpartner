@@ -11,6 +11,7 @@ import { geboekteWorkshops } from "@/lib/bookings/workshops";
 import { startmomentVanLocatie } from "@/lib/loyalty/locatie";
 import {
   bookingMoment,
+  bookingQualifiesForDocent,
   bookingQualifiesForPoints,
   inOverzicht,
   invoiceBelongsToPeriod,
@@ -20,6 +21,7 @@ import type {
   InvoiceLineRow,
   InvoiceRow,
   LoyaltyBalanceRow,
+  LoyaltyOwnerBalanceRow,
   LoyaltyTransactionRow,
   MessageThreadRow,
   RedemptionRequestRow,
@@ -96,15 +98,65 @@ export async function getEnrolledAt(organizationId: string): Promise<string | nu
   return startmomentVanLocatie(supabase, organizationId);
 }
 
-export async function getLoyaltyBalance(organizationId: string): Promise<LoyaltyBalanceRow> {
-  const supabase = await createServerSupabase();
-  const { data } = await supabase
-    .from("loyalty_balances")
-    .select("*")
-    .eq("organization_id", organizationId)
-    .maybeSingle();
+/**
+ * De SkoolPoints van één docent: zijn eigen saldo en het gezamenlijke
+ * schoolsaldo van de locatie. Nooit het saldo van een collega.
+ *
+ * Wij filteren hier altijd zelf op de docent en de school, ook al doet Row
+ * Level Security dat voor een klant al. In de klantweergave van het beheer
+ * draait de sessie namelijk als beheerder, en die mag alles zien.
+ */
+export interface PuntenOverzicht {
+  /** Het persoonlijke saldo van deze docent. enrolled_at is zijn eigen registratie. */
+  eigen: LoyaltyBalanceRow;
+  /** Het gezamenlijke schoolsaldo van de locatie. */
+  school: LoyaltyBalanceRow;
+  /** Mag deze locatie het schoolsaldo al gebruiken (gecontroleerd)? */
+  schoolsaldoBruikbaar: boolean;
+}
 
-  return data ?? { ...EMPTY_BALANCE, organization_id: organizationId };
+function alsSaldo(
+  organizationId: string,
+  rij: LoyaltyOwnerBalanceRow | undefined,
+  account: { enrolled_at: string; is_active: boolean } | null,
+): LoyaltyBalanceRow {
+  return {
+    ...EMPTY_BALANCE,
+    organization_id: organizationId,
+    enrolled_at: account?.enrolled_at ?? EMPTY_BALANCE.enrolled_at,
+    is_active: account?.is_active ?? false,
+    available_points: rij?.available_points ?? 0,
+    pending_points: rij?.pending_points ?? 0,
+    reserved_points: rij?.reserved_points ?? 0,
+    redeemed_points: rij?.redeemed_points ?? 0,
+    expired_points: rij?.expired_points ?? 0,
+    lifetime_earned_points: rij?.lifetime_earned_points ?? 0,
+    last_earned_at: rij?.last_earned_at ?? null,
+  };
+}
+
+export async function getPuntenOverzicht(organizationId: string, userId: string): Promise<PuntenOverzicht> {
+  const supabase = await createServerSupabase();
+  const [{ data: rijen }, { data: account }, { data: organisatie }] = await Promise.all([
+    supabase
+      .from("loyalty_owner_balances")
+      .select("*")
+      .eq("organization_id", organizationId)
+      .or(`user_id.eq.${userId},user_id.is.null`),
+    supabase
+      .from("loyalty_accounts")
+      .select("enrolled_at, is_active")
+      .eq("organization_id", organizationId)
+      .eq("user_id", userId)
+      .maybeSingle(),
+    supabase.from("organizations").select("verified_at").eq("id", organizationId).maybeSingle(),
+  ]);
+  const lijst = (rijen ?? []) as LoyaltyOwnerBalanceRow[];
+  return {
+    eigen: alsSaldo(organizationId, lijst.find((rij) => rij.user_id === userId), account ?? null),
+    school: alsSaldo(organizationId, lijst.find((rij) => rij.user_id === null), account ?? null),
+    schoolsaldoBruikbaar: Boolean(organisatie?.verified_at),
+  };
 }
 
 /**
@@ -217,26 +269,34 @@ export async function getInvoices(organizationId: string, limit = 50) {
     });
 }
 
-export async function getLoyaltyTransactions(organizationId: string, limit = 50) {
+/**
+ * De puntenhistorie van één eigenaar: de docent zelf (userId) of het
+ * gezamenlijke schoolsaldo (null). Nooit de regels van een collega.
+ */
+export async function getLoyaltyTransactions(organizationId: string, eigenaar: string | null, limit = 50) {
   const supabase = await createServerSupabase();
-  const { data } = await supabase
+  let vraag = supabase
     .from("loyalty_transactions")
     .select("*")
     .eq("organization_id", organizationId)
-    .not("status", "in", '("cancelled")')
-    .order("occurred_at", { ascending: false })
-    .limit(limit);
+    .not("status", "in", '("cancelled")');
+  vraag = eigenaar ? vraag.eq("user_id", eigenaar) : vraag.is("user_id", null);
+  const { data } = await vraag.order("occurred_at", { ascending: false }).limit(limit);
 
   return (data ?? []) as LoyaltyTransactionRow[];
 }
 
-/** Inwisselverzoeken met de workshop erbij, zodat de klant ziet waar het voordeel heen ging. */
-export async function getRedemptionRequests(organizationId: string, limit = 20) {
+/**
+ * Inwisselverzoeken met de workshop erbij, zodat de klant ziet waar het
+ * voordeel heen ging. Alleen de eigen verzoeken en die op het schoolsaldo.
+ */
+export async function getRedemptionRequests(organizationId: string, userId: string, limit = 20) {
   const supabase = await createServerSupabase();
   const { data } = await supabase
     .from("redemption_requests")
     .select("*, bookings(workshop_name, scheduled_date)")
     .eq("organization_id", organizationId)
+    .or(`requested_by.eq.${userId},bron.eq.school`)
     .order("created_at", { ascending: false })
     .limit(limit);
   return (data ?? []) as unknown as RedemptionWithBooking[];
@@ -297,12 +357,13 @@ export async function getThreadWithMessages(organizationId: string, threadId: st
  * klaarstaan. Er is er per locatie maar één, want de database staat er ook
  * maar één toe.
  */
-export async function getWelcomeBonus(organizationId: string) {
+export async function getWelcomeBonus(organizationId: string, userId: string) {
   const supabase = await createServerSupabase();
   const { data } = await supabase
     .from("loyalty_transactions")
     .select("id, points, point_value_cents_per_100, created_at")
     .eq("organization_id", organizationId)
+    .eq("user_id", userId)
     .eq("type", "welcome_bonus")
     .order("created_at", { ascending: true })
     .limit(1)
@@ -319,21 +380,26 @@ export async function getWelcomeBonus(organizationId: string) {
   };
 }
 
-export async function getDashboardData(organizationId: string) {
-  const [balance, upcoming, invoices] = await Promise.all([
-    getLoyaltyBalance(organizationId),
+export async function getDashboardData(organizationId: string, userId: string) {
+  const [punten, upcoming, invoices] = await Promise.all([
+    getPuntenOverzicht(organizationId, userId),
     getUpcomingBookings(organizationId, 3),
     getInvoices(organizationId, 3),
   ]);
 
-  return { balance, upcoming, invoices };
+  return { punten, upcoming, invoices };
 }
 
 /**
  * Eén boeking met de facturen en punten die erbij horen. RLS bepaalt of de
  * gebruiker hem mag zien; daarbuiten geldt hetzelfde overzicht als in de lijst.
  */
-export async function getBookingDetail(organizationId: string, bookingId: string) {
+export async function getBookingDetail(
+  organizationId: string,
+  bookingId: string,
+  /** Wie kijkt. Dan tonen wij alleen zijn eigen punten en die van de school. */
+  kijker?: { userId: string; email: string },
+) {
   const supabase = await createServerSupabase();
   const enrolledAt = await getEnrolledAt(organizationId);
   if (!enrolledAt) return null;
@@ -352,12 +418,16 @@ export async function getBookingDetail(organizationId: string, bookingId: string
       .from("booking_invoices")
       .select("invoices(id, invoice_number, invoice_date, state, total_incl_cents, fully_paid)")
       .eq("booking_id", bookingId),
-    supabase
-      .from("loyalty_transactions")
-      .select("id, points, status, description, occurred_at")
-      .eq("organization_id", organizationId)
-      .eq("booking_id", bookingId)
-      .not("status", "in", '("cancelled")'),
+    (() => {
+      let vraag = supabase
+        .from("loyalty_transactions")
+        .select("id, points, status, description, occurred_at")
+        .eq("organization_id", organizationId)
+        .eq("booking_id", bookingId)
+        .not("status", "in", '("cancelled")');
+      if (kijker) vraag = vraag.or(`user_id.eq.${kijker.userId},user_id.is.null`);
+      return vraag;
+    })(),
   ]);
 
   type Gekoppeld = {
@@ -393,7 +463,16 @@ export async function getBookingDetail(organizationId: string, bookingId: string
     workshops: geboekteWorkshops(booking as BookingRow),
     facturen,
     punten: (punten ?? []) as Pick<LoyaltyTransactionRow, "id" | "points" | "status" | "description" | "occurred_at">[],
-    spaartMee: bookingQualifiesForPoints(booking as BookingRow, enrolledAt),
+    // Ook een boeking tot zeven dagen vóór de registratie kan punten opleveren.
+    spaartMee:
+      bookingQualifiesForPoints(booking as BookingRow, enrolledAt) ||
+      bookingQualifiesForDocent(booking as BookingRow, enrolledAt),
+    // De punten van een boeking gaan naar de docent die hem aanvroeg.
+    vanCollega: Boolean(
+      kijker &&
+        (booking as BookingRow).contact_email &&
+        (booking as BookingRow).contact_email!.trim().toLowerCase() !== kijker.email.trim().toLowerCase()
+    ),
   };
 }
 

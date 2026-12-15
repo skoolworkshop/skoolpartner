@@ -54,6 +54,7 @@ alter default privileges in schema public grant all on sequences to anon, authen
 const VOOR_INGELOGDE_KLANT = [
   // Inwisselen: controleren zelf het lidmaatschap van de locatie.
   "request_redemption(uuid,integer,uuid,text,text)",
+  "request_redemption(uuid,integer,uuid,text,text,text)",
   "cancel_redemption(uuid,text)",
   "loyalty_available_points(uuid)",
   // Nodig om Row Level Security te kunnen beoordelen.
@@ -74,6 +75,9 @@ const ALLEEN_SERVER = [
   "release_points_for_invoice(uuid)",
   "expire_loyalty_points()",
   "loyalty_location_points(uuid)",
+  // Punten per docent: saldo per eigenaar en overdracht naar het schoolsaldo.
+  "loyalty_owner_points(uuid,uuid)",
+  "loyalty_transfer_to_school(uuid,uuid,text,uuid)",
   "confirm_cjp_parking(uuid,uuid,text)",
   "spend_cjp_credit(uuid,integer,uuid,text,uuid,text)",
   "enrollment_poging(uuid,text,integer,integer)",

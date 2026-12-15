@@ -15,11 +15,12 @@ import { requireMember } from "@/lib/auth/session";
 import { formatDate, formatEuroCents, formatPoints, formatShortDate } from "@/lib/format";
 import { pointsToCents } from "@/lib/loyalty/calc";
 import {
-  getLoyaltyBalance,
   getLoyaltyTransactions,
+  getPuntenOverzicht,
   getRedemptionRequests,
   getUpcomingBookings,
 } from "@/lib/portal/queries";
+import type { LoyaltyTransactionRow } from "@/lib/types/database";
 import { getSettings } from "@/lib/settings";
 import { getCreditBalance } from "@/lib/tegoed/queries";
 import { RedeemForm } from "./redeem-form";
@@ -31,10 +32,13 @@ export default async function SkoolPartnerPage() {
   const settings = await getSettings();
   const organizationId = session.activeOrganizationId;
 
-  const [balance, transactions, redemptions, upcoming, creditBalance] = await Promise.all([
-    getLoyaltyBalance(organizationId),
-    getLoyaltyTransactions(organizationId),
-    getRedemptionRequests(organizationId),
+  const [punten, transactions, schoolTransactions, redemptions, upcoming, creditBalance] = await Promise.all([
+    getPuntenOverzicht(organizationId, session.userId),
+    // Jouw eigen historie, en apart die van het gezamenlijke schoolsaldo.
+    // Nooit die van een collega.
+    getLoyaltyTransactions(organizationId, session.userId),
+    getLoyaltyTransactions(organizationId, null),
+    getRedemptionRequests(organizationId, session.userId),
     // Alleen bevestigde workshops in de toekomst. Precies waar de klant zijn
     // punten aan mag koppelen, en waar de database ook op controleert.
     getUpcomingBookings(organizationId, 25),
@@ -43,7 +47,11 @@ export default async function SkoolPartnerPage() {
   ]);
 
   const organizationName = session.activeMembership.organization.name;
-  const openRedemptions = redemptions.filter((r) => r.status === "requested" || r.status === "approved");
+  const balance = punten.eigen;
+  const school = punten.school;
+  const openRedemptions = redemptions.filter(
+    (r) => r.requested_by === session.userId && (r.status === "requested" || r.status === "approved")
+  );
 
   if (!settings.loyalty_enabled) {
     return (
@@ -84,7 +92,7 @@ export default async function SkoolPartnerPage() {
         />
 
         <Card>
-          <CardHeader title={`Je ${settings.points_name}`} />
+          <CardHeader title={`Jouw ${settings.points_name}`} />
           <CardBody>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-5">
               <div>
@@ -121,15 +129,24 @@ export default async function SkoolPartnerPage() {
             </dl>
 
             {/*
-              CJP-tegoed staat bewust in hetzelfde kaartje als de punten, maar
-              wel duidelijk onder een streep. Het hoort bij "wat heb ik
-              openstaan", maar het is geld en geen punten.
+              Drie dingen, elk onder een eigen streep: jouw punten, de punten
+              van de school samen, en CJP-tegoed (geld, geen punten).
             */}
+            <div className="mt-5 border-t border-line-soft pt-5">
+              <p className="text-sm font-semibold">Gezamenlijke schoolpunten</p>
+              <p className="mt-0.5 font-display text-2xl">{formatPoints(school.available_points)}</p>
+              <p className="text-sm text-muted">
+                {formatEuroCents(pointsToCents(school.available_points, settings.point_value_cents_per_100))}{" "}
+                voor iedereen van {organizationName}. Hier komen punten van de school en van collega&apos;s
+                die zijn vertrokken.
+              </p>
+            </div>
+
             {settings.cjp_parking_enabled || creditBalance.available_cents > 0 ? (
               <div className="mt-5 border-t border-line-soft pt-5">
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div>
-                    <p className="text-sm text-muted">CJP-tegoed bij Skool Workshop</p>
+                    <p className="text-sm font-semibold">CJP-tegoed</p>
                     <p className="mt-0.5 font-display text-2xl">
                       {formatEuroCents(creditBalance.available_cents)}
                     </p>
@@ -174,7 +191,9 @@ export default async function SkoolPartnerPage() {
             ) : null}
 
             <RedeemForm
-              availablePoints={balance.available_points}
+              eigenPunten={balance.available_points}
+              schoolPunten={school.available_points}
+              schoolsaldoBruikbaar={punten.schoolsaldoBruikbaar}
               minimumPoints={settings.redemption_minimum_points}
               maximumPoints={settings.redemption_maximum_points_per_booking}
               pointValueCentsPer100={settings.point_value_cents_per_100}
@@ -205,6 +224,9 @@ export default async function SkoolPartnerPage() {
                       {formatEuroCents(request.value_cents)}
                     </p>
                     <p className="text-sm text-muted">
+                      {request.bron === "school"
+                        ? `Van de schoolpunten, door ${request.requested_by === session.userId ? "jou" : "een collega"} · `
+                        : "Van jouw punten · "}
                       Aangevraagd op {formatShortDate(request.created_at)}
                       {request.bookings
                         ? ` · voor ${request.bookings.workshop_name}${
@@ -237,63 +259,39 @@ export default async function SkoolPartnerPage() {
             {
               sleutel: "historie",
               label: "Puntenhistorie",
-              teller: transactions.length,
+              teller: transactions.length + schoolTransactions.length,
               inhoud: (
                 <>
-        {/* Historie */}
-        <Card>
-          <CardHeader title="Puntenhistorie" />
-          {transactions.length > 0 ? (
-            <ul className="divide-y divide-line-soft">
-              {transactions.map((transaction) => {
-                const positive = transaction.points > 0;
-                return (
-                  <li
-                    key={transaction.id}
-                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5"
-                  >
-                    <div className="flex min-w-0 items-center gap-4">
-                      <span
-                        className={`w-20 shrink-0 font-display text-lg ${
-                          positive ? "text-success" : "text-muted"
-                        }`}
-                      >
-                        {positive ? "+" : "−"}
-                        {formatPoints(Math.abs(transaction.points))}
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block truncate font-medium">
-                          {transaction.description}
-                        </span>
-                        <span className="block text-sm text-muted">
-                          {formatShortDate(transaction.occurred_at)} ·{" "}
-                          {formatEuroCents(
-                            pointsToCents(
-                              Math.abs(transaction.points),
-                              transaction.point_value_cents_per_100
-                            )
-                          )}
-                        </span>
-                      </span>
-                    </div>
-                    <LoyaltyStatusBadge status={transaction.status} />
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <EmptyState
-              icon={Sparkles}
-              title={`Nog geen ${settings.points_name}`}
-              description="Zodra je eerste workshop is bevestigd, zie je hier hoeveel punten je hebt verdiend."
-              action={
-                <ButtonLink href="/nieuwe-boeking">
-                  {settings.new_booking_cta_label}
-                </ButtonLink>
-              }
-            />
-          )}
-        </Card>
+        {/* Historie: jouw punten, en apart de schoolpunten. */}
+        <div className="space-y-5">
+          <Card>
+            <CardHeader title={`Jouw ${settings.points_name}`} />
+            {transactions.length > 0 ? (
+              <PuntenLijst regels={transactions} />
+            ) : (
+              <EmptyState
+                icon={Sparkles}
+                title={`Nog geen ${settings.points_name}`}
+                description="Zodra je eerste workshop is bevestigd, zie je hier hoeveel punten je hebt verdiend."
+                action={
+                  <ButtonLink href="/nieuwe-boeking">
+                    {settings.new_booking_cta_label}
+                  </ButtonLink>
+                }
+              />
+            )}
+          </Card>
+
+          {schoolTransactions.length > 0 ? (
+            <Card>
+              <CardHeader
+                title="Gezamenlijke schoolpunten"
+                description={`Voor iedereen van ${organizationName}.`}
+              />
+              <PuntenLijst regels={schoolTransactions} />
+            </Card>
+          ) : null}
+        </div>
 
                 </>
               ),
@@ -324,5 +322,43 @@ export default async function SkoolPartnerPage() {
         />
       </div>
     </>
+  );
+}
+
+/** Een lijst puntenregels: plus of min, omschrijving, datum, waarde en status. */
+function PuntenLijst({ regels }: { regels: LoyaltyTransactionRow[] }) {
+  return (
+    <ul className="divide-y divide-line-soft">
+      {regels.map((transaction) => {
+        const positive = transaction.points > 0;
+        return (
+          <li
+            key={transaction.id}
+            className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5"
+          >
+            <div className="flex min-w-0 items-center gap-4">
+              <span
+                className={`w-20 shrink-0 font-display text-lg ${
+                  positive ? "text-success" : "text-muted"
+                }`}
+              >
+                {positive ? "+" : "−"}
+                {formatPoints(Math.abs(transaction.points))}
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate font-medium">{transaction.description}</span>
+                <span className="block text-sm text-muted">
+                  {formatShortDate(transaction.occurred_at)} ·{" "}
+                  {formatEuroCents(
+                    pointsToCents(Math.abs(transaction.points), transaction.point_value_cents_per_100)
+                  )}
+                </span>
+              </span>
+            </div>
+            <LoyaltyStatusBadge status={transaction.status} />
+          </li>
+        );
+      })}
+    </ul>
   );
 }

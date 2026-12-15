@@ -24,6 +24,8 @@ const COUNTS_TOWARD_AVAILABLE: LoyaltyTransactionStatus[] = [
 export interface LedgerEntry {
   points: number;
   status: LoyaltyTransactionStatus;
+  /** Een overdracht naar het schoolsaldo telt niet als gespaard. */
+  type?: string;
 }
 
 export interface LedgerBalance {
@@ -56,7 +58,8 @@ export function computeBalance(entries: LedgerEntry[]): LedgerBalance {
     // wegstrepen.
     expiredPoints: negate(sumWhere((entry) => entry.status === "expired" && entry.points < 0)),
     lifetimeEarnedPoints: sumWhere(
-      (entry) => entry.points > 0 && COUNTS_TOWARD_AVAILABLE.includes(entry.status)
+      (entry) =>
+        entry.points > 0 && entry.type !== "transfer" && COUNTS_TOWARD_AVAILABLE.includes(entry.status)
     ),
   };
 }

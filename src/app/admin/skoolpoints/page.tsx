@@ -31,6 +31,7 @@ export default async function AdminLoyaltyPage() {
     transactions.map((transaction) => ({
       points: transaction.points,
       status: transaction.status,
+      type: transaction.type,
     }))
   );
 
@@ -68,9 +69,12 @@ export default async function AdminLoyaltyPage() {
                   >
                     {transaction.organizations?.name ?? "—"}
                   </Link>
-                  {transaction.profiles?.full_name ? (
-                    <p className="text-sm text-muted">Contactpersoon: {transaction.profiles.full_name}</p>
-                  ) : null}
+                  <p className="text-sm text-muted">
+                    Saldo:{" "}
+                    {transaction.user_id
+                      ? transaction.profiles?.full_name ?? transaction.profiles?.email ?? "docent"
+                      : "gezamenlijk schoolsaldo"}
+                  </p>
                 </div>
                 <p className="shrink-0 text-right font-semibold">
                   {transaction.points > 0 ? "+" : "−"}{formatPoints(Math.abs(transaction.points))}
@@ -85,7 +89,7 @@ export default async function AdminLoyaltyPage() {
                 <LoyaltyStatusBadge status={transaction.status} />
               </div>
               {transaction.reason ? <p className="break-words text-sm text-muted">Reden: {transaction.reason}</p> : null}
-              {transaction.status === "reversed" || transaction.type === "reversal" ? null : (
+              {transaction.status === "reversed" || transaction.type === "reversal" || transaction.type === "transfer" ? null : (
                 <ActionForm action={reverseTransactionAction} submitLabel="Terugdraaien" variant="secondary">
                   <input type="hidden" name="transaction_id" value={transaction.id} />
                   <Field label="Reden voor terugdraaien" htmlFor={`mobile-reason-${transaction.id}`}>
@@ -104,7 +108,7 @@ export default async function AdminLoyaltyPage() {
               <tr>
                 <th scope="col" className="px-5 py-2.5 font-semibold">Datum</th>
                 <th scope="col" className="px-5 py-2.5 font-semibold">Organisatie</th>
-                <th scope="col" className="px-5 py-2.5 font-semibold">Contactpersoon</th>
+                <th scope="col" className="px-5 py-2.5 font-semibold">Saldo</th>
                 <th scope="col" className="px-5 py-2.5 font-semibold">Omschrijving</th>
                 <th scope="col" className="px-5 py-2.5 font-semibold">Type</th>
                 <th scope="col" className="px-5 py-2.5 text-right font-semibold">Punten</th>
@@ -127,7 +131,11 @@ export default async function AdminLoyaltyPage() {
                       {transaction.organizations?.name ?? "—"}
                     </Link>
                   </td>
-                  <td className="px-5 py-2.5">{transaction.profiles?.full_name ?? "—"}</td>
+                  <td className="px-5 py-2.5">
+                    {transaction.user_id
+                      ? transaction.profiles?.full_name ?? transaction.profiles?.email ?? "Docent"
+                      : <span className="text-muted">Gezamenlijk schoolsaldo</span>}
+                  </td>
                   <td className="px-5 py-2.5">
                     {transaction.description}
                     {transaction.reason ? (
@@ -153,7 +161,8 @@ export default async function AdminLoyaltyPage() {
                     <LoyaltyStatusBadge status={transaction.status} />
                   </td>
                   <td className="px-5 py-2.5">
-                    {transaction.status === "reversed" || transaction.type === "reversal" ? (
+                    {/* Een overdracht is een paar regels; die draai je niet los terug. */}
+                    {transaction.status === "reversed" || transaction.type === "reversal" || transaction.type === "transfer" ? (
                       <span className="text-muted">—</span>
                     ) : (
                       <ActionForm

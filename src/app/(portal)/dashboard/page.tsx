@@ -38,12 +38,15 @@ export const metadata: Metadata = { title: "Dashboard" };
 export default async function DashboardPage() {
   const session = await requireMember();
   const settings = await getSettings();
-  const [{ balance, upcoming, invoices }, cjpTegoed] = await Promise.all([
-    getDashboardData(session.activeOrganizationId),
+  const [{ punten, upcoming, invoices }, cjpTegoed] = await Promise.all([
+    getDashboardData(session.activeOrganizationId, session.userId),
     getCreditBalance(session.activeOrganizationId),
   ]);
 
   const organizationName = session.activeMembership.organization.name;
+  // Jouw eigen SkoolPoints. Het gezamenlijke schoolsaldo staat er los onder.
+  const balance = punten.eigen;
+  const schoolpunten = punten.school.available_points;
   const milestone = settings.loyalty_enabled
     ? nextMilestone(balance.available_points, settings.milestone_step_points)
     : null;
@@ -61,7 +64,7 @@ export default async function DashboardPage() {
   // Net geregistreerd? Dan laten wij twee weken lang zien dat de eerste punten
   // klaarstaan. Daarna staat het gewoon in de puntenhistorie.
   const welkomstbonus = settings.loyalty_enabled
-    ? await getWelcomeBonus(session.activeOrganizationId)
+    ? await getWelcomeBonus(session.activeOrganizationId, session.userId)
     : null;
   const bonusIsRecent = welkomstbonus?.isRecent ?? false;
 
@@ -161,7 +164,7 @@ export default async function DashboardPage() {
 
               <Card>
                 <CardHeader
-                  title="Je voordeel"
+                  title={`Jouw ${settings.points_name}`}
                   action={
                     <Link
                       href="/skoolpartner"
@@ -192,6 +195,13 @@ export default async function DashboardPage() {
                     <p className="text-sm text-muted">
                       {formatPoints(balance.reserved_points)} {settings.points_name} zijn
                       gereserveerd voor een lopend inwisselverzoek.
+                    </p>
+                  ) : null}
+
+                  {schoolpunten > 0 ? (
+                    <p className="rounded-card bg-surface-2 px-3 py-2 text-sm">
+                      <span className="text-muted">Gezamenlijke schoolpunten:</span>{" "}
+                      <strong className="font-display">{formatPoints(schoolpunten)}</strong>
                     </p>
                   ) : null}
 

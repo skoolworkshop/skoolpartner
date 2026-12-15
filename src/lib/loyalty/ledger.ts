@@ -4,7 +4,7 @@ import { recordAudit } from "@/lib/audit";
 import { createServiceSupabase } from "@/lib/supabase/server";
 import { getSettingsWithServiceRole, ratesFromSettings } from "@/lib/settings";
 import { calculateBookingPoints, describeWorkshopEarning } from "@/lib/loyalty/calc";
-import { bookingQualifiesForPoints } from "@/lib/loyalty/period";
+import { bookingQualifiesForDocent } from "@/lib/loyalty/period";
 import { deelnameVanLocatie, oudsteAccountVanLocatie } from "@/lib/loyalty/locatie";
 import type { LoyaltyTransactionRow } from "@/lib/types/database";
 
@@ -45,9 +45,9 @@ export async function awardPointsForBooking(bookingId: string): Promise<AwardRes
   if (booking.needs_review) return { ok: false, skipped: "Boeking wacht nog op controle" };
   if (booking.points_awarded) return { ok: false, skipped: "Punten zijn al toegekend" };
 
-  // De punten zijn voor de schoollocatie. Wij leggen wel vast welke
-  // contactpersoon de boeking deed, en die moet een actief lid van de locatie
-  // zijn: zo weten wij zeker dat de boeking echt bij deze school hoort.
+  // De punten zijn voor de docent wiens e-mailadres op de definitieve
+  // boekingsbevestiging staat. Die moet een actief lid van de locatie zijn:
+  // zo weten wij zeker dat de boeking echt bij deze school hoort.
   const contactEmail = booking.contact_email?.trim().toLowerCase();
   if (!contactEmail) return { ok: false, skipped: "Boeking heeft geen contactpersoon" };
   const { data: beneficiary } = await supabase
@@ -71,7 +71,7 @@ export async function awardPointsForBooking(bookingId: string): Promise<AwardRes
   });
   const { data: account } = await supabase
     .from("loyalty_accounts")
-    .select("id")
+    .select("id, enrolled_at")
     .eq("organization_id", booking.organization_id)
     .eq("user_id", beneficiary.id)
     .maybeSingle();
@@ -81,14 +81,13 @@ export async function awardPointsForBooking(bookingId: string): Promise<AwardRes
     return { ok: false, skipped: "Organisatie neemt niet deel aan SkoolPartner" };
   }
 
-  // Geen punten met terugwerkende kracht. Wij kijken naar het moment waarop de
-  // boeking tot stand kwam, niet naar de factuurdatum en niet naar het moment
-  // waarop wij hem binnenhaalden. Een boeking van 1 september bij een
-  // registratie van 10 september levert dus niets op, ook al komt de factuur
-  // pas op 15 september. De grens is het startmoment van de locatie: de dag
-  // waarop de school ging meedoen, niet de dag waarop deze collega erbij kwam.
-  if (!bookingQualifiesForPoints(booking, deelname.startmoment)) {
-    return { ok: false, skipped: "Boeking dateert van vóór deelname aan SkoolPartner" };
+  // Geen punten met terugwerkende kracht, met één uitzondering: wie zich binnen
+  // zeven dagen na de boeking registreert, krijgt de punten van die boeking nog.
+  // Wij kijken naar het moment waarop de boeking tot stand kwam, niet naar de
+  // factuurdatum en niet naar het moment waarop wij hem binnenhaalden. De grens
+  // is de registratie van deze docent zelf.
+  if (!bookingQualifiesForDocent(booking, account.enrolled_at)) {
+    return { ok: false, skipped: "Boeking dateert van ruim vóór de registratie van de docent" };
   }
 
   const rates = ratesFromSettings(settings);
@@ -258,6 +257,51 @@ export async function awardWelcomeBonus(params: {
   return { ok: true, points: settings.welcome_bonus_points, transactionId: transaction.id };
 }
 
+/**
+ * Een docent is er net bij gekomen. Boekingen die hij in de zeven dagen vóór
+ * zijn registratie deed, tellen alsnog mee voor zijn SkoolPoints.
+ *
+ * awardPointsForBooking bewaakt de regels zelf (definitief, niet geannuleerd,
+ * niet al toegekend, binnen de termijn), dus hier zoeken wij alleen de
+ * boekingen op zijn e-mailadres bij deze locatie op. Geeft het aantal
+ * boekingen terug waarvoor punten zijn vastgelegd.
+ */
+export async function kenRecenteBoekingenToe(params: {
+  organizationId: string;
+  userId: string;
+}): Promise<number> {
+  const supabase = createServiceSupabase();
+  const [{ data: profiel }, { data: account }] = await Promise.all([
+    supabase.from("profiles").select("email").eq("id", params.userId).maybeSingle(),
+    supabase
+      .from("loyalty_accounts")
+      .select("enrolled_at")
+      .eq("organization_id", params.organizationId)
+      .eq("user_id", params.userId)
+      .maybeSingle(),
+  ]);
+  const email = profiel?.email?.trim().toLowerCase();
+  if (!email || !account?.enrolled_at) return 0;
+
+  const { data: boekingen } = await supabase
+    .from("bookings")
+    .select("id, contact_email, booked_at, created_at")
+    .eq("organization_id", params.organizationId)
+    .eq("points_awarded", false)
+    .in("status", ["confirmed", "completed"]);
+
+  let aantal = 0;
+  for (const boeking of boekingen ?? []) {
+    // Exact vergelijken: een e-mailadres met een liggend streepje mag nooit als
+    // patroon een ander adres raken.
+    if (boeking.contact_email?.trim().toLowerCase() !== email) continue;
+    if (!bookingQualifiesForDocent(boeking, account.enrolled_at)) continue;
+    const resultaat = await awardPointsForBooking(boeking.id);
+    if (resultaat.ok) aantal += 1;
+  }
+  return aantal;
+}
+
 /** Bonuspunten voor een geverifieerde review. Maximaal één keer per boeking. */
 export async function awardReviewBonus(params: {
   reviewId: string;
@@ -338,9 +382,9 @@ export async function awardReviewBonus(params: {
 /**
  * Handmatige correctie door een admin. Een reden is verplicht.
  *
- * De correctie gaat op het saldo van de locatie. Een contactpersoon erbij is
- * optioneel: handig om vast te leggen om wie het ging, maar niet nodig. Zo kan
- * een correctie ook als de contactpersoon van toen al is vertrokken.
+ * Met een docent erbij gaat de correctie op zijn persoonlijke saldo. Zonder
+ * docent gaat hij op het gezamenlijke schoolsaldo. Zo kan een correctie ook
+ * als de docent van toen al is vertrokken.
  */
 export async function manualAdjustment(params: {
   organizationId: string;
@@ -382,12 +426,12 @@ export async function manualAdjustment(params: {
   const account = { id: accountId };
 
   if (params.points < 0) {
-    const { data: balance } = await supabase
-      .from("loyalty_balances")
-      .select("available_points")
-      .eq("organization_id", params.organizationId)
-      .maybeSingle();
-    const available = balance?.available_points ?? 0;
+    // Het saldo van precies de eigenaar die de correctie krijgt.
+    const { data: eigenaarSaldo } = await supabase.rpc("loyalty_owner_points", {
+      p_org: params.organizationId,
+      p_user: userId,
+    });
+    const available = typeof eigenaarSaldo === "number" ? eigenaarSaldo : 0;
     if (available + params.points < 0) {
       return { ok: false, message: `Onvoldoende saldo: er is ${available} beschikbaar.` };
     }

@@ -29,7 +29,11 @@ export type InvoiceState =
   | "partially_paid" | "uncollectible" | "reminded" | "unknown";
 export type LoyaltyTransactionType =
   | "earn_workshop" | "earn_review" | "welcome_bonus" | "manual_adjustment"
-  | "redemption_reserve" | "expiry" | "reversal" | "cjp_bonus";
+  | "redemption_reserve" | "expiry" | "reversal" | "cjp_bonus"
+  /** Overdracht naar het gezamenlijke schoolsaldo, altijd als paar (min bij de docent, plus bij de school). */
+  | "transfer";
+/** Van welk saldo een inwisselverzoek komt. */
+export type RedemptionBron = "eigen" | "school";
 export type CjpParkingStatus = "requested" | "in_review" | "confirmed" | "rejected";
 export type CjpCreditType = "parking" | "spend" | "correction" | "refund";
 export type LoyaltyTransactionStatus =
@@ -353,6 +357,8 @@ export type LoyaltyTransactionRow = {
   occurred_at: string;
   created_at: string;
   updated_at: string;
+  /** Bij een overdracht naar het schoolsaldo: van welke docent de punten kwamen. */
+  transfer_from_user_id: string | null;
 };
 
 export type LoyaltyTransactionEventRow = {
@@ -379,6 +385,25 @@ export type LoyaltyBalanceRow = {
   last_earned_at: string | null;
 };
 
+/**
+ * Het saldo van één eigenaar binnen een schoollocatie: een docent (user_id),
+ * of het gezamenlijke schoolsaldo (user_id leeg).
+ */
+export type LoyaltyOwnerBalanceRow = {
+  organization_id: string;
+  user_id: string | null;
+  is_school: boolean;
+  available_points: number;
+  pending_points: number;
+  reserved_points: number;
+  redeemed_points: number;
+  expired_points: number;
+  lifetime_earned_points: number;
+  transferred_in_points: number;
+  transferred_out_points: number;
+  last_earned_at: string | null;
+};
+
 export type RedemptionRequestRow = {
   id: string;
   organization_id: string;
@@ -398,6 +423,8 @@ export type RedemptionRequestRow = {
   decision_note: string | null;
   applied_at: string | null;
   applied_by: string | null;
+  /** Van welk saldo de punten komen. */
+  bron: RedemptionBron;
   created_at: string;
   updated_at: string;
 };
@@ -994,6 +1021,7 @@ export type Database = {
     };
     Views: {
       loyalty_balances: ViewDef<LoyaltyBalanceRow>;
+      loyalty_owner_balances: ViewDef<LoyaltyOwnerBalanceRow>;
       cjp_credit_balances: ViewDef<CjpCreditBalanceRow>;
       cjp_credit_ledger: ViewDef<CjpCreditLedgerRow>;
       enrollment_session_occupancy: ViewDef<EnrollmentSessionOccupancyRow>;
@@ -1045,6 +1073,8 @@ export type Database = {
           p_booking_id?: string | null;
           p_booking_reference?: string | null;
           p_note?: string | null;
+          /** Van welk saldo: het eigen saldo of het gezamenlijke schoolsaldo. */
+          p_bron?: RedemptionBron;
         };
         Returns: RedemptionRequestRow;
       };
@@ -1056,6 +1086,11 @@ export type Database = {
       expire_loyalty_points: { Args: Record<string, never>; Returns: number };
       ensure_loyalty_account: { Args: { p_org: string; p_actor?: string | null }; Returns: string };
       loyalty_available_points: { Args: { p_org: string }; Returns: number };
+      loyalty_owner_points: { Args: { p_org: string; p_user: string | null }; Returns: number };
+      loyalty_transfer_to_school: {
+        Args: { p_org: string; p_user: string; p_reason?: string | null; p_actor?: string | null };
+        Returns: number;
+      };
       is_admin: { Args: { p_user?: string }; Returns: boolean };
       confirm_cjp_parking: {
         Args: { p_request: string; p_actor?: string | null; p_note?: string | null };

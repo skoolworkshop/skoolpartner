@@ -5,7 +5,8 @@ import type { PGlite } from "@electric-sql/pglite";
  *
  * Genoeg om bibliotheekcode die createServiceSupabase gebruikt tegen de echte
  * migraties te laten draaien: select (met count en head), eq, not is null,
- * in, order, limit, maybeSingle, single, insert, update en delete.
+ * in, ilike, order, limit, maybeSingle, single, insert, upsert (met
+ * ignoreDuplicates), update en delete.
  *
  * Ingesloten tabellen zoals "organizations ( name )" worden niet opgehaald;
  * dat veld komt als null terug. Gebruik het dus alleen voor code waarvan het
@@ -110,6 +111,7 @@ class Vraag
   private rijen: Record<string, unknown>[] = [];
   private wijziging: Record<string, unknown> = {};
   private terugSelect = false;
+  private conflict: string | null = null;
 
   constructor(
     private readonly db: PGlite,
@@ -132,6 +134,19 @@ class Vraag
   insert(rijen: Record<string, unknown> | Record<string, unknown>[]) {
     this.soort = "insert";
     this.rijen = Array.isArray(rijen) ? rijen : [rijen];
+    return this;
+  }
+  /** Alleen de vorm die de applicatie gebruikt: bij een botsing niets doen. */
+  upsert(
+    rijen: Record<string, unknown> | Record<string, unknown>[],
+    opties?: { onConflict?: string; ignoreDuplicates?: boolean },
+  ) {
+    if (!opties?.ignoreDuplicates || !opties.onConflict) {
+      throw new Error("upsert wordt alleen met onConflict en ignoreDuplicates ondersteund");
+    }
+    this.soort = "insert";
+    this.rijen = Array.isArray(rijen) ? rijen : [rijen];
+    this.conflict = opties.onConflict;
     return this;
   }
   update(wijziging: Record<string, unknown>) {
@@ -157,8 +172,15 @@ class Vraag
     this.filters.push({ sql: `"${kolom}" is null`, waarden: [] });
     return this;
   }
+  ilike(kolom: string, patroon: string) {
+    this.filters.push({ sql: `"${kolom}" ilike $`, waarden: [patroon] });
+    return this;
+  }
   in(kolom: string, waarden: unknown[]) {
-    this.filters.push({ sql: `"${kolom}" = any($)`, waarden: [waarden] });
+    // Als tekst vergelijken, zodat ook een enumkolom met een lijst teksten werkt,
+    // zoals PostgREST dat doet.
+    const alleTekst = waarden.every((waarde) => typeof waarde === "string");
+    this.filters.push({ sql: alleTekst ? `"${kolom}"::text = any($)` : `"${kolom}" = any($)`, waarden: [waarden] });
     return this;
   }
   contains(kolom: string, waarden: unknown[]) {
@@ -255,10 +277,17 @@ class Vraag
         const r = await this.db.query<Record<string, unknown>>(
           `insert into ${t} (${sleutels.map((s) => `"${s}"`).join(", ")}) values (${sleutels
             .map((_s, i) => `$${i + 1}`)
-            .join(", ")}) returning ${this.terugSelect ? this.cols : "*"}`,
+            .join(", ")})${
+            this.conflict
+              ? ` on conflict (${this.conflict
+                  .split(",")
+                  .map((k) => `"${k.trim()}"`)
+                  .join(", ")}) do nothing`
+              : ""
+          } returning ${this.terugSelect ? this.cols : "*"}`,
           sleutels.map((s) => rij[s]),
         );
-        uit.push(r.rows[0]);
+        if (r.rows[0]) uit.push(r.rows[0]);
       }
       return { data: this.enkel ? (uit[0] ?? null) : uit, count: null };
     }

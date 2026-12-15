@@ -1,0 +1,26 @@
+Snapshot van productie (project Skoolpartner), 15 december 2026, 11:45 UTC, vlak voor
+migratie 20261215160000_punten_per_docent.sql.
+
+Er is geen Supabase-back-up (gratis abonnement). Een volledige kopie van de
+puntentabellen staat buiten git op de computer van Skool Workshop:
+_backup/punten-voor-migratie-054-2026-12-15.json
+
+SkoolPoints-grootboek (loyalty_transactions): 3 regels, samen 1.200 punten.
+
+  Locatie                    Type           Status     Punten  Eigenaar
+  Curio Effent               welcome_bonus  available     100  docent (eerste account)
+  Curio Effent               cjp_bonus      available   1.000  geen (schoolsaldo)
+  Metis Montessori Lyceum    welcome_bonus  available     100  docent (eerste account)
+
+Saldo per locatie (loyalty_balances):
+  Curio Effent               beschikbaar 1.100, in behandeling 0, gereserveerd 0, gespaard 1.100
+  Metis Montessori Lyceum    beschikbaar   100, in behandeling 0, gereserveerd 0, gespaard   100
+
+loyalty_accounts: 2 (één per locatie, beide met een docent).
+loyalty_transaction_events: 3.
+redemption_requests: 0.
+organization_members: 2, beide actief.
+
+Verwacht na de migratie (geen enkele regel verandert):
+  Curio Effent               docent 100, schoolsaldo 1.000, totaal 1.100
+  Metis Montessori Lyceum    docent 100, schoolsaldo     0, totaal   100

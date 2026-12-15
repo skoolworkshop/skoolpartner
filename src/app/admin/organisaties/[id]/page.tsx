@@ -234,9 +234,9 @@ export default async function OrganizationDetailPage({
             <CardBody>
               {saldo ? (
                 <div className="rounded-card border border-line-soft p-4">
-                  <p className="font-semibold">Saldo van deze locatie</p>
+                  <p className="font-semibold">Totaal van deze locatie</p>
                   <p className="text-sm text-muted">
-                    Alle contactpersonen van deze locatie sparen samen voor dit saldo.
+                    De persoonlijke saldi van de docenten en het gezamenlijke schoolsaldo samen.
                   </p>
                   <dl className="mt-3 grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
                     <div><dt className="text-sm text-muted">Beschikbaar</dt><dd className="font-display text-2xl">{formatPoints(saldo.available_points)}</dd><dd className="text-sm text-muted">{formatEuroCents(pointsToCents(saldo.available_points, settings.point_value_cents_per_100))}</dd></div>
@@ -252,6 +252,47 @@ export default async function OrganizationDetailPage({
                 </p>
               )}
 
+              {saldo ? (
+                <div className="mt-5 overflow-x-auto">
+                  <p className="mb-2 font-semibold">Per saldo</p>
+                  <table className="w-full min-w-[520px] text-sm">
+                    <thead>
+                      <tr className="border-b border-line-soft text-left text-muted">
+                        <th className="py-2 pr-3 font-medium">Saldo</th>
+                        <th className="py-2 pr-3 text-right font-medium">Beschikbaar</th>
+                        <th className="py-2 pr-3 text-right font-medium">In behandeling</th>
+                        <th className="py-2 pr-3 text-right font-medium">Gereserveerd</th>
+                        <th className="py-2 text-right font-medium">Totaal gespaard</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line-soft">
+                      {[...detail.ownerBalances]
+                        .sort((a, b) => (a.user_id === null ? -1 : b.user_id === null ? 1 : b.available_points - a.available_points))
+                        .map((eigenaar) => (
+                          <tr key={eigenaar.user_id ?? "school"}>
+                            <td className="py-2 pr-3">
+                              {eigenaar.user_id === null ? (
+                                <span className="font-semibold">Gezamenlijk schoolsaldo</span>
+                              ) : (
+                                <span>
+                                  {eigenaar.profiel?.full_name ?? eigenaar.profiel?.email ?? "Verwijderd account"}
+                                  {members.some((member) => member.user_id === eigenaar.user_id && member.status === "active")
+                                    ? null
+                                    : <span className="text-muted"> · vertrokken</span>}
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-2 pr-3 text-right font-display tabular-nums">{formatPoints(eigenaar.available_points)}</td>
+                            <td className="py-2 pr-3 text-right tabular-nums text-muted">{formatPoints(eigenaar.pending_points)}</td>
+                            <td className="py-2 pr-3 text-right tabular-nums text-muted">{formatPoints(eigenaar.reserved_points)}</td>
+                            <td className="py-2 text-right tabular-nums text-muted">{formatPoints(eigenaar.lifetime_earned_points)}</td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : null}
+
               <details className="group mt-5 border-t border-line-soft pt-4">
                 <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold [&::-webkit-details-marker]:hidden">
                   Handmatige correctie
@@ -261,12 +302,12 @@ export default async function OrganizationDetailPage({
                 <ActionForm action={manualAdjustmentAction} submitLabel="Correctie vastleggen">
                   <input type="hidden" name="organization_id" value={detail.organization.id} />
                   <Field
-                    label="Betrokken contactpersoon"
+                    label="Op welk saldo"
                     htmlFor="user_id"
-                    hint="Optioneel. De correctie gaat altijd op het saldo van de locatie."
+                    hint="Kies een docent voor zijn persoonlijke saldo. Zonder docent gaat de correctie op het gezamenlijke schoolsaldo."
                   >
                     <Select id="user_id" name="user_id" defaultValue="">
-                      <option value="">Geen, alleen de locatie</option>
+                      <option value="">Gezamenlijk schoolsaldo</option>
                       {members.filter((member) => member.status === "active").map((member) => (
                         <option key={member.user_id} value={member.user_id}>
                           {member.profiles?.full_name ?? member.profiles?.email}
