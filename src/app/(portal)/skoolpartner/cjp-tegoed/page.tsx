@@ -59,7 +59,7 @@ export default async function CjpTegoedPage({
       <PageHeader
         eyebrow="CJP"
         title="CJP-tegoed"
-        description="Houdt u CJP-budget over? Parkeer het bij Skool Workshop. Geparkeerd CJP-tegoed blijft beschikbaar totdat u het gebruikt."
+        description="Parkeer jullie resterende CJP-budget bij Skool Workshop. De workshops of cultuurdag plannen we samen met jullie in, binnen hetzelfde schooljaar. In SkoolPartner zien jullie hoeveel tegoed beschikbaar is en hoeveel er al is gebruikt."
       />
 
       <div className="grid gap-5 lg:grid-cols-2">
@@ -106,10 +106,9 @@ export default async function CjpTegoedPage({
               ) : null}
 
               <p className="max-w-2xl text-[15px] leading-relaxed text-muted">
-                Dit tegoed is een bedrag in euro&apos;s en staat helemaal los van uw{" "}
-                {settings.points_name}. Geparkeerd CJP-tegoed blijft bij Skool Workshop beschikbaar
-                totdat u het gebruikt. U geeft bij een boeking aan dat u het wilt gebruiken, dan
-                verrekenen wij het op de factuur.
+                CJP-tegoed is een bedrag in euro&apos;s en staat volledig los van uw{" "}
+                {settings.points_name}. Parkeren levert geen {settings.points_name} op. U geeft bij een
+                boeking aan dat u het tegoed wilt gebruiken, dan verrekenen wij het op de factuur.
               </p>
             </CardBody>
           </Card>
@@ -223,7 +222,7 @@ export default async function CjpTegoedPage({
             title="CJP-budget parkeren"
             description={
               settings.cjp_parking_enabled
-                ? "Vul hieronder in welk bedrag u wilt parkeren. U ziet alles nog een keer op een rij voordat u verstuurt."
+                ? `Vul hieronder in welk bedrag u wilt parkeren. Er geldt geen minimum- of maximumbedrag en parkeren levert geen ${settings.points_name} op. U ziet alles nog een keer op een rij voordat u verstuurt. Geen tijd om het zelf te regelen? Mail ons op ${settings.support_email}, dan verwerken wij de aanvraag namens uw school.`
                 : undefined
             }
           />
