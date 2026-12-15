@@ -11,7 +11,7 @@ export default function NotFound() {
       </p>
       <h1 className="mt-3 text-[32px]">Deze pagina bestaat niet</h1>
       <p className="mt-3 max-w-md text-[15px] text-muted">
-        Misschien is de link verouderd of heeft u geen toegang meer tot dit onderdeel.
+        Misschien is de link verouderd of heb je geen toegang meer tot dit onderdeel.
       </p>
       <Link
         href="/dashboard"

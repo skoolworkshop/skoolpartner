@@ -37,7 +37,7 @@ export default async function ResultsPage() {
           <EmptyState
             icon={FolderDown}
             title="Dit onderdeel staat uit"
-            description="Neem contact op met Skool Workshop als u hier wel gebruik van wilt maken."
+            description="Neem contact op met Skool Workshop als je hier wel gebruik van wilt maken."
           />
         </Card>
       </>
@@ -53,7 +53,7 @@ export default async function ResultsPage() {
         backLabel="Terug naar dashboard"
         eyebrow="Na de workshop"
         title="Resultaten"
-        description={`Het werk dat tijdens uw workshops is gemaakt. Bestanden staan ${settings.results_available_days} dagen klaar, sla ze daarom meteen op een eigen plek op.`}
+        description={`Het werk dat tijdens je workshops is gemaakt. Bestanden staan ${settings.results_available_days} dagen klaar, sla ze daarom meteen op een eigen plek op.`}
       />
 
       {results.length === 0 ? (
@@ -61,7 +61,7 @@ export default async function ResultsPage() {
           <EmptyState
             icon={FolderDown}
             title="Nog geen resultaten"
-            description="Zodra wij na een workshop iets voor u klaarzetten, krijgt u een mail en vindt u het hier terug."
+            description="Zodra wij na een workshop iets voor je klaarzetten, krijg je een mail en vind je het hier terug."
           />
         </Card>
       ) : (
@@ -94,7 +94,7 @@ export default async function ResultsPage() {
                   {verlopen ? (
                     <Alert tone="info" title="Deze bestanden zijn verwijderd">
                       De downloadperiode is voorbij, daarom hebben wij de bestanden van onze
-                      servers gehaald. Heeft u ze alsnog nodig? Mail ons op{" "}
+                      servers gehaald. Heb je ze alsnog nodig? Mail ons op{" "}
                       {settings.support_email}, dan kijken we of we ze opnieuw kunnen klaarzetten.
                     </Alert>
                   ) : (

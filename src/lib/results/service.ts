@@ -265,7 +265,7 @@ export async function createDownloadUrl(params: {
       .eq("status", "active")
       .maybeSingle();
 
-    if (!membership) return { error: "U heeft geen toegang tot dit bestand." };
+    if (!membership) return { error: "Je hebt geen toegang tot dit bestand." };
   }
 
   // Ook externe links gaan pas naar buiten nadat de setstatus en het actieve

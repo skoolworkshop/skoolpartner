@@ -224,7 +224,7 @@ export default async function BoekingPage({ params }: { params: Promise<{ id: st
                 <p className="text-sm text-muted">
                   {spaartMee
                     ? "De punten voor deze boeking verschijnen hier zodra ze zijn toegekend."
-                    : "Deze workshop is geboekt voordat uw school meedeed met SkoolPartner en levert daarom geen punten op."}
+                    : "Deze workshop is geboekt voordat je school meedeed met SkoolPartner en levert daarom geen punten op."}
                 </p>
               </CardBody>
             )}

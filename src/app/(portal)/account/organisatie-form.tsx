@@ -128,8 +128,8 @@ export function OrganisatieGegevens({
             <p className="text-sm text-muted">
               {logoUrl
                 ? logoSource === "handmatig"
-                  ? "Logo door uw school ingesteld."
-                  : "Logo opgehaald van uw website."
+                  ? "Logo door je school ingesteld."
+                  : "Logo opgehaald van je website."
                 : "Nog geen logo. In het menu staat nu het standaardicoon."}
             </p>
           </div>
@@ -168,9 +168,9 @@ export function OrganisatieGegevens({
             <div className="border-t border-line-soft pt-4">
               <form action={siteAction} className="space-y-3">
                 <Field
-                  label="Website van uw school"
+                  label="Website van je school"
                   htmlFor="website"
-                  hint="Hier zoeken wij uw logo als u het niet zelf uploadt."
+                  hint="Hier zoeken wij je logo als je het niet zelf uploadt."
                 >
                   <Input
                     id="website"
@@ -304,7 +304,7 @@ export function OrganisatieGegevens({
           <Field
             label="Algemeen telefoonnummer organisatie"
             htmlFor="organization_phone"
-            hint="Uw persoonlijke telefoonnummer staat afzonderlijk bij Uw gegevens."
+            hint="Je persoonlijke telefoonnummer staat afzonderlijk bij Je gegevens."
             showOptional={false}
           >
             <Input id="organization_phone" name="organization_phone" type="tel" defaultValue={organizationPhone} autoComplete="tel" />
@@ -319,7 +319,7 @@ export function OrganisatieGegevens({
       <div className="border-t border-line-soft pt-5">
         {hasCjp === true && !cjpNumber ? (
           <Alert tone="warning" className="mb-3">
-            Vul het CJP-schoolnummer van uw school aan.
+            Vul het CJP-schoolnummer van je school aan.
           </Alert>
         ) : null}
 

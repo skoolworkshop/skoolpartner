@@ -8,9 +8,9 @@ export default function NoAccessPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-[28px]">U heeft geen toegang tot deze pagina</h1>
+        <h1 className="text-[28px]">Je hebt geen toegang tot deze pagina</h1>
         <p className="mt-2 text-[15px] text-muted">
-          Uw account heeft niet de rechten die voor deze pagina nodig zijn. Klopt dit niet? Neem
+          Je account heeft niet de rechten die voor deze pagina nodig zijn. Klopt dit niet? Neem
           dan contact op met Skool Workshop.
         </p>
       </div>

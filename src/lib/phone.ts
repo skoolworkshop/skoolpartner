@@ -21,7 +21,7 @@ export interface PhoneResult {
 export function normalizePhone(raw: string): PhoneResult {
   const trimmed = raw.trim();
   if (trimmed === "") {
-    return { ok: false, message: "Vul uw telefoonnummer in." };
+    return { ok: false, message: "Vul je telefoonnummer in." };
   }
 
   // Alles weghalen wat geen cijfer of leidende plus is.

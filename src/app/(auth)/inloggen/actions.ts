@@ -60,7 +60,7 @@ export async function sendLoginLink(
     return { status: "error", message: "Vul een geldig e-mailadres in.", ...common };
   }
   if (allowSignUp && (firstName.length < 2 || lastName.length < 2)) {
-    return { status: "error", message: "Vul uw voor- en achternaam in.", ...common };
+    return { status: "error", message: "Vul je voor- en achternaam in.", ...common };
   }
   // Klopt de configuratie wel? Een .env.local met voorbeeldwaarden erin levert
   // anders een onverklaarbare "versturen is niet gelukt" op.

@@ -80,17 +80,17 @@ export function validateRegistration(input: RegistrationInput): RegistrationResu
   const city = input.city.trim();
   const addition = input.houseNumberAddition.trim();
 
-  if (firstName.length < 2) errors.firstName = "Vul uw voornaam in.";
-  if (lastName.length < 2) errors.lastName = "Vul uw achternaam in.";
-  if (jobTitle.length < 2) errors.jobTitle = "Vul uw functie in, bijvoorbeeld cultuurcoördinator.";
+  if (firstName.length < 2) errors.firstName = "Vul je voornaam in.";
+  if (lastName.length < 2) errors.lastName = "Vul je achternaam in.";
+  if (jobTitle.length < 2) errors.jobTitle = "Vul je functie in, bijvoorbeeld cultuurcoördinator.";
 
   const phone = normalizePhone(input.phone);
   if (!phone.ok || !phone.value) {
-    errors.phone = phone.message ?? "Vul uw telefoonnummer in.";
+    errors.phone = phone.message ?? "Vul je telefoonnummer in.";
   }
 
   if (organizationName.length < 2) {
-    errors.organizationName = "Vul de naam van uw school of organisatie in.";
+    errors.organizationName = "Vul de naam van je school of organisatie in.";
   }
 
   if (street.length < 2) errors.street = "Vul de straatnaam in.";

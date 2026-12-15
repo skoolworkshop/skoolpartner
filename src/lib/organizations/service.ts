@@ -129,10 +129,10 @@ export async function requestMembership(params: {
     .maybeSingle();
 
   if (existing?.status === "active") {
-    return { ok: true, message: "U bent al lid van deze organisatie." };
+    return { ok: true, message: "Je bent al lid van deze organisatie." };
   }
   if (existing?.status === "pending") {
-    return { ok: true, message: "Uw aanvraag staat al klaar voor goedkeuring." };
+    return { ok: true, message: "Je aanvraag staat al klaar voor goedkeuring." };
   }
 
   const { error } = await supabase.from("organization_members").upsert(
@@ -413,7 +413,7 @@ export async function createOrganization(params: {
     return {
       ok: false,
       message:
-        "Het aanmaken lukte niet. Neem contact op met Skool Workshop, dan zetten wij uw organisatie klaar.",
+        "Het aanmaken lukte niet. Neem contact op met Skool Workshop, dan zetten wij je organisatie klaar.",
       technicalReason: error?.message ?? "onbekende fout",
     };
   }

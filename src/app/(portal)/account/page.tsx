@@ -34,15 +34,15 @@ export default async function AccountPage() {
       <PageHeader
         backHref="/dashboard"
         backLabel="Terug naar dashboard"
-        eyebrow="Uw gegevens"
+        eyebrow="Je gegevens"
         title="Account"
-        description="Uw gegevens en uw koppeling met de organisatie."
+        description="Je gegevens en je koppeling met de organisatie."
       />
 
       {!status.complete ? (
-        <Alert tone="warning" title="Maak uw account compleet" className="mb-5">
-          Wij missen nog {missingLabel(status.missing)}. Uw naam en telefoonnummer vult u hieronder
-          zelf aan. Ook uw inlogadres kunt u veilig hieronder wijzigen; het nieuwe adres moet eerst
+        <Alert tone="warning" title="Maak je account compleet" className="mb-5">
+          Wij missen nog {missingLabel(status.missing)}. Je naam en telefoonnummer vul je hieronder
+          zelf aan. Ook je inlogadres kun je veilig hieronder wijzigen; het nieuwe adres moet eerst
           via e-mail worden bevestigd.
         </Alert>
       ) : null}
@@ -53,11 +53,11 @@ export default async function AccountPage() {
         tabs={[
           {
             sleutel: "gegevens",
-            label: "Uw gegevens",
+            label: "Je gegevens",
             inhoud: (
               <div className="max-w-2xl">
         <Card>
-          <CardHeader title="Uw gegevens" />
+          <CardHeader title="Je gegevens" />
           <CardBody>
             <ProfileForm
               firstName={session.profile?.first_name ?? (session.profile?.full_name?.split(" ")[0] ?? "")}
@@ -79,7 +79,7 @@ export default async function AccountPage() {
           <Card>
             <CardHeader
               title="Organisatiegegevens"
-              description="De schoolgegevens zijn gedeeld. Uw CJP-nummer hieronder is persoonlijk en wordt niet met collega's samengevoegd."
+              description="De schoolgegevens zijn gedeeld. Je CJP-nummer hieronder is persoonlijk en wordt niet met collega's samengevoegd."
             />
             <CardBody>
               <OrganisatieGegevens
@@ -99,7 +99,7 @@ export default async function AccountPage() {
             </CardBody>
           </Card>
           <Card>
-            <CardHeader title="Uw organisaties" />
+            <CardHeader title="Je organisaties" />
             <ul className="divide-y divide-line-soft">
               {session.memberships.map((membership) => (
                 <li
@@ -141,11 +141,11 @@ export default async function AccountPage() {
           <Card>
             <CardHeader
               title="Privacy en gegevens"
-              description="SkoolPartner bewaart alleen wat nodig is voor uw boekingen, facturen en communicatie."
+              description="SkoolPartner bewaart alleen wat nodig is voor je boekingen, facturen en communicatie."
             />
             <CardBody className="space-y-5 text-sm text-muted">
               <p>
-                Wilt u weten welke gegevens wij van u vastleggen, of wilt u gegevens laten
+                Wil je weten welke gegevens wij van je vastleggen, of wil je gegevens laten
                 verwijderen? Mail dan naar{" "}
                 <a
                   className="font-semibold text-ink underline underline-offset-4"
@@ -153,8 +153,8 @@ export default async function AccountPage() {
                 >
                   {settings.support_email}
                 </a>
-                . Uw SkoolPoints en facturen horen bij uw organisatie en blijven daar bewaard,
-                ook als uw persoonlijke account wordt verwijderd.
+                . Je SkoolPoints en facturen horen bij je organisatie en blijven daar bewaard,
+                ook als je persoonlijke account wordt verwijderd.
               </p>
 
               <div className="border-t border-line-soft pt-5">

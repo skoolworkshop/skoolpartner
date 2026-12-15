@@ -43,7 +43,7 @@ export function ContinueInOriginalTab({ next, channel }: { next: string; channel
         <CheckCircle2 aria-hidden className="mx-auto mt-8 size-12 text-success" />
         <h1 className="mt-4 text-[28px]">E-mailadres bevestigd</h1>
         <p className="mt-2 text-muted">
-          U gaat verder in het tabblad waarin u uw e-mailadres heeft ingevuld. U kunt ook hier
+          Je gaat verder in het tabblad waarin je je e-mailadres hebt ingevuld. Je kunt ook hier
           doorgaan als dat tabblad niet meer openstaat.
         </p>
         <Button className="mt-6 w-full" onClick={() => router.replace(next)}>

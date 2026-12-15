@@ -115,9 +115,9 @@ export function RegistrationForm({
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-[28px]">Maak uw registratie compleet</h1>
+        <h1 className="text-[28px]">Maak je registratie compleet</h1>
         <p className="mt-2 text-[15px] text-muted">
-          Uw e-mailadres is bevestigd. Nog één keer uw gegevens, dan is uw SkoolPartner-account
+          Je e-mailadres is bevestigd. Nog één keer je gegevens, dan is je SkoolPartner-account
           klaar. Vanaf dat moment sparen nieuwe workshopboekingen SkoolPoints.
         </p>
       </div>
@@ -129,13 +129,13 @@ export function RegistrationForm({
       {/* Organisatie kiezen staat bewust buiten het formulier: zoeken mag het
           ingevulde formulier niet wegvagen. */}
       <section className="space-y-3 rounded-card border border-line-soft bg-surface-1 p-5">
-        <h2 className="font-display text-base">Uw school of organisatie</h2>
+        <h2 className="font-display text-base">Je school of organisatie</h2>
 
         {suggestions.length > 0 ? (
           <>
             <p className="text-sm text-muted">
-              Op basis van uw e-mailadres denken wij dat u hierbij hoort. Dit is een suggestie; wij
-              geven direct toegang als uw geverifieerde schooladres klopt. Alleen een onbekend
+              Op basis van je e-mailadres denken wij dat je hierbij hoort. Dit is een suggestie; wij
+              geven direct toegang als je geverifieerde schooladres klopt. Alleen een onbekend
               adres controleren wij eerst.
             </p>
             <ul className="space-y-2">
@@ -150,7 +150,7 @@ export function RegistrationForm({
 
         <form action={searchAction} className="flex gap-2 pt-1">
           <label htmlFor="query" className="sr-only">
-            Zoek uw organisatie
+            Zoek je organisatie
           </label>
           <Input id="query" name="query" placeholder="Zoek op naam" className="flex-1" />
           <Button type="submit" variant="secondary" aria-label="Zoeken">
@@ -179,8 +179,8 @@ export function RegistrationForm({
         {gekozen ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-accent/35 bg-accent-soft/25 px-4 py-3">
             <p className="text-sm">
-              U meldt zich aan bij <strong>{gekozen.name}</strong>. Met een herkend schooladres gaat
-              u na afronden direct naar het klantportaal.
+              Je meldt je aan bij <strong>{gekozen.name}</strong>. Met een herkend schooladres ga
+              je na afronden direct naar het klantportaal.
             </p>
             <button
               type="button"
@@ -192,7 +192,7 @@ export function RegistrationForm({
           </div>
         ) : (
           <p className="text-sm text-muted">
-            Staat uw organisatie er niet bij? Vul hieronder de naam en het adres in, dan maken wij
+            Staat je organisatie er niet bij? Vul hieronder de naam en het adres in, dan maken wij
             haar aan.
           </p>
         )}
@@ -224,7 +224,7 @@ export function RegistrationForm({
           </Field>
         </div>
 
-        <Field label="E-mailadres" htmlFor="email" required hint="Dit is ook uw inlogadres.">
+        <Field label="E-mailadres" htmlFor="email" required hint="Dit is ook je inlogadres.">
           <Input id="email" name="email" type="email" defaultValue={email} disabled />
         </Field>
 
@@ -248,7 +248,7 @@ export function RegistrationForm({
             htmlFor="phone"
             required
             error={fout("phone")}
-            hint="Zodat wij u op de dag van de workshop kunnen bereiken."
+            hint="Zodat wij je op de dag van de workshop kunnen bereiken."
           >
             <Input
               id="phone"
@@ -358,7 +358,7 @@ export function RegistrationForm({
             Alleen wie zegt er een te hebben, vult hem ook in. */}
         <fieldset className="space-y-2">
           <legend className="block text-sm font-semibold text-ink">
-            Heeft uw school een CJP-schoolnummer?
+            Heeft je school een CJP-schoolnummer?
           </legend>
           <div className="flex flex-wrap gap-2">
             {(
@@ -408,7 +408,7 @@ export function RegistrationForm({
 
           {cjp === "onbekend" ? (
             <p className="text-sm text-muted">
-              Geen probleem. U kunt het nummer later toevoegen bij Account, en het is nergens voor
+              Geen probleem. Je kunt het nummer later toevoegen bij Account, en het is nergens voor
               nodig om SkoolPartner te gebruiken.
             </p>
           ) : null}
@@ -417,7 +417,7 @@ export function RegistrationForm({
         <Submit>Registratie afronden</Submit>
 
         <p className="text-sm text-muted">
-          Na een complete registratie gaat u direct naar het klantportaal. Alleen wanneer een
+          Na een complete registratie ga je direct naar het klantportaal. Alleen wanneer een
           e-mailadres niet bij een bestaande organisatie kan worden geverifieerd, controleren wij
           de koppeling eerst om klantgegevens te beschermen.
         </p>

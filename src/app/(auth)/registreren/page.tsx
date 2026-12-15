@@ -11,12 +11,12 @@ export default function RegisterPage() {
       <LoginForm mode="register" next="/aanmelden" />
       <div className="mt-8 space-y-3 text-sm text-muted">
         <p>
-          SkoolPartner is een programma waar u zelf voor kiest. U spaart SkoolPoints op nieuwe
-          workshopboekingen vanaf het moment dat uw registratie is afgerond. Boekingen en facturen
-          van vóór uw deelname tellen niet mee.
+          SkoolPartner is een programma waar je zelf voor kiest. Je spaart SkoolPoints op nieuwe
+          workshopboekingen vanaf het moment dat je registratie is afgerond. Boekingen en facturen
+          van vóór je deelname tellen niet mee.
         </p>
         <p>
-          Heeft u al een account?{" "}
+          Heb je al een account?{" "}
           <Link
             href="/inloggen"
             className="font-semibold text-ink underline underline-offset-4 hover:text-accent-strong"

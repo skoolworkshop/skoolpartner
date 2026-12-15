@@ -52,7 +52,7 @@ export function ProfileForm({
         label="E-mailadres"
         htmlFor="email"
         required
-        hint="Hiermee logt u in. Bij wijzigen ontvangt u een bevestiging op het nieuwe adres."
+        hint="Hiermee log je in. Bij wijzigen ontvang je een bevestiging op het nieuwe adres."
       >
         <Input id="email" name="email" type="email" defaultValue={email} autoComplete="email" required />
       </Field>
@@ -61,7 +61,7 @@ export function ProfileForm({
         label="Telefoonnummer"
         htmlFor="phone"
         required
-        hint="Zodat wij u op de dag van de workshop kunnen bereiken. Een nummer uit het buitenland? Zet de landcode ervoor, bijvoorbeeld +32."
+        hint="Zodat wij je op de dag van de workshop kunnen bereiken. Een nummer uit het buitenland? Zet de landcode ervoor, bijvoorbeeld +32."
       >
         <Input
           id="phone"
@@ -98,7 +98,7 @@ export function LeaveOrganizationForm({
       {state.status === "ok" ? <Alert tone="success">{state.message}</Alert> : null}
       {state.status === "error" ? <Alert tone="danger">{state.message}</Alert> : null}
       <p className="text-sm text-muted">
-        U verliest hiermee de toegang tot de boekingen en facturen van{" "}
+        Je verliest hiermee de toegang tot de boekingen en facturen van{" "}
         {organizationName}. De gegevens van de organisatie zelf blijven bestaan.
       </p>
       <Button type="submit" variant="secondary">

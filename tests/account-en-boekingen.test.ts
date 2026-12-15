@@ -78,9 +78,9 @@ describe("account compleet", () => {
   });
 
   it("schrijft dat leesbaar op", () => {
-    expect(missingLabel(["telefoonnummer"])).toBe("uw telefoonnummer");
+    expect(missingLabel(["telefoonnummer"])).toBe("je telefoonnummer");
     expect(missingLabel(["e-mailadres", "telefoonnummer"])).toBe(
-      "uw e-mailadres en uw telefoonnummer"
+      "je e-mailadres en je telefoonnummer"
     );
   });
 });

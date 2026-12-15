@@ -160,7 +160,7 @@ export async function lookupOrganizationAddress(input: {
       console.error("[organisatie] adres opzoeken mislukt", error);
       return {
         status: "error",
-        message: "Automatisch zoeken lukte nu niet. U kunt het adres wel handmatig invullen.",
+        message: "Automatisch zoeken lukte nu niet. Je kunt het adres wel handmatig invullen.",
       };
     }
   }

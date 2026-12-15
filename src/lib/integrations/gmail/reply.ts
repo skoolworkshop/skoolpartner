@@ -160,7 +160,7 @@ export async function sendPortalReply(params: {
       return {
         ok: false,
         message:
-          "Uw bericht is niet verstuurd. De mailkoppeling staat nog niet helemaal goed; wij hebben er bericht van gekregen en pakken het op.",
+          "Je bericht is niet verstuurd. De mailkoppeling staat nog niet helemaal goed; wij hebben er bericht van gekregen en pakken het op.",
       };
     }
 

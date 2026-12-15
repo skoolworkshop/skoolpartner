@@ -34,10 +34,10 @@ export function BookingThankYou({ organizationName }: { organizationName: string
           <CheckCircle2 aria-hidden className="size-11" strokeWidth={2.2} />
         </span>
         <p className="eyebrow mt-7">Aanvraag ontvangen</p>
-        <h1 className="mt-2 text-[34px] sm:text-[42px]">Bedankt voor uw aanvraag!</h1>
+        <h1 className="mt-2 text-[34px] sm:text-[42px]">Bedankt voor je aanvraag!</h1>
         <p className="mx-auto mt-4 max-w-xl text-[16px] leading-relaxed text-muted sm:text-[18px]">
           De workshopaanvraag van <strong className="text-ink">{organizationName}</strong> is goed
-          bij ons binnengekomen. Skool Workshop neemt contact met u op over de mogelijkheden en
+          bij ons binnengekomen. Skool Workshop neemt contact met je op over de mogelijkheden en
           vervolgstappen.
         </p>
 

@@ -14,11 +14,11 @@ export default async function WaitingPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-[28px]">Uw aanvraag is ontvangen</h1>
+        <h1 className="text-[28px]">Je aanvraag is ontvangen</h1>
         <p className="mt-2 text-[15px] text-muted">
-          We controleren of u bij{" "}
+          We controleren of je bij{" "}
           <strong className="text-ink">{session.pendingMemberships[0].organizationName}</strong>{" "}
-          hoort. Zodra dat rond is, krijgt u toegang tot SkoolPartner. Meestal is dat binnen één
+          hoort. Zodra dat rond is, krijg je toegang tot SkoolPartner. Meestal is dat binnen één
           werkdag geregeld.
         </p>
       </div>

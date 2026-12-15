@@ -101,9 +101,9 @@ export function buildHighlight(input: {
       return {
         tone: "feest",
         title: `Er zijn nieuwe ${input.pointsName} bijgeschreven.`,
-        description: "Uw spaartegoed is bijgewerkt na de laatste workshop.",
+        description: "Je spaartegoed is bijgewerkt na de laatste workshop.",
         href: "/skoolpartner",
-        linkLabel: "Bekijk uw tegoed",
+        linkLabel: "Bekijk je tegoed",
       };
     }
   }
@@ -115,7 +115,7 @@ export function buildHighlight(input: {
       title: `${input.pendingPoints} ${input.pointsName} staan klaar.`,
       description: "Zodra de bijbehorende factuur is voldaan, komen ze beschikbaar.",
       href: "/skoolpartner",
-      linkLabel: "Bekijk uw tegoed",
+      linkLabel: "Bekijk je tegoed",
     };
   }
 

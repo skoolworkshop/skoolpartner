@@ -65,7 +65,7 @@ export function RedeemForm({
   if (teWeinig) {
     return (
       <Alert tone="info" title="Nog niet genoeg punten">
-        U kunt {pointsName} inwisselen vanaf {formatPoints(minimumPoints)} punten. U heeft er nu{" "}
+        Je kunt {pointsName} inwisselen vanaf {formatPoints(minimumPoints)} punten. Je hebt er nu{" "}
         {formatPoints(availablePoints)}.
       </Alert>
     );
@@ -74,9 +74,9 @@ export function RedeemForm({
   if (bookings.length === 0) {
     return (
       <Alert tone="info" title="Nog geen bevestigde workshop om het voordeel op te gebruiken">
-        U kunt {pointsName} gebruiken op een workshop waarvan de datum al definitief is bevestigd en
-        die nog moet komen. Zodra u zo&apos;n boeking heeft, kunt u hier uw punten inwisselen. U
-        heeft nu {formatPoints(availablePoints)} punten, goed voor{" "}
+        Je kunt {pointsName} gebruiken op een workshop waarvan de datum al definitief is bevestigd en
+        die nog moet komen. Zodra je zo&apos;n boeking hebt, kun je hier je punten inwisselen. Je
+        hebt nu {formatPoints(availablePoints)} punten, goed voor{" "}
         {formatEuroCents(pointsToCents(availablePoints, pointValueCentsPer100))} voordeel.
       </Alert>
     );
@@ -92,7 +92,7 @@ export function RedeemForm({
           <p className="font-display text-[19px] leading-snug">Klopt dit zo?</p>
           <dl className="mt-4 space-y-2 text-[15px]">
             <div className="flex flex-wrap justify-between gap-2">
-              <dt className="text-muted">U wisselt in</dt>
+              <dt className="text-muted">Je wisselt in</dt>
               <dd className="font-semibold">
                 {formatPoints(points)} {pointsName}
               </dd>
@@ -113,7 +113,7 @@ export function RedeemForm({
 
           <p className="mt-4 text-sm text-muted">
             Wij reserveren deze punten meteen, zodat ze niet dubbel gebruikt kunnen worden. Zij
-            worden pas definitief afgeschreven zodra wij het voordeel op uw factuur hebben verwerkt.
+            worden pas definitief afgeschreven zodra wij het voordeel op je factuur hebben verwerkt.
           </p>
         </div>
 
@@ -183,7 +183,7 @@ export function RedeemForm({
         </Field>
 
         <Field
-          label={`Hoeveel ${pointsName} wilt u inwisselen?`}
+          label={`Hoeveel ${pointsName} wil je inwisselen?`}
           htmlFor="points"
           required
           hint={

@@ -146,7 +146,7 @@ export function LoginForm({ mode = "login", next = "/dashboard" }: { mode?: "log
       <div>
         <p className="eyebrow mb-2 text-accent-strong">Welkom bij SkoolPartner</p>
         <h1 className="text-[30px]">{mode === "register" ? "Account aanmaken" : "Inloggen op SkoolPartner"}</h1>
-        <p className="mt-2 text-[15px] text-muted">{mode === "register" ? "Vul uw naam en e-mailadres in. Daarna bevestigt u uw adres met een tijdelijke code en vult u de schoolgegevens aan." : "Vul uw e-mailadres in. U ontvangt een tijdelijke verificatiecode; een wachtwoord is niet nodig."}</p>
+        <p className="mt-2 text-[15px] text-muted">{mode === "register" ? "Vul je naam en e-mailadres in. Daarna bevestig je je adres met een tijdelijke code en vul je de schoolgegevens aan." : "Vul je e-mailadres in. Je ontvangt een tijdelijke verificatiecode; een wachtwoord is niet nodig."}</p>
       </div>
       {state.status === "error" ? <Alert tone="danger">{state.message}</Alert> : null}
       <form action={formAction} onSubmit={prepareTabChannel} className="space-y-4">
@@ -159,7 +159,7 @@ export function LoginForm({ mode = "login", next = "/dashboard" }: { mode?: "log
             <Field label="Achternaam" htmlFor="last_name" required><Input id="last_name" name="last_name" autoComplete="family-name" placeholder="de Vries" defaultValue={state.lastName} required /></Field>
           </div>
         ) : null}
-        <Field label="E-mailadres" htmlFor="email" required hint={mode === "register" ? "Gebruik bij voorkeur het adres van uw school of organisatie." : undefined}>
+        <Field label="E-mailadres" htmlFor="email" required hint={mode === "register" ? "Gebruik bij voorkeur het adres van je school of organisatie." : undefined}>
           <Input id="email" name="email" type="email" autoComplete="email" inputMode="email" placeholder="naam@uwschool.nl" defaultValue={state.email} required />
         </Field>
         <SubmitButton><Mail aria-hidden className="size-4" />Verificatiecode sturen</SubmitButton>

@@ -105,10 +105,10 @@ export default async function DashboardPage() {
       {/* Zelf aangemeld en nog niet gekoppeld? Dan verwacht deze klant data die
           er nog niet is. Dat leggen we uit in plaats van een leeg scherm. */}
       {session.activeMembership.organization.verified_at === null ? (
-        <Alert tone="info" title="Wij koppelen uw gegevens nog" className="mb-5">
-          Fijn dat u er bent. Uw boekingen, facturen en SkoolPoints verschijnen zodra wij{" "}
-          {organizationName} hebben gekoppeld aan uw dossier. Meestal is dat binnen één werkdag
-          geregeld. U kunt ondertussen gerust rondkijken.
+        <Alert tone="info" title="Wij koppelen je gegevens nog" className="mb-5">
+          Fijn dat je er bent. Je boekingen, facturen en SkoolPoints verschijnen zodra wij{" "}
+          {organizationName} hebben gekoppeld aan je dossier. Meestal is dat binnen één werkdag
+          geregeld. Je kunt ondertussen gerust rondkijken.
         </Alert>
       ) : null}
 
@@ -162,7 +162,7 @@ export default async function DashboardPage() {
 
               <Card>
                 <CardHeader
-                  title="Uw voordeel"
+                  title="Je voordeel"
                   action={
                     <Link
                       href="/skoolpartner"
@@ -262,7 +262,7 @@ export default async function DashboardPage() {
             <EmptyState
               icon={CalendarDays}
               title="Nog geen workshop gepland"
-              description="Zodra een boeking definitief is, ziet u die hier terug."
+              description="Zodra een boeking definitief is, zie je die hier terug."
               action={
                 <ButtonLink href="/nieuwe-boeking" variant="secondary" size="sm">
                   {settings.new_booking_cta_label}
@@ -414,7 +414,7 @@ function CjpTegoedKaart({ bedragCents, puntenNaam }: { bedragCents: number; punt
           </span>
           <span className="text-muted">beschikbaar</span>
         </p>
-        <p className="text-sm text-muted">Eurotegoed bij Skool Workshop, los van uw {puntenNaam}.</p>
+        <p className="text-sm text-muted">Eurotegoed bij Skool Workshop, los van je {puntenNaam}.</p>
       </div>
       <span className="inline-flex w-full items-center justify-end gap-1 font-semibold sm:w-auto">
         Bekijk tegoed

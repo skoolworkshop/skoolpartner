@@ -219,8 +219,9 @@ describe("CJP-pagina van de klant", () => {
   it("legt uit dat de school parkeert en dat we binnen hetzelfde schooljaar inplannen, zoals op de website", async () => {
     const leeg = tekst(await render());
     expect(leeg).toContain(
-      "Parkeer je resterende CJP-budget bij Skool Workshop. De workshops of cultuurdag plannen we samen met jou in, binnen hetzelfde schooljaar. In SkoolPartner zie je hoeveel tegoed beschikbaar is en hoeveel er al is gebruikt.",
+      "Parkeer je resterende CJP-budget bij Skool Workshop. De workshops of cultuurdag plannen we samen met jou in, binnen hetzelfde schooljaar.",
     );
+    expect(leeg).not.toContain("In SkoolPartner zie je hoeveel tegoed");
     // Geen tekst dat het tegoed vervalt of een looptijd heeft.
     expect(leeg).not.toMatch(/vervalt|looptijd|totdat (u|je) het gebruikt/i);
   });

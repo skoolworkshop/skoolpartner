@@ -59,7 +59,7 @@ export default async function CjpTegoedPage({
       <PageHeader
         eyebrow="CJP"
         title="CJP-tegoed"
-        description="Parkeer je resterende CJP-budget bij Skool Workshop. De workshops of cultuurdag plannen we samen met jou in, binnen hetzelfde schooljaar. In SkoolPartner zie je hoeveel tegoed beschikbaar is en hoeveel er al is gebruikt."
+        description="Parkeer je resterende CJP-budget bij Skool Workshop. De workshops of cultuurdag plannen we samen met jou in, binnen hetzelfde schooljaar."
       />
 
       <div className="grid gap-5 lg:grid-cols-2">

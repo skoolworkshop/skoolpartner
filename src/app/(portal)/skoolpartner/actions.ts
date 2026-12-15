@@ -42,7 +42,7 @@ export async function requestRedemption(
   if (!bookingId) {
     return {
       status: "error",
-      message: "Kies eerst de bevestigde workshop waarvoor u de punten wilt gebruiken.",
+      message: "Kies eerst de bevestigde workshop waarvoor je de punten wilt gebruiken.",
     };
   }
 
@@ -113,7 +113,7 @@ export async function requestRedemption(
   return {
     status: "ok",
     message:
-      "Uw verzoek is ontvangen. De punten zijn gereserveerd; wij verwerken het voordeel bij uw volgende boeking.",
+      "Je verzoek is ontvangen. De punten zijn gereserveerd; wij verwerken het voordeel bij je volgende boeking.",
   };
 }
 
@@ -147,7 +147,7 @@ export async function cancelRedemption(
   });
 
   revalidatePath("/skoolpartner");
-  return { status: "ok", message: "Uw verzoek is geannuleerd en de punten zijn weer beschikbaar." };
+  return { status: "ok", message: "Je verzoek is geannuleerd en de punten zijn weer beschikbaar." };
 }
 
 /** Databasefouten omzetten naar begrijpelijke taal, zonder technische details. */
@@ -158,18 +158,18 @@ function vertaalDatabaseFout(message: string): string {
   if (message.includes("Minimaal")) return message.slice(message.indexOf("Minimaal"));
   if (message.includes("Maximaal")) return message.slice(message.indexOf("Maximaal"));
   if (message.includes("niet actief")) return "SkoolPartner is op dit moment niet actief.";
-  if (message.includes("Geen toegang")) return "U heeft geen toegang tot deze organisatie.";
+  if (message.includes("Geen toegang")) return "Je hebt geen toegang tot deze organisatie.";
   if (message.includes("neemt nog niet deel")) {
-    return "Uw organisatie neemt nog niet deel aan SkoolPartner.";
+    return "Je organisatie neemt nog niet deel aan SkoolPartner.";
   }
   if (message.includes("bevestigde workshop")) {
-    return "U kunt punten alleen gebruiken voor een bevestigde workshop.";
+    return "Je kunt punten alleen gebruiken voor een bevestigde workshop.";
   }
   if (message.includes("nog moet komen")) {
-    return "U kunt punten alleen gebruiken voor een workshop die nog moet komen.";
+    return "Je kunt punten alleen gebruiken voor een workshop die nog moet komen.";
   }
   if (message.includes("hoort niet bij uw organisatie") || message.includes("bestaat niet")) {
-    return "Deze workshop staat niet op naam van uw organisatie.";
+    return "Deze workshop staat niet op naam van je organisatie.";
   }
-  return "Uw verzoek kon niet worden verwerkt. Probeer het later opnieuw.";
+  return "Je verzoek kon niet worden verwerkt. Probeer het later opnieuw.";
 }

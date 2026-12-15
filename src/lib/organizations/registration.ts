@@ -130,7 +130,7 @@ export async function completeRegistration(params: {
     });
     return {
       ok: false,
-      message: "Uw gegevens konden niet worden opgeslagen. Probeer het opnieuw of neem contact met ons op.",
+      message: "Je gegevens konden niet worden opgeslagen. Probeer het opnieuw of neem contact met ons op.",
       technicalReason: profileError.message,
     };
   }
@@ -217,7 +217,7 @@ export async function completeRegistration(params: {
         });
         return {
           ok: false,
-          message: "Uw organisatie kon niet worden aangemaakt. Neem contact met ons op.",
+          message: "Je organisatie kon niet worden aangemaakt. Neem contact met ons op.",
           technicalReason: error?.message,
         };
       }
@@ -228,7 +228,7 @@ export async function completeRegistration(params: {
   }
 
   if (!organizationId) {
-    return { ok: false, message: "Er ging iets mis bij het kiezen van uw organisatie." };
+    return { ok: false, message: "Er ging iets mis bij het kiezen van je organisatie." };
   }
 
   // 3. Het lidmaatschap.
@@ -245,7 +245,7 @@ export async function completeRegistration(params: {
       { onConflict: "organization_id,user_id" }
     );
 
-    if (error) return { ok: false, message: "Uw aanmelding kon niet worden opgeslagen." };
+    if (error) return { ok: false, message: "Je aanmelding kon niet worden opgeslagen." };
 
     // Het startmoment van SkoolPartner. Hier en nergens anders.
     await supabase.rpc("ensure_loyalty_account", {
@@ -374,7 +374,7 @@ export async function completeRegistration(params: {
         { onConflict: "organization_id,user_id" }
       );
 
-      if (error) return { ok: false, message: "Uw aanmelding kon niet worden opgeslagen." };
+      if (error) return { ok: false, message: "Je aanmelding kon niet worden opgeslagen." };
     }
 
     // Wie direct toegang krijgt, telt net zo mee als wie via een uitnodiging
@@ -448,7 +448,7 @@ export async function completeRegistration(params: {
       { onConflict: "organization_id,user_id" }
     );
 
-    if (error) return { ok: false, message: "Uw aanvraag kon niet worden opgeslagen." };
+    if (error) return { ok: false, message: "Je aanvraag kon niet worden opgeslagen." };
   }
 
   const { data: organisatie } = await supabase

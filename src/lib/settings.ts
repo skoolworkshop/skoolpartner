@@ -33,7 +33,7 @@ export const SETTING_DEFAULTS = {
   chat_whatsapp_url: "https://wa.me/31850653923",
   chat_label: "Liever even chatten?",
   chat_help_text:
-    "Stel uw vraag via WhatsApp. Op werkdagen reageren wij meestal binnen een paar uur.",
+    "Stel je vraag via WhatsApp. Op werkdagen reageren wij meestal binnen een paar uur.",
   rules_text: "",
   how_it_works_text: "",
   parser_enabled: true,

@@ -35,12 +35,12 @@ export function ProfileReminder({
         </span>
 
         <div className="min-w-0 flex-1">
-          <p className="font-display text-[17px] leading-snug">Maak uw account compleet</p>
+          <p className="font-display text-[17px] leading-snug">Maak je account compleet</p>
           <p className="mt-0.5 text-sm text-muted">
             Wij missen nog {missingLabel(status.missing)}.{" "}
             {alleenEmail
-              ? "Uw e-mailadres is ook uw inlogadres, dus dat regelen wij voor u."
-              : "Dat hebben wij nodig om u te kunnen bereiken rond uw workshop."}
+              ? "Je e-mailadres is ook je inlogadres, dus dat regelen wij voor je."
+              : "Dat hebben wij nodig om je te kunnen bereiken rond je workshop."}
           </p>
         </div>
       </div>

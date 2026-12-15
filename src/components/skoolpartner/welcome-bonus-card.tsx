@@ -34,7 +34,7 @@ export function WelcomeBonusCard({
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-[21px] leading-snug">Welkom bij {programName}</h2>
           <p className="mt-1 text-[15px] text-muted">
-            Uw eerste {formatPoints(points)} {pointsName} staan klaar. Vanaf nu spaart u erbij met
+            Je eerste {formatPoints(points)} {pointsName} staan klaar. Vanaf nu spaar je erbij met
             elke nieuwe workshopboeking.
           </p>
         </div>

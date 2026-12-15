@@ -109,11 +109,11 @@ export default async function NewBookingPage({
         backLabel="Terug naar boekingen"
         eyebrow="Nieuwe aanvraag"
         title="Workshop aanvragen"
-        description="Vul het formulier hieronder in. U blijft binnen SkoolPartner en ontvangt na verzending de gebruikelijke bevestiging."
+        description="Vul het formulier hieronder in. Je blijft binnen SkoolPartner en ontvangt na verzending de gebruikelijke bevestiging."
       />
 
       {eerder ? (
-        <Alert tone="info" className="mb-5" title="Uw vorige boeking staat al klaar">
+        <Alert tone="info" className="mb-5" title="Je vorige boeking staat al klaar">
           We hebben het formulier ingevuld met {eerder.booking.workshop_name}
           {eerder.booking.scheduled_date ? ` van ${formatDate(eerder.booking.scheduled_date)}` : ""}: dezelfde
           workshops, rondes, duur, aantal personen en locatie. Controleer alles, vul de gewenste datum in en
@@ -123,8 +123,8 @@ export default async function NewBookingPage({
 
       <Card>
         <CardHeader
-          title="Uw aanvraag"
-          description="Velden met een sterretje zijn verplicht. Controleer uw gegevens voordat u het formulier verstuurt."
+          title="Je aanvraag"
+          description="Velden met een sterretje zijn verplicht. Controleer je gegevens voordat je het formulier verstuurt."
         />
         <CardBody>
           <HubSpotBookingForm prefill={prefill} herhaling={herhaling} />

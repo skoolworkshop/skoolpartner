@@ -57,7 +57,7 @@ export async function updateProfile(
   const jobTitle = String(formData.get("job_title") ?? "").trim() || null;
 
   if (firstName.length < 2 || lastName.length < 2) {
-    return { status: "error", message: "Vul uw voor- en achternaam in." };
+    return { status: "error", message: "Vul je voor- en achternaam in." };
   }
   if (!isValidEmail(requestedEmail)) {
     return { status: "error", message: "Vul een geldig e-mailadres in." };
@@ -67,7 +67,7 @@ export async function updateProfile(
   // bereiken als er iets misgaat met een workshop.
   const phoneResult = normalizePhone(String(formData.get("phone") ?? ""));
   if (!phoneResult.ok || !phoneResult.value) {
-    return { status: "error", message: phoneResult.message ?? "Vul uw telefoonnummer in." };
+    return { status: "error", message: phoneResult.message ?? "Vul je telefoonnummer in." };
   }
 
   const emailChanged = requestedEmail !== session.email.toLowerCase();
@@ -128,8 +128,8 @@ export async function updateProfile(
   return {
     status: "ok",
     message: emailChanged && !session.customerPreview
-      ? "Uw gegevens zijn opgeslagen. Bevestig het nieuwe e-mailadres via de e-mail die wij daarheen hebben gestuurd."
-      : "Uw gegevens zijn opgeslagen.",
+      ? "Je gegevens zijn opgeslagen. Bevestig het nieuwe e-mailadres via de e-mail die wij daarheen hebben gestuurd."
+      : "Je gegevens zijn opgeslagen.",
   };
 }
 
@@ -318,7 +318,7 @@ export async function updateOrganizationWebsite(
   });
 
   revalidatePath("/account");
-  return { status: "ok", message: "De website is opgeslagen. U kunt nu het logo laten ophalen." };
+  return { status: "ok", message: "De website is opgeslagen. Je kunt nu het logo laten ophalen." };
 }
 
 /** Het logo laten ophalen van de eigen website. */
@@ -369,7 +369,7 @@ export async function uploadOwnLogo(
   revalidatePath("/", "layout");
 
   return result.ok
-    ? { status: "ok", message: "Uw logo staat erop." }
+    ? { status: "ok", message: "Je logo staat erop." }
     : { status: "error", message: result.message ?? "Het logo kon niet worden opgeslagen." };
 }
 
@@ -402,7 +402,7 @@ export async function leaveOrganization(
   const organizationId = String(formData.get("organization_id") ?? "");
 
   if (!session.memberships.some((m) => m.organization.id === organizationId)) {
-    return { status: "error", message: "U bent geen lid van deze organisatie." };
+    return { status: "error", message: "Je bent geen lid van deze organisatie." };
   }
 
   const supabase = createServiceSupabase();
@@ -428,7 +428,7 @@ export async function leaveOrganization(
   });
 
   revalidatePath("/", "layout");
-  return { status: "ok", message: "U bent geen lid meer van deze organisatie." };
+  return { status: "ok", message: "Je bent geen lid meer van deze organisatie." };
 }
 
 /**
@@ -475,6 +475,6 @@ export async function deactivateAccount(): Promise<AccountState> {
   return {
     status: "ok",
     message:
-      "Uw account is gedeactiveerd. Neem contact op met Skool Workshop als u het weer wilt gebruiken.",
+      "Je account is gedeactiveerd. Neem contact op met Skool Workshop als je het weer wilt gebruiken.",
   };
 }

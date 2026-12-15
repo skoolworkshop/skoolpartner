@@ -32,7 +32,7 @@ export default async function InvoicesPage() {
         backLabel="Terug naar dashboard"
         eyebrow="Administratie"
         title="Facturen"
-        description="Alle facturen van uw organisatie. U ziet uitsluitend facturen van de organisatie waarvoor u geautoriseerd bent."
+        description="Alle facturen van je organisatie. Je ziet uitsluitend facturen van de organisatie waarvoor je geautoriseerd bent."
       />
 
       {invoices.length > 0 ? (

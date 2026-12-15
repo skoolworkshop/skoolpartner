@@ -87,9 +87,9 @@ export default async function BookingsPage() {
       <PageHeader
         backHref="/dashboard"
         backLabel="Terug naar dashboard"
-        eyebrow="Uw workshops"
+        eyebrow="Je workshops"
         title="Boekingen"
-        description="Alle workshops van uw organisatie, van aankomend tot afgerond."
+        description="Alle workshops van je organisatie, van aankomend tot afgerond."
         action={
           <ButtonLink href="/nieuwe-boeking">
             {settings.new_booking_cta_label}

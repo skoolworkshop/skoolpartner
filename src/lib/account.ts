@@ -49,9 +49,9 @@ export function isProfileComplete(
   return checkProfile(profile).complete;
 }
 
-/** "uw telefoonnummer" of "uw e-mailadres en uw telefoonnummer". */
+/** "je telefoonnummer" of "je e-mailadres en je telefoonnummer". */
 export function missingLabel(missing: ProfileCompleteness["missing"]): string {
-  const met = missing.map((m) => `uw ${m}`);
+  const met = missing.map((m) => `je ${m}`);
   if (met.length === 0) return "";
   if (met.length === 1) return met[0];
   return `${met.slice(0, -1).join(", ")} en ${met[met.length - 1]}`;

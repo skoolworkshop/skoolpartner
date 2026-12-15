@@ -130,7 +130,7 @@ export function InschrijvingDetail({
             <p className="text-sm text-muted">
               {gegevensVerwijderd
                 ? `De namen en keuzes van deze dag zijn na afloop verwijderd, zoals afgesproken.`
-                : "Er staan nog geen leerlingen op de lijst. Zodra wij de leerlingenlijst hebben verwerkt, ziet u ze hier."}
+                : "Er staan nog geen leerlingen op de lijst. Zodra wij de leerlingenlijst hebben verwerkt, zie je ze hier."}
             </p>
           </CardBody>
         </Card>

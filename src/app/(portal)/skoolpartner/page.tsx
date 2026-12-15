@@ -50,7 +50,7 @@ export default async function SkoolPartnerPage() {
       <>
         <PageHeader backHref="/dashboard" backLabel="Terug naar dashboard" title={settings.program_name} />
         <Alert tone="info" title="Tijdelijk niet beschikbaar">
-          {settings.program_name} is op dit moment niet actief. Uw {settings.points_name} blijven
+          {settings.program_name} is op dit moment niet actief. Je {settings.points_name} blijven
           bewaard.
         </Alert>
       </>
@@ -84,7 +84,7 @@ export default async function SkoolPartnerPage() {
         />
 
         <Card>
-          <CardHeader title={`Uw ${settings.points_name}`} />
+          <CardHeader title={`Je ${settings.points_name}`} />
           <CardBody>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-5">
               <div>
@@ -134,7 +134,7 @@ export default async function SkoolPartnerPage() {
                       {formatEuroCents(creditBalance.available_cents)}
                     </p>
                     <p className="text-sm text-muted">
-                      Een bedrag in euro&apos;s, los van uw {settings.points_name}.
+                      Een bedrag in euro&apos;s, los van je {settings.points_name}.
                     </p>
                   </div>
                   <ButtonLink href="/skoolpartner/cjp-tegoed" variant="secondary">
@@ -163,11 +163,11 @@ export default async function SkoolPartnerPage() {
         <Card>
           <CardHeader
             title={`${settings.points_name} gebruiken`}
-            description={`Geef aan hoeveel punten u wilt inzetten. Wij verwerken het voordeel op uw volgende boeking via ${settings.support_email}.`}
+            description={`Geef aan hoeveel punten je wilt inzetten. Wij verwerken het voordeel op je volgende boeking via ${settings.support_email}.`}
           />
           <CardBody className="space-y-5">
             {openRedemptions.length > 0 ? (
-              <Alert tone="info" title="U heeft een lopend verzoek">
+              <Alert tone="info" title="Je hebt een lopend verzoek">
                 Er staat een verzoek van {formatPoints(openRedemptions[0].points)}{" "}
                 {settings.points_name} open. Die punten zijn zolang gereserveerd.
               </Alert>
@@ -192,7 +192,7 @@ export default async function SkoolPartnerPage() {
         {/* Verzoeken */}
         {redemptions.length > 0 ? (
           <Card>
-            <CardHeader title="Uw inwisselverzoeken" />
+            <CardHeader title="Je inwisselverzoeken" />
             <ul className="divide-y divide-line-soft">
               {redemptions.map((request) => (
                 <li
@@ -286,7 +286,7 @@ export default async function SkoolPartnerPage() {
             <EmptyState
               icon={Sparkles}
               title={`Nog geen ${settings.points_name}`}
-              description="Zodra uw eerste workshop is bevestigd, ziet u hier hoeveel punten u heeft verdiend."
+              description="Zodra je eerste workshop is bevestigd, zie je hier hoeveel punten je hebt verdiend."
               action={
                 <ButtonLink href="/nieuwe-boeking">
                   {settings.new_booking_cta_label}
