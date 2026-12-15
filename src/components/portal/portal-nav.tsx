@@ -3,21 +3,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { navVoor } from "./nav-items";
+import { actiefAdres, navVoor } from "./nav-items";
 import { cn } from "@/lib/utils";
-
-function isActive(pathname: string, href: string) {
-  return pathname === href || pathname.startsWith(`${href}/`);
-}
 
 /** Verticale navigatie voor tablet en desktop. */
 export function SidebarNav({ toonInschrijvingen = false }: { toonInschrijvingen?: boolean }) {
   const pathname = usePathname();
+  const items = navVoor(toonInschrijvingen);
+  const actief = actiefAdres(pathname, items);
 
   return (
     <nav aria-label="Hoofdnavigatie" className="space-y-1">
-      {navVoor(toonInschrijvingen).map(({ href, label, icon: Icon }) => {
-        const active = isActive(pathname, href);
+      {items.map(({ href, label, icon: Icon }) => {
+        const active = href === actief;
         return (
           <Link
             key={href}
@@ -52,6 +50,7 @@ export function SidebarNav({ toonInschrijvingen = false }: { toonInschrijvingen?
 export function MobileNav({ toonInschrijvingen = false }: { toonInschrijvingen?: boolean }) {
   const pathname = usePathname();
   const items = navVoor(toonInschrijvingen);
+  const actief = actiefAdres(pathname, items);
 
   return (
     <nav
@@ -61,7 +60,7 @@ export function MobileNav({ toonInschrijvingen = false }: { toonInschrijvingen?:
     >
       <ul className={cn("grid", items.length > 7 ? "grid-cols-8" : "grid-cols-7")}>
         {items.map(({ href, label, mobileLabel, icon: Icon }) => {
-          const active = isActive(pathname, href);
+          const active = href === actief;
           return (
             <li key={href}>
               <Link

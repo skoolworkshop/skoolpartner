@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { PiggyBank } from "lucide-react";
+import { ArrowDown, PiggyBank } from "lucide-react";
 
 import { PageHeader } from "@/components/portal/page-header";
 import { CjpParkingStatusBadge } from "@/components/portal/status-badges";
+import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { Alert, EmptyState } from "@/components/ui/feedback";
+import { Alert } from "@/components/ui/feedback";
 import { requireMember } from "@/lib/auth/session";
 import { formatDate, formatEuroCents, formatShortDate } from "@/lib/format";
 import { getSettings } from "@/lib/settings";
@@ -17,7 +18,10 @@ import {
 import { CREDIT_TYPE_LABELS, amountFieldValue } from "@/lib/tegoed/regels";
 import { ParkingForm } from "./parking-form";
 
-export const metadata: Metadata = { title: "CJP-tegoed parkeren" };
+export const metadata: Metadata = { title: "CJP-tegoed" };
+
+/** Het anker van het formulier, zodat de knop bovenaan ernaartoe springt. */
+const FORMULIER = "cjp-budget-parkeren";
 
 export default async function CjpTegoedPage() {
   const session = await requireMember();
@@ -32,6 +36,9 @@ export default async function CjpTegoedPage() {
   ]);
 
   const open = heeftOpenAanvraag(aanvragen);
+  // Is er ooit tegoed bijgeschreven? Zo niet, dan zeggen wij dat gewoon en
+  // tonen wij geen rij nullen.
+  const heeftTegoed = saldo.added_cents > 0 || mutaties.length > 0;
   const naam = [session.profile?.first_name, session.profile?.last_name]
     .filter(Boolean)
     .join(" ")
@@ -40,89 +47,62 @@ export default async function CjpTegoedPage() {
   return (
     <>
       <PageHeader
-        backHref="/skoolpartner"
-        backLabel={`Terug naar ${settings.program_name}`}
         eyebrow="CJP"
-        title="CJP-tegoed parkeren"
+        title="CJP-tegoed"
         description="Houdt u CJP-budget over? Dan kunt u dat bij ons parkeren voor gebruik binnen hetzelfde schooljaar."
       />
 
       <div className="grid gap-5 lg:grid-cols-2">
-        {/* Saldo */}
+        {/* Saldo: eerst wat er beschikbaar is, dan wat erbij kwam en wat er af ging. */}
         <Card className="lg:col-span-2">
-          <CardHeader title="Uw tegoed bij Skool Workshop" />
-          <CardBody>
-            <dl className="grid gap-5 sm:grid-cols-3">
+          <CardBody className="space-y-5">
+            {heeftTegoed ? (
+              <>
+                <p className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                  <span className="font-display text-4xl leading-none tabular-nums">
+                    {formatEuroCents(saldo.available_cents)}
+                  </span>
+                  <span className="text-lg text-muted">beschikbaar</span>
+                </p>
+                <dl className="grid grid-cols-2 gap-4 sm:max-w-md">
+                  <div>
+                    <dt className="text-sm text-muted">Totaal geparkeerd</dt>
+                    <dd className="mt-0.5 font-display text-xl tabular-nums">
+                      {formatEuroCents(saldo.added_cents)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-sm text-muted">Totaal gebruikt</dt>
+                    <dd className="mt-0.5 font-display text-xl tabular-nums">
+                      {formatEuroCents(saldo.spent_cents)}
+                    </dd>
+                  </div>
+                </dl>
+              </>
+            ) : (
               <div>
-                <dt className="text-sm text-muted">Nu beschikbaar</dt>
-                <dd className="mt-0.5 font-display text-3xl">
-                  {formatEuroCents(saldo.available_cents)}
-                </dd>
+                <p className="font-display text-2xl">Nog geen CJP-tegoed</p>
+                <p className="mt-1 max-w-2xl text-[15px] leading-relaxed text-muted">
+                  U heeft nog geen CJP-budget bij ons geparkeerd. Houdt u budget over dat u bij CJP
+                  niet meer gaat besteden? Dan kunt u het hier bij ons parkeren.
+                </p>
               </div>
-              <div>
-                <dt className="text-sm text-muted">Totaal geparkeerd</dt>
-                <dd className="mt-0.5 font-display text-xl text-muted">
-                  {formatEuroCents(saldo.added_cents)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-sm text-muted">Al gebruikt</dt>
-                <dd className="mt-0.5 font-display text-xl text-muted">
-                  {formatEuroCents(saldo.spent_cents)}
-                </dd>
-              </div>
-            </dl>
+            )}
 
-            <p className="mt-5 max-w-2xl text-[15px] leading-relaxed text-muted">
+            {settings.cjp_parking_enabled ? (
+              <ButtonLink href={`#${FORMULIER}`} variant={heeftTegoed ? "secondary" : "primary"}>
+                <PiggyBank aria-hidden className="size-4" />
+                CJP-budget parkeren
+                <ArrowDown aria-hidden className="size-4" />
+              </ButtonLink>
+            ) : null}
+
+            <p className="max-w-2xl text-[15px] leading-relaxed text-muted">
               Dit tegoed is een bedrag in euro&apos;s en staat helemaal los van uw{" "}
               {settings.points_name}. Wij zetten het nooit om naar punten en er zit geen
               onbeperkte looptijd op: u gebruikt het binnen hetzelfde schooljaar. U geeft bij een
               boeking aan dat u het wilt gebruiken, dan verrekenen wij het op de factuur.
             </p>
-          </CardBody>
-        </Card>
-
-        {/* Aanvragen */}
-        <Card className="lg:col-span-2">
-          <CardHeader
-            title="Tegoed parkeren"
-            description={
-              settings.cjp_parking_enabled
-                ? "Vul hieronder in welk bedrag u wilt parkeren. U ziet alles nog een keer op een rij voordat u verstuurt."
-                : undefined
-            }
-          />
-          <CardBody>
-            {!settings.cjp_parking_enabled ? (
-              <Alert tone="info" title="Tijdelijk niet beschikbaar">
-                CJP-tegoed parkeren staat op dit moment uit. Wilt u toch budget parkeren? Mail ons
-                op {settings.support_email}.
-              </Alert>
-            ) : open ? (
-              <Alert tone="info" title="U heeft al een aanvraag lopen">
-                Er staat een aanvraag van {formatEuroCents(open.amount_cents)} open, ingediend op{" "}
-                {formatShortDate(open.created_at)}. Zodra wij die hebben verwerkt, kunt u zo nodig
-                een nieuwe indienen. Moet er iets aan deze aanvraag veranderen? Mail ons even op{" "}
-                {settings.support_email}.
-              </Alert>
-            ) : (
-              <ParkingForm
-                prefill={{
-                  schoolName: organisatie.name,
-                  cjpSchoolNumber:
-                    session.profile?.cjp_school_number ?? organisatie.cjp_school_number ?? "",
-                  holderName: naam || (session.profile?.full_name ?? ""),
-                  holderEmail: session.email,
-                  holderPhone: session.profile?.phone ?? "",
-                  amount: amountFieldValue(null),
-                }}
-                bonusEnabled={settings.cjp_bonus_enabled}
-                bonusPoints={settings.cjp_bonus_points}
-                bonusMinimumCents={settings.cjp_bonus_minimum_amount_cents}
-                pointsName={settings.points_name}
-                supportEmail={settings.support_email}
-              />
-            )}
           </CardBody>
         </Card>
 
@@ -163,17 +143,17 @@ export default async function CjpTegoedPage() {
         ) : null}
 
         {/* Historie */}
-        <Card className="lg:col-span-2">
-          <CardHeader
-            title="Tegoedhistorie"
-            description="Elke bij- en afboeking, met het bedrag dat daarna overbleef."
-          />
-          {mutaties.length > 0 ? (
-            /*
+        {mutaties.length > 0 ? (
+          <Card className="lg:col-span-2">
+            <CardHeader
+              title="Tegoedhistorie"
+              description="Elke bij- en afboeking, met het bedrag dat daarna overbleef."
+            />
+            {/*
               Bewust een lijst en geen tabel. Op een telefoon zou een tabel met
               vier kolommen zijwaarts moeten schuiven, en dan valt juist het
               bedrag buiten beeld. Dat is precies wat mensen willen zien.
-            */
+            */}
             <ul className="divide-y divide-line-soft">
               {metRestant(mutaties).map((rij) => (
                 <li
@@ -210,14 +190,53 @@ export default async function CjpTegoedPage() {
                 </li>
               ))}
             </ul>
-          ) : (
-            <EmptyState
-              icon={PiggyBank}
-              title="Nog geen tegoed"
-              description="Zodra wij uw eerste aanvraag hebben bevestigd, ziet u hier precies wat erbij kwam en wat u heeft gebruikt."
-            />
-          )}
+          </Card>
+        ) : null}
+
+        {/* Parkeren: onderaan, de knop bovenaan springt hierheen. */}
+        <Card id={FORMULIER} className="scroll-mt-24 lg:col-span-2">
+          <CardHeader
+            title="CJP-budget parkeren"
+            description={
+              settings.cjp_parking_enabled
+                ? "Vul hieronder in welk bedrag u wilt parkeren. U ziet alles nog een keer op een rij voordat u verstuurt."
+                : undefined
+            }
+          />
+          <CardBody>
+            {!settings.cjp_parking_enabled ? (
+              <Alert tone="info" title="Tijdelijk niet beschikbaar">
+                CJP-tegoed parkeren staat op dit moment uit. Wilt u toch budget parkeren? Mail ons
+                op {settings.support_email}.
+              </Alert>
+            ) : open ? (
+              <Alert tone="info" title="U heeft al een aanvraag lopen">
+                Er staat een aanvraag van {formatEuroCents(open.amount_cents)} open, ingediend op{" "}
+                {formatShortDate(open.created_at)}. Zodra wij die hebben verwerkt, kunt u zo nodig
+                een nieuwe indienen. Moet er iets aan deze aanvraag veranderen? Mail ons even op{" "}
+                {settings.support_email}.
+              </Alert>
+            ) : (
+              <ParkingForm
+                prefill={{
+                  schoolName: organisatie.name,
+                  cjpSchoolNumber:
+                    session.profile?.cjp_school_number ?? organisatie.cjp_school_number ?? "",
+                  holderName: naam || (session.profile?.full_name ?? ""),
+                  holderEmail: session.email,
+                  holderPhone: session.profile?.phone ?? "",
+                  amount: amountFieldValue(null),
+                }}
+                bonusEnabled={settings.cjp_bonus_enabled}
+                bonusPoints={settings.cjp_bonus_points}
+                bonusMinimumCents={settings.cjp_bonus_minimum_amount_cents}
+                pointsName={settings.points_name}
+                supportEmail={settings.support_email}
+              />
+            )}
+          </CardBody>
         </Card>
+
       </div>
     </>
   );

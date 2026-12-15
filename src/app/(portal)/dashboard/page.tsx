@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { fotoNaam } from "@/lib/bookings/workshops";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, ClipboardList, FileText } from "lucide-react";
+import { ArrowRight, CalendarDays, ClipboardList, FileText, PiggyBank } from "lucide-react";
 
 import { DashboardHighlight } from "@/components/portal/dashboard-highlight";
 import { PageHeader } from "@/components/portal/page-header";
@@ -30,6 +30,7 @@ import { getLijstGegevens } from "@/lib/inschrijving/afronden";
 import { berekenVoortgang, getKlantDagen, type Voortgang } from "@/lib/inschrijving/klantportaal";
 import { getResultsForOrganization } from "@/lib/results/service";
 import { getSettings } from "@/lib/settings";
+import { getCreditBalance } from "@/lib/tegoed/queries";
 import { parseWorkshopImages } from "@/lib/workshop-images";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -37,9 +38,10 @@ export const metadata: Metadata = { title: "Dashboard" };
 export default async function DashboardPage() {
   const session = await requireMember();
   const settings = await getSettings();
-  const { balance, upcoming, invoices } = await getDashboardData(
-    session.activeOrganizationId
-  );
+  const [{ balance, upcoming, invoices }, cjpTegoed] = await Promise.all([
+    getDashboardData(session.activeOrganizationId),
+    getCreditBalance(session.activeOrganizationId),
+  ]);
 
   const organizationName = session.activeMembership.organization.name;
   const milestone = settings.loyalty_enabled
@@ -133,6 +135,12 @@ export default async function DashboardPage() {
           />
         ) : null,
       )}
+
+      {/* Alleen als er echt eurotegoed staat. Bij nul maakt een extra kaart het
+          dashboard drukker zonder iets te zeggen; het menu-item blijft er. */}
+      {cjpTegoed.available_cents > 0 ? (
+        <CjpTegoedKaart bedragCents={cjpTegoed.available_cents} puntenNaam={settings.points_name} />
+      ) : null}
 
       <div className="grid gap-5 lg:grid-cols-2">
         {settings.loyalty_enabled ? (
@@ -381,6 +389,40 @@ function InschrijvingKaart({
           />
         </span>
       </div>
+    </Link>
+  );
+}
+
+/**
+ * Het CJP-tegoed als eigen, compacte kaart. Bewust los van de SkoolPoints en
+ * altijd met het euroteken: dit is geld, geen punten.
+ */
+function CjpTegoedKaart({ bedragCents, puntenNaam }: { bedragCents: number; puntenNaam: string }) {
+  return (
+    <Link
+      href="/skoolpartner/cjp-tegoed"
+      className="group mb-5 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-card border border-line-soft bg-white p-5 shadow-card transition hover:-translate-y-0.5 hover:border-accent hover:shadow-raise motion-reduce:transform-none motion-reduce:transition-none"
+    >
+      <span className="grid size-11 shrink-0 place-items-center rounded-pill bg-ink text-accent">
+        <PiggyBank aria-hidden className="size-5" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="eyebrow">CJP-tegoed</p>
+        <p className="flex flex-wrap items-baseline gap-x-2">
+          <span className="font-display text-2xl font-bold tabular-nums">
+            {formatEuroCents(bedragCents)}
+          </span>
+          <span className="text-muted">beschikbaar</span>
+        </p>
+        <p className="text-sm text-muted">Eurotegoed bij Skool Workshop, los van uw {puntenNaam}.</p>
+      </div>
+      <span className="inline-flex items-center gap-1 font-semibold">
+        Bekijk tegoed
+        <ArrowRight
+          aria-hidden
+          className="size-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
+        />
+      </span>
     </Link>
   );
 }
