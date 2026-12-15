@@ -151,8 +151,9 @@ export default async function AccountPage() {
                 >
                   {settings.support_email}
                 </a>
-                . Je SkoolPoints en facturen horen bij je organisatie en blijven daar bewaard,
-                ook als je persoonlijke account wordt verwijderd.
+                . Je facturen horen bij je organisatie en blijven daar bewaard, ook als je
+                persoonlijke account wordt verwijderd. Vertrek je, dan gaan je resterende
+                SkoolPoints naar de gezamenlijke schoolpunten van je school.
               </p>
 
               <div className="border-t border-line-soft pt-5">

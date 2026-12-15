@@ -105,8 +105,14 @@ export function RedeemForm({
     return (
       <Alert tone="info" title="Nog geen bevestigde workshop om het voordeel op te gebruiken">
         Je zet {pointsName} in op een bevestigde workshop die nog moet komen. Zodra je die hebt, kun
-        je hier inwisselen. Je hebt nu {formatPoints(availablePoints)} punten, goed voor{" "}
-        {formatEuroCents(pointsToCents(availablePoints, pointValueCentsPer100))} voordeel.
+        je hier inwisselen. Je hebt nu zelf {formatPoints(eigenPunten)} punten, goed voor{" "}
+        {formatEuroCents(pointsToCents(eigenPunten, pointValueCentsPer100))} voordeel
+        {schoolsaldoBruikbaar && schoolPunten > 0
+          ? `, en de school heeft samen ${formatPoints(schoolPunten)} punten, goed voor ${formatEuroCents(
+              pointsToCents(schoolPunten, pointValueCentsPer100),
+            )}`
+          : ""}
+        .
       </Alert>
     );
   }
