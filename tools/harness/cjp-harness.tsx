@@ -60,10 +60,6 @@ export function Harness() {
               holderPhone: "+31 6 12345678",
               amount: "1.200,00",
             }}
-            bonusEnabled
-            bonusPoints={1000}
-            bonusMinimumCents={100000}
-            pointsName="SkoolPoints"
             supportEmail="boekingen@skoolworkshop.nl"
           />
         </CardBody>
@@ -82,10 +78,6 @@ export function Harness() {
               holderPhone: "+31 6 12345678",
               amountCents: 120000,
             }}
-            bonusEnabled
-            bonusPoints={1000}
-            bonusMinimumCents={100000}
-            pointsName="SkoolPoints"
           />
         </CardBody>
       </Card>
@@ -130,7 +122,6 @@ export function Harness() {
               ["Budgethouder", "Mark Jansen"],
               ["E-mail", "planning@skoolworkshop.nl"],
               ["Telefoon", "niet opgegeven"],
-              ["Bonuspunten", "nog niet"],
             ].map(([label, waarde]) => (
               <div key={label} className="flex flex-wrap gap-x-2 gap-y-0.5">
                 <dt className="text-muted">{label}</dt>

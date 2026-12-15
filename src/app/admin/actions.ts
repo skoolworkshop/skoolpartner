@@ -1623,8 +1623,8 @@ export async function verifyOrganizationAction(
 /* -------------------------------------------------------------------------- */
 
 /**
- * Bevestigt een parkeeraanvraag: het tegoed erbij en de bonuspunten erbij, in
- * één transactie in de database. Twee keer klikken kan geen kwaad.
+ * Bevestigt een parkeeraanvraag: het tegoed erbij, in één transactie in de
+ * database. Geen SkoolPoints. Twee keer klikken kan geen kwaad.
  */
 export async function confirmCjpParkingAction(
   _prev: AdminState,

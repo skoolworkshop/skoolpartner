@@ -42,7 +42,10 @@ export default async function AdminSettingsPage() {
     Awaited<ReturnType<typeof listAdmins>>,
   ];
 
+  // Vervallen instellingen blijven in de database voor de historie, maar
+  // staan hier niet meer: aanpassen heeft geen effect.
   const groups = settings.reduce<Record<string, AppSettingRow[]>>((acc, setting) => {
+    if (setting.group_name === "vervallen") return acc;
     (acc[setting.group_name] ??= []).push(setting);
     return acc;
   }, {});

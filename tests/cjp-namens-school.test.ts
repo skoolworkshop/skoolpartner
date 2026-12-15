@@ -14,11 +14,11 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
  *   verschil is de bron, en die staat bij de aanvraag en in het logboek.
  *
  *   Een bedrag blijft een bedrag in euro's: € 1.850 parkeren is € 1.850
- *   tegoed. De bonus is een losse regel in het puntensysteem, volgens de
- *   bestaande regels: eenmalig per locatie, vanaf het bestaande minimum.
+ *   tegoed. Parkeren levert geen SkoolPoints op, ook niet bij bevestigen
+ *   (migratie 052). Eerder toegekende bonuspunten blijven staan.
  *
  *   Dubbelklikken, opnieuw bevestigen of twee verzoeken tegelijk leveren nooit
- *   dubbel tegoed, dubbele punten of dubbele regels op. Een school ziet en
+ *   dubbel tegoed of dubbele regels op. Een school ziet en
  *   wijzigt niets van een andere school, leest de interne notitie niet, en kan
  *   zich niet voordoen als beheerder.
  *
@@ -74,10 +74,6 @@ vi.mock("@/lib/settings", async () => {
     const waarden = Object.fromEntries(r.rows.map((rij) => [rij.key, rij.value]));
     return {
       cjp_parking_enabled: waarden.cjp_parking_enabled ?? true,
-      cjp_minimum_amount_cents: Number(waarden.cjp_minimum_amount_cents),
-      cjp_bonus_enabled: waarden.cjp_bonus_enabled ?? true,
-      cjp_bonus_points: Number(waarden.cjp_bonus_points),
-      cjp_bonus_minimum_amount_cents: Number(waarden.cjp_bonus_minimum_amount_cents),
     };
   }
   return { getSettings: lees, getSettingsWithServiceRole: lees };
@@ -209,6 +205,11 @@ describe("de school vraagt zelf aan", () => {
     );
     aanvraagNoord = rij.id;
     expect(rij).toMatchObject({ organization_id: noord, source: "klantportaal", requested_by: anna, status: "requested", amount_cents: 125000 });
+  });
+
+  it("levert bij het aanvragen nog geen tegoed en geen SkoolPoints op", async () => {
+    expect(await aantal("select count(*)::int as n from public.cjp_credit_transactions where organization_id = $1", [noord])).toBe(0);
+    expect(await aantal("select count(*)::int as n from public.loyalty_transactions where organization_id = $1", [noord])).toBe(0);
   });
 
   it("kan zich niet voordoen als beheerder: een veld 'source' of notitie in het formulier telt niet", async () => {
@@ -364,7 +365,8 @@ describe("de database zelf", () => {
 });
 
 describe("bevestigen", () => {
-  it("schrijft precies het bedrag in euro's bij, en de bonus als losse puntenregel", async () => {
+  it("schrijft precies het bedrag in euro's bij, en geeft geen SkoolPoints", async () => {
+    const puntenVoor = await aantal("select count(*)::int as n from public.loyalty_transactions where organization_id = $1", [zuid]);
     const uitkomst = await confirmParkingRequest({
       requestId: aanvraagZuid,
       actorId: beheerder,
@@ -379,16 +381,14 @@ describe("bevestigen", () => {
     );
     expect(tegoed).toEqual({ n: 1, som: 185000 });
 
-    const bonus = await een<{ n: number; punten: number }>(
-      "select count(*)::int as n, coalesce(sum(points), 0)::int as punten from public.loyalty_transactions where organization_id = $1 and type = 'cjp_bonus'",
-      [zuid],
+    // Geen enkele puntenregel erbij, en de aanvraag verwijst naar geen bonus.
+    expect(await aantal("select count(*)::int as n from public.loyalty_transactions where organization_id = $1", [zuid])).toBe(puntenVoor);
+    expect(await aantal("select count(*)::int as n from public.cjp_bonus_awards where organization_id = $1", [zuid])).toBe(0);
+    const aanvraag = await een<{ bonus_transaction_id: string | null }>(
+      "select bonus_transaction_id from public.cjp_parking_requests where id = $1",
+      [aanvraagZuid],
     );
-    const ingesteld = Number((await een<{ value: unknown }>("select value from public.app_settings where key = 'cjp_bonus_points'")).value);
-    expect(bonus.n).toBe(1);
-    // De bonus is het ingestelde aantal punten, niet iets dat van € 1.850 is afgeleid.
-    expect(bonus.punten).toBe(ingesteld);
-    expect(bonus.punten).not.toBe(1850);
-    expect(bonus.punten).not.toBe(185000);
+    expect(aanvraag.bonus_transaction_id).toBeNull();
 
     const status = await een<{ status: string; decided_by: string }>(
       "select status, decided_by from public.cjp_parking_requests where id = $1",
@@ -408,7 +408,8 @@ describe("bevestigen", () => {
     await db.query("select public.confirm_cjp_parking($1::uuid, $2::uuid, null)", [aanvraagZuid, beheerder]);
 
     expect(await aantal("select count(*)::int as n from public.cjp_credit_transactions where organization_id = $1", [zuid])).toBe(1);
-    expect(await aantal("select count(*)::int as n from public.loyalty_transactions where organization_id = $1 and type = 'cjp_bonus'", [zuid])).toBe(1);
+    expect(await aantal("select coalesce(sum(amount_cents), 0)::int as n from public.cjp_credit_transactions where organization_id = $1", [zuid])).toBe(185000);
+    expect(await aantal("select count(*)::int as n from public.loyalty_transactions where organization_id = $1 and type = 'cjp_bonus'", [zuid])).toBe(0);
   });
 
   it("levert bij twee keer tegelijk bevestigen ook maar één keer tegoed op", async () => {
@@ -419,7 +420,7 @@ describe("bevestigen", () => {
     expect(await aantal("select count(*)::int as n from public.cjp_credit_transactions where organization_id = $1", [noord])).toBe(1);
   });
 
-  it("geeft bij een volgende aanvraag van dezelfde locatie wel tegoed, maar geen tweede bonus", async () => {
+  it("geeft bij een volgende aanvraag van dezelfde locatie gewoon weer tegoed, en geen punten", async () => {
     gedeeld.sessie = { userId: beheerder, email: "beheer@skoolworkshop.test", isAdmin: true, activeOrganizationId: noord };
     // Een tweede keer bijschrijven kan gewoon: er staat niets meer open.
     await metRedirect(
@@ -431,12 +432,12 @@ describe("bevestigen", () => {
       [zuid],
     );
     expect(tegoed).toEqual({ n: 2, som: 335000 });
-    expect(await aantal("select count(*)::int as n from public.loyalty_transactions where organization_id = $1 and type = 'cjp_bonus'", [zuid])).toBe(1);
+    expect(await aantal("select count(*)::int as n from public.loyalty_transactions where organization_id = $1 and type = 'cjp_bonus'", [zuid])).toBe(0);
   });
 });
 
 describe("een locatie zonder contactpersoon", () => {
-  it("krijgt het tegoed, en de bonus blijft bewaard tot er iemand meedoet", async () => {
+  it("krijgt het tegoed, zonder punten", async () => {
     // West heeft nog geen contactpersoon en dus nog geen deelname aan
     // SkoolPartner. Skool Workshop kan wel een aanvraag namens West doen.
     const open = await een<{ id: string }>(
@@ -452,11 +453,10 @@ describe("een locatie zonder contactpersoon", () => {
     expect(uitkomst.ok).toBe(true);
     expect(await aantal("select coalesce(sum(amount_cents), 0)::int as n from public.cjp_credit_transactions where organization_id = $1", [west])).toBe(150000);
     expect(await aantal("select count(*)::int as n from public.loyalty_transactions where organization_id = $1", [west])).toBe(0);
-    // De eenmalige bonus is niet opgebruikt zonder dat er punten bij kwamen.
     expect(await aantal("select count(*)::int as n from public.cjp_bonus_awards where organization_id = $1", [west])).toBe(0);
   });
 
-  it("krijgt de bonus alsnog bij de volgende aanvraag, zodra er een contactpersoon is", async () => {
+  it("krijgt ook met een contactpersoon en € 1.000 of meer geen bonus meer", async () => {
     const carla = await gebruiker("carla@west.test", "Carla West");
     await lid(west, carla);
     const snapshot = {
@@ -475,8 +475,67 @@ describe("een locatie zonder contactpersoon", () => {
     expect(nieuw.ok).toBe(true);
     await confirmParkingRequest({ requestId: nieuw.request!.id, actorId: beheerder, actorEmail: "beheer@skoolworkshop.test", note: null });
 
-    expect(await aantal("select count(*)::int as n from public.loyalty_transactions where organization_id = $1 and type = 'cjp_bonus'", [west])).toBe(1);
-    expect(await aantal("select count(*)::int as n from public.cjp_bonus_awards where organization_id = $1", [west])).toBe(1);
+    expect(await aantal("select count(*)::int as n from public.loyalty_transactions where organization_id = $1 and type = 'cjp_bonus'", [west])).toBe(0);
+    expect(await aantal("select count(*)::int as n from public.cjp_bonus_awards where organization_id = $1", [west])).toBe(0);
+    expect(await aantal("select coalesce(sum(amount_cents), 0)::int as n from public.cjp_credit_transactions where organization_id = $1", [west])).toBe(250000);
+  });
+});
+
+describe("de vervallen CJP-bonus", () => {
+  it("laat eerder toegekende bonuspunten en de historie staan", async () => {
+    // Een bonus uit de tijd dat die nog bestond, zoals er op productie één staat.
+    const account = await een<{ id: string }>(
+      "select id from public.loyalty_accounts where organization_id = $1 and is_active limit 1",
+      [noord],
+    );
+    const oud = await een<{ id: string }>(
+      `insert into public.loyalty_transactions
+         (organization_id, account_id, type, status, points, point_value_cents_per_100, description, source, external_reference, available_at)
+       values ($1, $2, 'cjp_bonus', 'available', 1000, 250, 'Eenmalige bonus bij minimaal € 1.000 geparkeerd CJP-tegoed', 'portal', 'cjp:historisch', now())
+       returning id`,
+      [noord, account.id],
+    );
+    await db.query("insert into public.cjp_bonus_awards (organization_id, transaction_id) values ($1, $2)", [noord, oud.id]);
+
+    // Een nieuwe bevestiging verandert daar niets aan en voegt niets toe.
+    const nieuw = await createParkingRequest({
+      organizationId: noord,
+      snapshot: { schoolName: "De Linde, locatie Noord", cjpSchoolNumber: "CJP-11111", holderName: "Anna Noord", holderEmail: "anna@noord.test", holderPhone: null, amountCents: 1000000 },
+      bron: { soort: "beheer", adminId: beheerder, adminEmail: "beheer@skoolworkshop.test", internalNote: null },
+    });
+    expect(nieuw.ok).toBe(true);
+    await confirmParkingRequest({ requestId: nieuw.request!.id, actorId: beheerder, actorEmail: "beheer@skoolworkshop.test", note: null });
+
+    const bonussen = await db.query<{ id: string; points: number; status: string }>(
+      "select id, points, status from public.loyalty_transactions where organization_id = $1 and type = 'cjp_bonus'",
+      [noord],
+    );
+    expect(bonussen.rows).toEqual([{ id: oud.id, points: 1000, status: "available" }]);
+    expect(await aantal("select count(*)::int as n from public.cjp_bonus_awards where organization_id = $1", [noord])).toBe(1);
+  });
+
+  it("staat uit en buiten beeld in de instellingen, zonder dat er iets is verwijderd", async () => {
+    const r = await db.query<{ key: string; value: unknown; group_name: string }>(
+      "select key, value, group_name from public.app_settings where key in ('cjp_bonus_enabled', 'cjp_bonus_points', 'cjp_bonus_minimum_amount_cents', 'cjp_bonus_cooldown_days', 'cjp_minimum_amount_cents') order by key",
+    );
+    expect(r.rows).toHaveLength(5);
+    expect(r.rows.every((rij) => rij.group_name === "vervallen")).toBe(true);
+    expect(r.rows.find((rij) => rij.key === "cjp_bonus_enabled")?.value).toBe(false);
+  });
+
+  it("komt ook niet terug als iemand de oude instelling weer aanzet", async () => {
+    await db.query("update public.app_settings set value = 'true'::jsonb where key = 'cjp_bonus_enabled'");
+    try {
+      const nieuw = await createParkingRequest({
+        organizationId: zuid,
+        snapshot: { schoolName: "De Linde, locatie Zuid", cjpSchoolNumber: "CJP-22222", holderName: "Bram Zuid", holderEmail: "bram@zuid.test", holderPhone: null, amountCents: 500000 },
+        bron: { soort: "beheer", adminId: beheerder, adminEmail: "beheer@skoolworkshop.test", internalNote: null },
+      });
+      await confirmParkingRequest({ requestId: nieuw.request!.id, actorId: beheerder, actorEmail: "beheer@skoolworkshop.test", note: null });
+      expect(await aantal("select count(*)::int as n from public.loyalty_transactions where organization_id = $1 and type = 'cjp_bonus'", [zuid])).toBe(0);
+    } finally {
+      await db.query("update public.app_settings set value = 'false'::jsonb where key = 'cjp_bonus_enabled'");
+    }
   });
 });
 

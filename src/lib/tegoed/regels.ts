@@ -59,9 +59,13 @@ export interface AmountResult {
  * "€ 1250", "1250.50". Die willen wij allemaal begrijpen, want een school
  * afwijzen op een punt of komma is onnodig vervelend.
  *
- * De enige echt lastige gevallen zijn punt en komma. De regel die wij
- * aanhouden: het laatste scheidingsteken met precies twee cijfers erachter is
- * de decimaal, al het andere is een duizendtalscheiding.
+ * De enige echt lastige gevallen zijn punt en komma. Eén of twee cijfers
+ * achter het laatste scheidingsteken zijn centen; groepjes van drie zijn
+ * duizendtallen. Meer dan twee decimalen of losse groepjes weigeren wij met een
+ * duidelijke melding, in plaats van te raden wat iemand bedoelde.
+ *
+ * Er is geen commercieel minimum of maximum: alleen groter dan nul, en niet
+ * groter dan wat de database kan opslaan.
  */
 export function parseAmountToCents(raw: string): AmountResult {
   const schoon = raw.replace(/[€\s ]/g, "").trim();
@@ -74,23 +78,39 @@ export function parseAmountToCents(raw: string): AmountResult {
     return { ok: false, message: "Vul een bedrag groter dan nul in." };
   }
 
-  const laatstePunt = schoon.lastIndexOf(".");
-  const laatsteKomma = schoon.lastIndexOf(",");
-  const scheider = Math.max(laatstePunt, laatsteKomma);
+  // Alleen schrijfwijzen die eenduidig een bedrag zijn: hele euro's, met of
+  // zonder duizendtallen in groepjes van drie, en hooguit twee cijfers achter
+  // de decimaal. "1.250,50", "1250.50", "1,250.50" en "75.000" mogen dus;
+  // "12,5055" of "1.2.3" niet, want daar valt niet zeker uit op te maken wat
+  // iemand bedoelt.
+  const vormen: { patroon: RegExp; decimaal: "," | "." | null }[] = [
+    { patroon: /^\d+$/, decimaal: null },
+    { patroon: /^\d+,\d{1,2}$/, decimaal: "," },
+    { patroon: /^\d+\.\d{1,2}$/, decimaal: "." },
+    { patroon: /^\d{1,3}(\.\d{3})+(,\d{1,2})?$/, decimaal: "," },
+    { patroon: /^\d{1,3}(,\d{3})+(\.\d{1,2})?$/, decimaal: "." },
+  ];
+  const vorm = vormen.find((v) => v.patroon.test(schoon));
+  if (!vorm) {
+    // Te veel decimalen: één scheidingsteken met drie of meer cijfers erachter
+    // ("1250,555"), of een komma na duizendtallen ("1.250,555").
+    const teVeelDecimalen =
+      /^\d+[.,]\d{3,}$/.test(schoon) || /^\d{1,3}(\.\d{3})+,\d{3,}$/.test(schoon);
+    if (teVeelDecimalen) {
+      return { ok: false, message: "Gebruik maximaal twee cijfers achter de komma, bijvoorbeeld 1250,00." };
+    }
+    return { ok: false, message: "Vul het bedrag in cijfers in, bijvoorbeeld 1250,00." };
+  }
 
   let heel = schoon;
   let centen = "00";
-
-  if (scheider !== -1) {
-    const staart = schoon.slice(scheider + 1);
-    // Twee cijfers erachter: dat zijn de centen. Anders is het een
-    // duizendtalscheiding, zoals in 1.250.
-    if (staart.length === 2 && /^\d{2}$/.test(staart)) {
-      heel = schoon.slice(0, scheider);
-      centen = staart;
-    } else if (staart.length === 1 && /^\d$/.test(staart)) {
-      heel = schoon.slice(0, scheider);
-      centen = `${staart}0`;
+  if (vorm.decimaal && schoon.lastIndexOf(vorm.decimaal) > -1) {
+    const plek = schoon.lastIndexOf(vorm.decimaal);
+    const staart = schoon.slice(plek + 1);
+    // Bij "75.000" is de punt een duizendtal, geen decimaal.
+    if (staart.length <= 2) {
+      heel = schoon.slice(0, plek);
+      centen = staart.padEnd(2, "0");
     }
   }
 

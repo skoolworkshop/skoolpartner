@@ -14,8 +14,9 @@ import {
   getCreditTransactions,
   getParkingRequests,
   heeftOpenAanvraag,
+  type CreditTransactionWithBooking,
 } from "@/lib/tegoed/queries";
-import { CREDIT_TYPE_LABELS, amountFieldValue } from "@/lib/tegoed/regels";
+import { amountFieldValue } from "@/lib/tegoed/regels";
 import { ParkingForm } from "./parking-form";
 
 export const metadata: Metadata = { title: "CJP-tegoed" };
@@ -36,8 +37,8 @@ export default async function CjpTegoedPage() {
   ]);
 
   const open = heeftOpenAanvraag(aanvragen);
-  // Is er ooit tegoed bijgeschreven? Zo niet, dan zeggen wij dat gewoon en
-  // tonen wij geen rij nullen.
+  // Is er ooit iets in het grootboek geboekt? Zo niet, dan gaat de pagina
+  // meteen door naar parkeren, zonder eerst uit te leggen dat er niets is.
   const heeftTegoed = saldo.added_cents > 0 || mutaties.length > 0;
   const naam = [session.profile?.first_name, session.profile?.last_name]
     .filter(Boolean)
@@ -53,101 +54,64 @@ export default async function CjpTegoedPage() {
       />
 
       <div className="grid gap-5 lg:grid-cols-2">
-        {/* Saldo: eerst wat er beschikbaar is, dan wat erbij kwam en wat er af ging. */}
-        <Card className="lg:col-span-2">
-          <CardBody className="space-y-5">
-            {heeftTegoed ? (
-              <>
-                <p className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                  <span className="font-display text-4xl leading-none tabular-nums">
-                    {formatEuroCents(saldo.available_cents)}
-                  </span>
-                  <span className="text-lg text-muted">beschikbaar</span>
-                </p>
-                <dl className="grid grid-cols-2 gap-4 sm:max-w-md">
-                  <div>
-                    <dt className="text-sm text-muted">Totaal geparkeerd</dt>
-                    <dd className="mt-0.5 font-display text-xl tabular-nums">
-                      {formatEuroCents(saldo.added_cents)}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-sm text-muted">Totaal gebruikt</dt>
-                    <dd className="mt-0.5 font-display text-xl tabular-nums">
-                      {formatEuroCents(saldo.spent_cents)}
-                    </dd>
-                  </div>
-                </dl>
-              </>
-            ) : (
-              <div>
-                <p className="font-display text-2xl">Nog geen CJP-tegoed</p>
-                <p className="mt-1 max-w-2xl text-[15px] leading-relaxed text-muted">
-                  U heeft nog geen CJP-budget bij ons geparkeerd. Houdt u budget over dat u bij CJP
-                  niet meer gaat besteden? Dan kunt u het hier bij ons parkeren.
-                </p>
-              </div>
-            )}
-
-            {settings.cjp_parking_enabled ? (
-              <ButtonLink href={`#${FORMULIER}`} variant={heeftTegoed ? "secondary" : "primary"}>
-                <PiggyBank aria-hidden className="size-4" />
-                CJP-budget parkeren
-                <ArrowDown aria-hidden className="size-4" />
-              </ButtonLink>
-            ) : null}
-
-            <p className="max-w-2xl text-[15px] leading-relaxed text-muted">
-              Dit tegoed is een bedrag in euro&apos;s en staat helemaal los van uw{" "}
-              {settings.points_name}. Wij zetten het nooit om naar punten en er zit geen
-              onbeperkte looptijd op: u gebruikt het binnen hetzelfde schooljaar. U geeft bij een
-              boeking aan dat u het wilt gebruiken, dan verrekenen wij het op de factuur.
-            </p>
-          </CardBody>
-        </Card>
-
-        {/* Uw aanvragen */}
-        {aanvragen.length > 0 ? (
+        {/* Overzicht: alleen als er iets in het grootboek staat. */}
+        {heeftTegoed ? (
           <Card className="lg:col-span-2">
-            <CardHeader title="Uw aanvragen" />
-            <ul className="divide-y divide-line-soft">
-              {aanvragen.map((aanvraag) => (
-                <li
-                  key={aanvraag.id}
-                  className="flex flex-wrap items-start justify-between gap-3 px-5 py-3.5"
-                >
-                  <div className="min-w-0">
-                    <p className="font-semibold">{formatEuroCents(aanvraag.amount_cents)}</p>
-                    <p className="text-sm text-muted">
-                      Aangevraagd op {formatShortDate(aanvraag.created_at)} · budgethouder{" "}
-                      {aanvraag.holder_name} · CJP-nummer {aanvraag.cjp_school_number}
-                    </p>
-                    {aanvraag.status === "confirmed" && aanvraag.decided_at ? (
-                      <p className="text-sm text-muted">
-                        Bevestigd op {formatShortDate(aanvraag.decided_at)}. Het bedrag staat op uw
-                        tegoed.
-                      </p>
-                    ) : null}
-                    {aanvraag.status === "rejected" ? (
-                      <p className="text-sm text-muted">
-                        Er is geen tegoed bijgeschreven.
-                        {aanvraag.decision_note ? ` ${aanvraag.decision_note}` : ""}
-                      </p>
-                    ) : null}
-                  </div>
-                  <CjpParkingStatusBadge status={aanvraag.status} />
-                </li>
-              ))}
-            </ul>
+            <CardBody className="space-y-5">
+              <p className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                <span className="font-display text-4xl leading-none tabular-nums">
+                  {formatEuroCents(saldo.available_cents)}
+                </span>
+                <span className="text-lg text-muted">beschikbaar</span>
+              </p>
+              <dl className="grid grid-cols-2 gap-4 sm:max-w-md">
+                <div>
+                  <dt className="text-sm text-muted">Totaal geparkeerd</dt>
+                  <dd className="mt-0.5 font-display text-xl tabular-nums">
+                    {formatEuroCents(saldo.added_cents)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-sm text-muted">Totaal gebruikt</dt>
+                  <dd className="mt-0.5 font-display text-xl tabular-nums">
+                    {formatEuroCents(saldo.spent_cents)}
+                  </dd>
+                </div>
+              </dl>
+
+              {/* Een lopende aanvraag is nog geen tegoed. Dat zeggen wij hier
+                  meteen, zodat niemand het bedrag al bij het saldo optelt. */}
+              {open ? (
+                <p className="text-sm text-muted">
+                  Er loopt nog een aanvraag van {formatEuroCents(open.amount_cents)}. Dat bedrag
+                  staat pas in uw tegoed zodra wij de aanvraag hebben bevestigd.
+                </p>
+              ) : null}
+
+              {settings.cjp_parking_enabled ? (
+                <ButtonLink href={`#${FORMULIER}`} variant="secondary">
+                  <PiggyBank aria-hidden className="size-4" />
+                  CJP-budget parkeren
+                  <ArrowDown aria-hidden className="size-4" />
+                </ButtonLink>
+              ) : null}
+
+              <p className="max-w-2xl text-[15px] leading-relaxed text-muted">
+                Dit tegoed is een bedrag in euro&apos;s en staat helemaal los van uw{" "}
+                {settings.points_name}. Wij zetten het nooit om naar punten en er zit geen
+                onbeperkte looptijd op: u gebruikt het binnen hetzelfde schooljaar. U geeft bij een
+                boeking aan dat u het wilt gebruiken, dan verrekenen wij het op de factuur.
+              </p>
+            </CardBody>
           </Card>
         ) : null}
 
-        {/* Historie */}
+        {/* Historie: elke regel uit het grootboek, met het saldo daarna. */}
         {mutaties.length > 0 ? (
           <Card className="lg:col-span-2">
             <CardHeader
-              title="Tegoedhistorie"
-              description="Elke bij- en afboeking, met het bedrag dat daarna overbleef."
+              title="Historie"
+              description="Elke bijschrijving en afboeking, met het saldo daarna."
             />
             {/*
               Bewust een lijst en geen tabel. Op een telefoon zou een tabel met
@@ -155,45 +119,85 @@ export default async function CjpTegoedPage() {
               bedrag buiten beeld. Dat is precies wat mensen willen zien.
             */}
             <ul className="divide-y divide-line-soft">
-              {metRestant(mutaties).map((rij) => (
-                <li
-                  key={rij.id}
-                  className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 px-5 py-3.5"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium">{CREDIT_TYPE_LABELS[rij.type] ?? rij.type}</p>
-                    <p className="text-sm text-muted">
-                      {formatShortDate(rij.occurred_at)} ·{" "}
-                      {rij.bookings
-                        ? `${rij.bookings.workshop_name}${
-                            rij.bookings.scheduled_date
-                              ? `, ${formatDate(rij.bookings.scheduled_date)}`
-                              : ""
-                          }`
-                        : rij.description}
-                      {rij.invoice_number ? ` · factuur ${rij.invoice_number}` : ""}
-                    </p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <p
-                      className={`font-display text-lg ${
-                        rij.amount_cents > 0 ? "text-success" : "text-muted"
-                      }`}
-                    >
-                      {rij.amount_cents > 0 ? "+" : "−"}
-                      {formatEuroCents(Math.abs(rij.amount_cents))}
-                    </p>
-                    <p className="text-sm text-muted">
-                      daarna {formatEuroCents(rij.restant)}
-                    </p>
-                  </div>
-                </li>
-              ))}
+              {metRestant(mutaties).map((rij) => {
+                const erbij = rij.amount_cents > 0;
+                return (
+                  <li
+                    key={rij.id}
+                    className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 px-5 py-3.5"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm text-muted">{formatShortDate(rij.occurred_at)}</p>
+                      <p className="font-medium">{watGebeurde(rij)}</p>
+                      <p className="text-sm text-muted">
+                        {[erbij ? "Bijschrijving" : "Afboeking", ...details(rij)].join(" · ")}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className={`font-display text-lg tabular-nums ${erbij ? "text-success" : "text-ink"}`}>
+                        {erbij ? "+" : "−"}
+                        {formatEuroCents(Math.abs(rij.amount_cents))}
+                      </p>
+                      <p className="text-sm text-muted tabular-nums">
+                        Saldo {formatEuroCents(rij.restant)}
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           </Card>
         ) : null}
 
-        {/* Parkeren: onderaan, de knop bovenaan springt hierheen. */}
+        {/* Aanvragen: zichtbaar met hun status. Pas na bevestiging is het tegoed. */}
+        {aanvragen.length > 0 ? (
+          <Card className="lg:col-span-2">
+            <CardHeader
+              title="Uw aanvragen"
+              description="Een aanvraag wordt pas tegoed als wij hem hebben bevestigd."
+            />
+            <ul className="divide-y divide-line-soft">
+              {aanvragen.map((aanvraag) => {
+                const loopt = aanvraag.status === "requested" || aanvraag.status === "in_review";
+                return (
+                  <li
+                    key={aanvraag.id}
+                    className="flex flex-wrap items-start justify-between gap-3 px-5 py-3.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold tabular-nums">{formatEuroCents(aanvraag.amount_cents)}</p>
+                      <p className="text-sm text-muted">
+                        Aangevraagd op {formatShortDate(aanvraag.created_at)} · budgethouder{" "}
+                        {aanvraag.holder_name} · CJP-nummer {aanvraag.cjp_school_number}
+                      </p>
+                      {loopt ? (
+                        <p className="text-sm font-medium text-ink">
+                          Nog niet beschikbaar als tegoed. Zodra wij de aanvraag bevestigen, staat het
+                          bedrag in uw tegoed.
+                        </p>
+                      ) : null}
+                      {aanvraag.status === "confirmed" && aanvraag.decided_at ? (
+                        <p className="text-sm text-muted">
+                          Bevestigd op {formatShortDate(aanvraag.decided_at)}. Het bedrag staat op uw
+                          tegoed.
+                        </p>
+                      ) : null}
+                      {aanvraag.status === "rejected" ? (
+                        <p className="text-sm text-muted">
+                          Er is geen tegoed bijgeschreven.
+                          {aanvraag.decision_note ? ` ${aanvraag.decision_note}` : ""}
+                        </p>
+                      ) : null}
+                    </div>
+                    <CjpParkingStatusBadge status={aanvraag.status} />
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
+        ) : null}
+
+        {/* Parkeren: het bestaande formulier. De knop bovenaan springt hierheen. */}
         <Card id={FORMULIER} className="scroll-mt-24 lg:col-span-2">
           <CardHeader
             title="CJP-budget parkeren"
@@ -227,23 +231,50 @@ export default async function CjpTegoedPage() {
                   holderPhone: session.profile?.phone ?? "",
                   amount: amountFieldValue(null),
                 }}
-                bonusEnabled={settings.cjp_bonus_enabled}
-                bonusPoints={settings.cjp_bonus_points}
-                bonusMinimumCents={settings.cjp_bonus_minimum_amount_cents}
-                pointsName={settings.points_name}
                 supportEmail={settings.support_email}
               />
             )}
           </CardBody>
         </Card>
-
       </div>
     </>
   );
 }
 
+/** Wat er gebeurde, in woorden die een school herkent. */
+function watGebeurde(rij: CreditTransactionWithBooking): string {
+  switch (rij.type) {
+    case "parking":
+      return "CJP-budget geparkeerd";
+    case "spend":
+      return rij.bookings ? "Gebruikt voor een workshop" : "Tegoed gebruikt";
+    case "refund":
+      return "Terugboeking";
+    case "correction":
+      return "Correctie";
+    default:
+      return rij.description;
+  }
+}
+
+/** De workshop, het factuurnummer en waar nodig de omschrijving. */
+function details(rij: CreditTransactionWithBooking): string[] {
+  const uit: string[] = [];
+  if (rij.bookings) {
+    uit.push(
+      `${rij.bookings.workshop_name}${
+        rij.bookings.scheduled_date ? `, ${formatDate(rij.bookings.scheduled_date)}` : ""
+      }`,
+    );
+  } else if (rij.type === "correction" || rij.type === "refund") {
+    uit.push(rij.description);
+  }
+  if (rij.invoice_number) uit.push(`Factuur ${rij.invoice_number}`);
+  return uit;
+}
+
 /**
- * Het restant na elke regel.
+ * Het saldo na elke regel.
  *
  * De rijen komen nieuw naar oud binnen. Wij tellen daarom van onder naar boven
  * op, en zetten het resultaat terug in dezelfde volgorde.

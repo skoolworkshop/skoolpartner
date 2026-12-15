@@ -20,7 +20,7 @@ export interface NamensSchoolState {
  * alleen staat er bij dat Skool Workshop het heeft ingevoerd, met een
  * eventuele interne notitie. Omdat wij het zelf invoeren, is het geen
  * aanvraag die nog bevestigd moet worden: hij wordt meteen bevestigd en het
- * tegoed staat er direct, met de bonuspunten als die van toepassing zijn.
+ * tegoed staat er direct. Er komen geen SkoolPoints bij.
  * Er gaat geen interne melding uit.
  */
 export async function maakAanvraagNamensSchoolAction(

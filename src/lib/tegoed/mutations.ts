@@ -34,7 +34,7 @@ export type AanvraagBron =
  *   het logboek.
  *
  * Wat hier bewust NIET gebeurt: er wordt geen tegoed bijgeschreven en er komen
- * geen bonuspunten bij. De aanvraag begint op Aangevraagd en meer niet. Dat
+ * geen SkoolPoints bij. De aanvraag begint op Aangevraagd en meer niet. Dat
  * gebeurt pas als een beheerder hem bevestigt. Het bedrag blijft een bedrag
  * in euro's; nergens wordt het omgerekend naar punten.
  */
@@ -63,9 +63,8 @@ export async function createParkingRequest(params: {
     return { ok: false, message: "CJP-tegoed parkeren is op dit moment niet beschikbaar." };
   }
 
-  // Eén open aanvraag tegelijk. Voorkomt dubbelklikken en voorkomt dat iemand
-  // hetzelfde bedrag in stukjes indient om vaker de bonus te proberen. De
-  // database houdt het ook tegen, voor twee verzoeken op hetzelfde moment.
+  // Eén open aanvraag tegelijk. Voorkomt dubbelklikken en dubbele aanvragen.
+  // De database houdt het ook tegen, voor twee verzoeken op hetzelfde moment.
   const { data: open, error: openError } = await supabase
     .from("cjp_parking_requests")
     .select("id")
@@ -226,9 +225,9 @@ export interface AdminResult {
  * Bevestigt een aanvraag.
  *
  * Het echte werk gebeurt in de databasefunctie confirm_cjp_parking: die zet in
- * één transactie het tegoed bij, kent de bonuspunten toe en zet de status om.
- * Twee keer klikken kan daardoor nooit twee keer geld of twee keer punten
- * opleveren.
+ * één transactie het tegoed bij en zet de status om. Twee keer klikken kan
+ * daardoor nooit twee keer geld opleveren. Er komen geen SkoolPoints bij:
+ * CJP-tegoed is eurotegoed (sinds migratie 052).
  */
 export async function confirmParkingRequest(params: {
   requestId: string;
@@ -274,16 +273,11 @@ export async function confirmParkingRequest(params: {
       status: na.status,
       amount_cents: na.amount_cents,
       credit_transaction_id: na.credit_transaction_id,
-      bonus_transaction_id: na.bonus_transaction_id,
     },
     reason: params.note,
   });
 
-  const bonus = na.bonus_transaction_id
-    ? " De bonuspunten zijn toegekend."
-    : " Er zijn geen bonuspunten toegekend; kijk bij de instellingen als u dat wel verwachtte.";
-
-  return { ok: true, message: `Het tegoed is bijgeschreven.${bonus}` };
+  return { ok: true, message: "Het tegoed is bijgeschreven." };
 }
 
 /** Zet een aanvraag op In behandeling of Afgewezen. Raakt geen geld en geen punten. */

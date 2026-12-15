@@ -361,10 +361,13 @@ export default async function OrganizationDetailPage({
                           <dt className="text-muted">CJP-schoolnummer</dt>
                           <dd className="font-medium">{rij.cjp_school_number}</dd>
                         </div>
-                        <div className="flex flex-wrap gap-x-2">
-                          <dt className="text-muted">Bonuspunten</dt>
-                          <dd className="font-medium">{rij.bonus_transaction_id ? "toegekend" : "niet toegekend"}</dd>
-                        </div>
+                        {/* Alleen nog voor de historie: sinds december 2026 geen bonus meer. */}
+                        {rij.bonus_transaction_id ? (
+                          <div className="flex flex-wrap gap-x-2">
+                            <dt className="text-muted">Bonuspunten (oude regeling)</dt>
+                            <dd className="font-medium">toegekend</dd>
+                          </div>
+                        ) : null}
                         <div className="flex flex-wrap gap-x-2">
                           <dt className="text-muted">Budgethouder</dt>
                           <dd className="font-medium">{rij.holder_name}</dd>

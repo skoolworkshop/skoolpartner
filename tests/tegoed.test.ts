@@ -192,3 +192,60 @@ describe("euro's en punten blijven gescheiden", () => {
     expect(namen).not.toContain("punt");
   });
 });
+
+describe("CJP-budget parkeren: elk bedrag boven nul, zonder commerciële grens", () => {
+  const basis: ParkingInput = {
+    schoolName: "De Goudse Waarden",
+    cjpSchoolNumber: "123456",
+    holderName: "Sanne de Vries",
+    holderEmail: "s.devries@goudsewaarden.nl",
+    holderPhone: "",
+    amount: "",
+  };
+
+  it.each([
+    ["250", 25000],
+    ["750,00", 75000],
+    ["1.000", 100000],
+    ["1000,00", 100000],
+    ["2.500,50", 250050],
+    ["10.000", 1000000],
+    ["€ 10.000,00", 1000000],
+  ])("accepteert %s", (invoer, centen) => {
+    const uitkomst = validateParkingInput({ ...basis, amount: invoer });
+    expect(uitkomst.ok).toBe(true);
+    expect(uitkomst.snapshot?.amountCents).toBe(centen);
+  });
+
+  it.each(["0", "0,00", "-250", "-0,01"])("weigert nul of negatief: %s", (invoer) => {
+    const uitkomst = validateParkingInput({ ...basis, amount: invoer });
+    expect(uitkomst.ok).toBe(false);
+    expect(uitkomst.errors.amount).toBeTruthy();
+  });
+
+  it.each(["", "veel", "12a", "1.2.3", "1..250", "1,2,3", "€", "--5"])("weigert ongeldige invoer: %j", (invoer) => {
+    expect(parseAmountToCents(invoer).ok).toBe(false);
+  });
+
+  it.each(["12,505", "1250,555", "1.250,555", "12.5055", "10,0001"])(
+    "weigert meer dan twee decimalen of leest het als duizendtal, nooit stilletjes iets anders: %s",
+    (invoer) => {
+      const uitkomst = parseAmountToCents(invoer);
+      // "12,505" is in de Engelse schrijfwijze twaalfduizend vijfhonderdvijf;
+      // dat bedrag ziet de school terug op het controlescherm. Al het andere
+      // met drie of meer decimalen wordt geweigerd.
+      if (invoer === "12,505") {
+        expect(uitkomst.cents).toBe(1250500);
+      } else {
+        expect(uitkomst.ok).toBe(false);
+        expect(uitkomst.message).toMatch(/twee cijfers|cijfers in/);
+      }
+    },
+  );
+
+  it("geeft bij te veel decimalen een duidelijke melding", () => {
+    expect(parseAmountToCents("1250,555").message).toBe(
+      "Gebruik maximaal twee cijfers achter de komma, bijvoorbeeld 1250,00.",
+    );
+  });
+});

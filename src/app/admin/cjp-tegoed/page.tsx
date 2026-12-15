@@ -6,12 +6,11 @@ import { CjpParkingStatusBadge } from "@/components/portal/status-badges";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { BeheerKop, Kerncijfer, Kerncijfers } from "@/components/ui/stijl";
-import { Gift, Inbox, Wallet } from "lucide-react";
+import { Inbox, Wallet } from "lucide-react";
 import { Alert } from "@/components/ui/feedback";
 import { Field, Input, Select } from "@/components/ui/form";
 import { requireAdmin } from "@/lib/auth/session";
-import { formatEuroCents, formatPoints, formatShortDate } from "@/lib/format";
-import { getSettingsWithServiceRole } from "@/lib/settings";
+import { formatEuroCents, formatShortDate } from "@/lib/format";
 import { listOrganizationsWithCredit, listParkingRequests } from "@/lib/tegoed/queries";
 import { PARKING_STATUS_LABELS, PARKING_STATUS_ORDER } from "@/lib/tegoed/regels";
 import { confirmCjpParkingAction, setCjpParkingStatusAction } from "../actions";
@@ -35,11 +34,7 @@ export default async function AdminCjpPage({
   await requireAdmin();
   const { bijgeschreven } = await searchParams;
 
-  const [aanvragen, saldi, settings] = await Promise.all([
-    listParkingRequests(),
-    listOrganizationsWithCredit(),
-    getSettingsWithServiceRole(),
-  ]);
+  const [aanvragen, saldi] = await Promise.all([listParkingRequests(), listOrganizationsWithCredit()]);
 
   // Bevestigde bedragen staan niet hier maar bij de school zelf: deze pagina
   // laat alleen zien wat er nog te doen is, plus het tegoed per school.
@@ -60,11 +55,8 @@ export default async function AdminCjpPage({
         actie={<ButtonLink href="/admin/cjp-tegoed/nieuw">CJP-tegoed bijschrijven</ButtonLink>}
         uitleg={
           <>
-            Geparkeerd CJP-budget van scholen, als geldtegoed in euro&apos;s. Los van SkoolPoints, en er gaat
-            niets automatisch naar Moneybird.
-            {settings.cjp_bonus_enabled
-              ? ` Bij de eerste keer krijgt een school ${formatPoints(settings.cjp_bonus_points)} SkoolPoints als bonus.`
-              : ""}
+            Geparkeerd CJP-budget van scholen, als geldtegoed in euro&apos;s. Los van SkoolPoints: parkeren
+            levert geen punten op. Er gaat niets automatisch naar Moneybird.
           </>
         }
       />
@@ -83,7 +75,7 @@ export default async function AdminCjpPage({
       ) : null}
 
       {/* Wat staat er in totaal */}
-      <Kerncijfers kolommen={3} className="mb-7">
+      <Kerncijfers kolommen={2} className="mb-7">
         <Kerncijfer
           label="Openstaand tegoed"
           waarde={formatEuroCents(openstaand)}
@@ -95,16 +87,6 @@ export default async function AdminCjpPage({
           waarde={String(aanvragen.filter((a) => a.status === "requested" || a.status === "in_review").length)}
           toelichting="Aangevraagd of in behandeling"
           icon={Inbox}
-        />
-        <Kerncijfer
-          label="Bonus"
-          waarde={settings.cjp_bonus_enabled ? formatPoints(settings.cjp_bonus_points) : "Uit"}
-          toelichting={
-            settings.cjp_bonus_enabled
-              ? `Eenmalig per organisatie, vanaf ${formatEuroCents(settings.cjp_bonus_minimum_amount_cents)}`
-              : "Staat uit bij de instellingen"
-          }
-          icon={Gift}
         />
       </Kerncijfers>
 
@@ -169,15 +151,10 @@ export default async function AdminCjpPage({
                             <span className="font-normal text-muted">niet verstuurd</span>
                           )}
                         </Regel>
-                        <Regel label="Bonuspunten">
-                          {aanvraag.bonus_transaction_id ? (
-                            "toegekend"
-                          ) : aanvraag.status === "confirmed" ? (
-                            <span className="font-normal text-muted">niet toegekend</span>
-                          ) : (
-                            <span className="font-normal text-muted">nog niet</span>
-                          )}
-                        </Regel>
+                        {/* Alleen nog voor de historie: sinds december 2026 geen bonus meer. */}
+                        {aanvraag.bonus_transaction_id ? (
+                          <Regel label="Bonuspunten (oude regeling)">toegekend</Regel>
+                        ) : null}
                       </dl>
 
                       {aanvraag.organizations &&

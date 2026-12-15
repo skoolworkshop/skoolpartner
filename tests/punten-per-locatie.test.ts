@@ -648,10 +648,11 @@ describe("een contactpersoon vertrekt", () => {
   });
 });
 
-describe("de CJP-bonus op een locatie met meerdere contactpersonen", () => {
-  it("geeft de locatie één bonus, niet één per collega", async () => {
+describe("CJP-tegoed bevestigen op een locatie met meerdere contactpersonen", () => {
+  it("loopt niet vast en levert geen SkoolPoints op", async () => {
     // Op Zuid komt een tweede collega bij. Eerder liep het bevestigen dan vast,
-    // omdat de bonus voor elk account van de locatie apart werd geboekt.
+    // omdat de bonus voor elk account van de locatie apart werd geboekt. Sinds
+    // migratie 052 is er geen CJP-bonus meer; het tegoed komt er wel gewoon bij.
     await maakGebruiker("frank@zw-zuid.test", "Frank Mulder", zuid);
     const voor = await grootboek(zuid);
 
@@ -671,12 +672,10 @@ describe("de CJP-bonus op een locatie met meerdere contactpersonen", () => {
       "select points from public.loyalty_transactions where organization_id = $1 and type = 'cjp_bonus'",
       [zuid],
     );
-    expect(bonussen).toEqual([{ points: 1000 }]);
-    expect(await grootboek(zuid)).toBe(voor + 1000);
-
-    // Terugzetten, zodat de tests hierna met hetzelfde saldo rekenen.
-    await db.query("update public.loyalty_transactions set status = 'cancelled' where organization_id = $1 and type = 'cjp_bonus'", [zuid]);
+    expect(bonussen).toEqual([]);
     expect(await grootboek(zuid)).toBe(voor);
+    const status = await een<{ status: string }>("select status from public.cjp_parking_requests where id = $1", [aanvraag.id]);
+    expect(status.status).toBe("confirmed");
   });
 });
 

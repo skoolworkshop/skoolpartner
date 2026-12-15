@@ -47,7 +47,7 @@ export async function notifyNewParkingRequest(
       ...(request.holder_phone ? [`Telefoon: ${request.holder_phone}`] : []),
       ...(request.requested_by_email ? [`Ingediend door: ${request.requested_by_email}`] : []),
       "",
-      "De aanvraag staat op Aangevraagd. Er is nog geen tegoed bijgeschreven en er zijn nog geen bonuspunten toegekend. Dat gebeurt pas zodra jij hem in SkoolPartner bevestigt.",
+      "De aanvraag staat op Aangevraagd. Er is nog geen tegoed bijgeschreven. Dat gebeurt pas zodra jij hem in SkoolPartner bevestigt.",
       "",
       "Bekijken: Admin > CJP-tegoed",
     ];

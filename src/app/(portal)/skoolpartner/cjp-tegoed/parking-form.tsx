@@ -7,7 +7,7 @@ import { ArrowLeft, PiggyBank } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/form";
-import { formatEuroCents, formatPoints } from "@/lib/format";
+import { formatEuroCents } from "@/lib/format";
 import {
   parseAmountToCents,
   validateParkingInput,
@@ -30,21 +30,10 @@ function VerstuurKnop() {
 export interface ParkingFormProps {
   /** Wat wij al van u weten. Alles blijft aanpasbaar. */
   prefill: ParkingInput;
-  bonusEnabled: boolean;
-  bonusPoints: number;
-  bonusMinimumCents: number;
-  pointsName: string;
   supportEmail: string;
 }
 
-export function ParkingForm({
-  prefill,
-  bonusEnabled,
-  bonusPoints,
-  bonusMinimumCents,
-  pointsName,
-  supportEmail,
-}: ParkingFormProps) {
+export function ParkingForm({ prefill, supportEmail }: ParkingFormProps) {
   const [state, formAction] = useActionState(submitParkingRequest, initial);
   const [waarden, setWaarden] = useState<ParkingInput>(prefill);
   const [bevestigen, setBevestigen] = useState(false);
@@ -68,9 +57,8 @@ export function ParkingForm({
           {state.message}
         </Alert>
         <p className="text-[15px] leading-relaxed text-muted">
-          Zolang wij de aanvraag nog niet hebben bevestigd, staat er nog geen tegoed op uw account
-          {bonusEnabled ? ` en zijn er nog geen bonuspunten toegekend` : ""}. Zodra dat wel zo is,
-          ziet u het hieronder terug. Vragen? Mail ons op {supportEmail}.
+          Zolang wij de aanvraag nog niet hebben bevestigd, staat er nog geen tegoed op uw account.
+          Zodra dat wel zo is, ziet u het op deze pagina terug. Vragen? Mail ons op {supportEmail}.
         </p>
       </div>
     );
@@ -83,13 +71,7 @@ export function ParkingForm({
       <div className="space-y-4">
         {state.status === "error" ? <Alert tone="danger">{state.message}</Alert> : null}
 
-        <ParkingSummary
-          snapshot={snapshot}
-          bonusEnabled={bonusEnabled}
-          bonusPoints={bonusPoints}
-          bonusMinimumCents={bonusMinimumCents}
-          pointsName={pointsName}
-        />
+        <ParkingSummary snapshot={snapshot} />
 
         <form action={formAction} className="flex flex-wrap items-center gap-3">
           <input type="hidden" name="school_name" value={waarden.schoolName} />
@@ -139,15 +121,7 @@ export function ParkingForm({
         <p className="rounded-card border border-line-soft px-4 py-3 text-[15px]">
           U parkeert{" "}
           <strong className="font-display text-lg">{formatEuroCents(bedrag.cents!)}</strong> bij
-          Skool Workshop
-          {bonusEnabled && bedrag.cents! >= bonusMinimumCents ? (
-            <>
-              , en u krijgt eenmalig {formatPoints(bonusPoints)} {pointsName} als bonus
-            </>
-          ) : bonusEnabled ? (
-            <>. Vanaf {formatEuroCents(bonusMinimumCents)} ontvangt uw organisatie eenmalig {formatPoints(bonusPoints)} {pointsName}</>
-          ) : null}
-          .
+          Skool Workshop.
         </p>
       ) : null}
 
