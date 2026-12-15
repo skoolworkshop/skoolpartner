@@ -45,7 +45,7 @@ export const SETTING_DEFAULTS = {
   results_available_days: 3,
   results_notice_days: 7,
   results_max_upload_mb: 45,
-  results_email_subject: "De resultaten van uw workshop staan klaar",
+  results_email_subject: "De resultaten van je workshop staan klaar",
   /** Welk merk het beheerportaal toont als je nog niets hebt gekozen. */
   workshop_images: {
       "3d printerpen": "https://skoolworkshop.nl/wp-content/uploads/2024/07/MDC05556-scaled-e1781612569521-1024x382.jpg",

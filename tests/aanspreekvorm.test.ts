@@ -27,6 +27,7 @@ const LOSSE_BESTANDEN = [
   "src/app/layout.tsx",
   "src/lib/account.ts",
   "src/lib/greeting.ts",
+  "src/lib/settings.ts",
   "src/lib/phone.ts",
   "src/lib/registration.ts",
   "src/lib/organizations/registration.ts",
