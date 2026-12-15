@@ -17,6 +17,8 @@ import { getSyncStates } from "@/lib/integrations/sync-state";
 import { getGmailStatus } from "@/lib/integrations/health";
 import { diagnoseGmail } from "@/lib/integrations/gmail/diagnose";
 import { GmailDiagnose } from "@/components/admin/gmail-diagnose";
+import { ProcessenOverzicht } from "@/components/admin/processen-overzicht";
+import { standVanProcessen } from "@/lib/processen/bewaking";
 import { koppelfout } from "@/lib/integrations/gmail/koppelfouten";
 import { formatDateTime } from "@/lib/format";
 import { meldMoneybirdWebhookAanAction, runSyncAction, testIntegrationAction } from "../actions";
@@ -45,10 +47,11 @@ export default async function AdminIntegrationsPage({
 }) {
   await requireAdmin();
   const params = await searchParams;
-  const [states, gmail, webhook] = await Promise.all([
+  const [states, gmail, webhook, processen] = await Promise.all([
     getSyncStates() as Promise<IntegrationSyncStateRow[]>,
     getGmailStatus(),
     webhookStatus(),
+    standVanProcessen(),
   ]);
   // Pas hierna, want de diagnose wil weten met welk account is gekoppeld.
   const diagnose = await diagnoseGmail(gmail.accountEmail);
@@ -93,6 +96,8 @@ export default async function AdminIntegrationsPage({
           );
         })()
       ) : null}
+
+      <ProcessenOverzicht standen={processen} />
 
       <div className="grid gap-5 lg:grid-cols-2">
         {(["gmail", "moneybird"] as const).map((name) => {

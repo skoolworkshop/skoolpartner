@@ -112,6 +112,7 @@ class Vraag
   private wijziging: Record<string, unknown> = {};
   private terugSelect = false;
   private conflict: string | null = null;
+  private bijwerken = false;
 
   constructor(
     private readonly db: PGlite,
@@ -136,17 +137,22 @@ class Vraag
     this.rijen = Array.isArray(rijen) ? rijen : [rijen];
     return this;
   }
-  /** Alleen de vorm die de applicatie gebruikt: bij een botsing niets doen. */
+  /**
+   * Upsert met onConflict. Met ignoreDuplicates gebeurt er bij een botsing
+   * niets; zonder worden alleen de meegegeven kolommen bijgewerkt, net als
+   * bij PostgREST.
+   */
   upsert(
     rijen: Record<string, unknown> | Record<string, unknown>[],
     opties?: { onConflict?: string; ignoreDuplicates?: boolean },
   ) {
-    if (!opties?.ignoreDuplicates || !opties.onConflict) {
-      throw new Error("upsert wordt alleen met onConflict en ignoreDuplicates ondersteund");
+    if (!opties?.onConflict) {
+      throw new Error("upsert wordt alleen met onConflict ondersteund");
     }
     this.soort = "insert";
     this.rijen = Array.isArray(rijen) ? rijen : [rijen];
     this.conflict = opties.onConflict;
+    this.bijwerken = !opties.ignoreDuplicates;
     return this;
   }
   update(wijziging: Record<string, unknown>) {
@@ -310,7 +316,11 @@ class Vraag
               ? ` on conflict (${this.conflict
                   .split(",")
                   .map((k) => `"${k.trim()}"`)
-                  .join(", ")}) do nothing`
+                  .join(", ")}) ${
+                  this.bijwerken
+                    ? `do update set ${sleutels.map((k) => `"${k}" = excluded."${k}"`).join(", ")}`
+                    : "do nothing"
+                }`
               : ""
           } returning ${this.terugSelect ? this.cols : "*"}`,
           sleutels.map((s) => rij[s]),

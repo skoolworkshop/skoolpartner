@@ -57,16 +57,13 @@ const VOOR_INGELOGDE_KLANT = [
   "request_redemption(uuid,integer,uuid,text,text,text)",
   "cancel_redemption(uuid,text)",
   "loyalty_available_points(uuid)",
-  // Nodig om Row Level Security te kunnen beoordelen.
+  // Nodig om Row Level Security te kunnen beoordelen. Geven voor een ander
+  // account dan het eigen account niets prijs, behalve aan een beheerder.
   "is_admin(uuid)",
   "is_super_admin(uuid)",
   "has_organization_access(uuid,uuid)",
   "is_organization_beheerder(uuid,uuid)",
   "user_organization_ids(uuid)",
-  // Instellingen lezen.
-  "get_setting(text)",
-  "get_setting_int(text,integer)",
-  "get_setting_bool(text,boolean)",
 ].sort();
 
 /** Functies die uitsluitend de server mag aanroepen. */
@@ -80,6 +77,13 @@ const ALLEEN_SERVER = [
   "loyalty_transfer_to_school(uuid,uuid,text,uuid)",
   "confirm_cjp_parking(uuid,uuid,text)",
   "spend_cjp_credit(uuid,integer,uuid,text,uuid,text)",
+  // CJP-correcties en terugboekingen (migratie 057).
+  "correct_cjp_credit(uuid,integer,text,uuid,text)",
+  "refund_cjp_credit(uuid,integer,text,uuid,text)",
+  // Instellingen lezen: alleen de server en databasefuncties (migratie 056).
+  "get_setting(text)",
+  "get_setting_int(text,integer)",
+  "get_setting_bool(text,boolean)",
   "enrollment_poging(uuid,text,integer,integer)",
   "enrollment_choose(uuid,uuid,text)",
   // Digitale aanwezigheid: alleen via de server, die de link of de beheerder controleert.
@@ -141,6 +145,32 @@ describe("functies met verhoogde rechten", () => {
       expect(functie!.bezoeker, `${naam} is aan te roepen door een bezoeker`).toBe(false);
       expect(functie!.server, `${naam} is niet aan te roepen door de server`).toBe(true);
     }
+  });
+
+  it("zijn triggerfuncties met verhoogde rechten niet los aan te roepen door bezoekers of klanten", async () => {
+    const { rows } = await db.query<{ naam: string }>(`
+      select replace(p.oid::regprocedure::text, 'public.', '') as naam
+        from pg_proc p
+        join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'public'
+         and p.prosecdef
+         and p.prorettype = 'trigger'::regtype
+         and (has_function_privilege('anon', p.oid, 'execute')
+              or has_function_privilege('authenticated', p.oid, 'execute'))
+    `);
+    expect(rows.map((rij) => rij.naam)).toEqual([]);
+  });
+
+  it("heeft elke functie zonder verhoogde rechten een vast zoekpad", async () => {
+    const { rows } = await db.query<{ naam: string }>(`
+      select replace(p.oid::regprocedure::text, 'public.', '') as naam
+        from pg_proc p
+        join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'public'
+         and p.prokind = 'f'
+         and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')
+    `);
+    expect(rows.map((rij) => rij.naam)).toEqual([]);
   });
 
   it("staat elke functie in een van beide lijsten, zodat een nieuwe niet ongemerkt openstaat", () => {

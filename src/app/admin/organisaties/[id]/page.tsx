@@ -23,6 +23,7 @@ import { pointsToCents } from "@/lib/loyalty/calc";
 import { getSettings } from "@/lib/settings";
 import { OrgLogo } from "@/components/portal/org-logo";
 import { AanvraagGoedkeuren } from "@/components/admin/aanvraag-goedkeuren";
+import { CjpFinancieel } from "@/components/admin/cjp-financieel";
 import { GebruikerBeheer, type BeheerProfiel } from "@/components/admin/gebruiker-beheer";
 import type { RegistrationDetails } from "@/lib/types/database";
 
@@ -38,6 +39,7 @@ import {
   inviteMemberAction,
   manualAdjustmentAction,
   spendCjpCreditAction,
+  correctCjpCreditAction,
 } from "../../actions";
 
 export const metadata: Metadata = { title: "Organisatie" };
@@ -430,6 +432,9 @@ export default async function OrganizationDetailPage({
                       {rij.decision_note ? (
                         <p className="mt-1 text-sm text-muted">Notitie: {rij.decision_note}</p>
                       ) : null}
+                      <div className="mt-3">
+                        <CjpFinancieel aanvraag={rij} />
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -473,6 +478,41 @@ export default async function OrganizationDetailPage({
                 </div>
               ) : null}
 
+              {/*
+                Correctie: plus of min, altijd met reden. De sleutel maakt
+                dat dubbel versturen nooit dubbel boekt.
+              */}
+              <details className="group rounded-card border border-line-soft px-4 py-3">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-base font-semibold">
+                  Correctie
+                  <ChevronDown aria-hidden className="size-4 transition-transform group-open:rotate-180" />
+                </summary>
+                <div className="pt-3">
+                  <p className="mb-3 text-sm text-muted">
+                    Een correctie komt als nieuwe regel in het grootboek, met jouw naam en de reden. Bestaande regels
+                    blijven staan. Het saldo kan nooit onder nul.
+                  </p>
+                  <ActionForm action={correctCjpCreditAction} submitLabel="Correctie boeken">
+                    <input type="hidden" name="organization_id" value={id} />
+                    <input type="hidden" name="sleutel" value={crypto.randomUUID()} />
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Field label="Soort" htmlFor="cjp-correctie-richting" required>
+                        <Select id="cjp-correctie-richting" name="richting" defaultValue="erbij">
+                          <option value="erbij">Erbij</option>
+                          <option value="eraf">Eraf</option>
+                        </Select>
+                      </Field>
+                      <Field label="Bedrag" htmlFor="cjp-correctie-bedrag" required>
+                        <Input id="cjp-correctie-bedrag" name="amount" inputMode="decimal" placeholder="25,00" required />
+                      </Field>
+                      <Field label="Reden" htmlFor="cjp-correctie-reden" required className="sm:col-span-2">
+                        <Input id="cjp-correctie-reden" name="reden" minLength={3} maxLength={1000} required />
+                      </Field>
+                    </div>
+                  </ActionForm>
+                </div>
+              </details>
+
               {tegoedMutaties.length > 0 ? (
                 <ul className="divide-y divide-line-soft border-t border-line-soft">
                   {tegoedMutaties.slice(0, 8).map((mutatie) => (
@@ -504,6 +544,14 @@ export default async function OrganizationDetailPage({
                   Deze organisatie heeft nog geen tegoed geparkeerd.
                 </p>
               )}
+              {tegoedMutaties.length > 0 ? (
+                <Link
+                  href={`/admin/organisaties/${id}/cjp-historie`}
+                  className="inline-block text-sm font-semibold underline underline-offset-4"
+                >
+                  Volledige historie en terugboeken
+                </Link>
+              ) : null}
               </div>
             </CardBody>
           </Card>

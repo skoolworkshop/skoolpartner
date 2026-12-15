@@ -27,9 +27,12 @@ import {
   confirmParkingRequest,
   setParkingStatus,
   spendCredit,
+  correctCredit,
+  refundCredit,
+  updateFinancieel,
 } from "@/lib/tegoed/mutations";
 import { getCreditBalanceForAdmin } from "@/lib/tegoed/queries";
-import { checkSpend } from "@/lib/tegoed/regels";
+import { checkCorrectie, checkSpend, checkTerugboeking, validateFinancieel } from "@/lib/tegoed/regels";
 import { MoneybirdClient } from "@/lib/integrations/moneybird/client";
 import {
   deleteOrganizationPermanently,
@@ -1690,6 +1693,107 @@ export async function setCjpParkingStatusAction(
  * Richting Moneybird gaat er niets. Het factuurnummer is alleen een verwijzing
  * zodat later terug te vinden is waar het bedrag is verrekend.
  */
+/**
+ * Correctie op het CJP-tegoed, plus of min, met verplichte reden. Het
+ * formulier draagt een vaste sleutel, zodat dubbel versturen niets dubbel
+ * boekt. Komt in het auditlog met saldo voor en na.
+ */
+export async function correctCjpCreditAction(_prev: AdminState, formData: FormData): Promise<AdminState> {
+  const session = await requireAdmin();
+  const organizationId = String(formData.get("organization_id") ?? "");
+  const sleutel = String(formData.get("sleutel") ?? "");
+  if (!organizationId || sleutel.length < 8) return { status: "error", message: "Ververs de pagina en probeer het opnieuw." };
+
+  const saldo = await getCreditBalanceForAdmin(organizationId);
+  const controle = checkCorrectie(
+    String(formData.get("amount") ?? ""),
+    String(formData.get("richting") ?? ""),
+    String(formData.get("reden") ?? ""),
+    saldo.available_cents,
+  );
+  if (!controle.ok) return { status: "error", message: controle.message };
+
+  const result = await correctCredit({
+    organizationId,
+    amountCents: controle.cents!,
+    reason: controle.reden!,
+    key: sleutel,
+    actorId: session.userId,
+    actorEmail: session.email,
+  });
+
+  revalidatePath("/admin/cjp-tegoed");
+  revalidatePath(`/admin/organisaties/${organizationId}`);
+  revalidatePath(`/admin/organisaties/${organizationId}/cjp-historie`);
+  return result.ok ? { status: "ok", message: result.message } : { status: "error", message: result.message };
+}
+
+/** Terugboeking op een afboeking, met verplichte reden en vaste formuliersleutel. */
+export async function refundCjpCreditAction(_prev: AdminState, formData: FormData): Promise<AdminState> {
+  const session = await requireAdmin();
+  const organizationId = String(formData.get("organization_id") ?? "");
+  const transactionId = String(formData.get("transaction_id") ?? "");
+  const sleutel = String(formData.get("sleutel") ?? "");
+  if (!organizationId || !transactionId || sleutel.length < 8) {
+    return { status: "error", message: "Ververs de pagina en probeer het opnieuw." };
+  }
+
+  const nogTeBoeken = Number(formData.get("nog_cents") ?? 0);
+  const controle = checkTerugboeking(
+    String(formData.get("amount") ?? ""),
+    String(formData.get("reden") ?? ""),
+    Number.isFinite(nogTeBoeken) ? nogTeBoeken : 0,
+  );
+  if (!controle.ok) return { status: "error", message: controle.message };
+
+  // De database controleert het bedrag opnieuw onder een slot; het verborgen
+  // veld hierboven is alleen voor een snelle, duidelijke melding.
+  const result = await refundCredit({
+    organizationId,
+    transactionId,
+    amountCents: controle.cents!,
+    reason: controle.reden!,
+    key: sleutel,
+    actorId: session.userId,
+    actorEmail: session.email,
+  });
+
+  revalidatePath("/admin/cjp-tegoed");
+  revalidatePath(`/admin/organisaties/${organizationId}`);
+  revalidatePath(`/admin/organisaties/${organizationId}/cjp-historie`);
+  return result.ok ? { status: "ok", message: result.message } : { status: "error", message: result.message };
+}
+
+/**
+ * Financiële gegevens van een CJP-aanvraag vastleggen. Raakt het tegoed niet
+ * en stuurt niets naar Moneybird.
+ */
+export async function saveCjpFinancieelAction(_prev: AdminState, formData: FormData): Promise<AdminState> {
+  const session = await requireAdmin();
+  const requestId = String(formData.get("request_id") ?? "");
+  if (!requestId) return { status: "error", message: "Deze aanvraag bestaat niet." };
+
+  const controle = validateFinancieel({
+    status: String(formData.get("financial_status") ?? ""),
+    webordernummer: String(formData.get("weborder_number") ?? ""),
+    goedgekeurdOp: String(formData.get("holder_approved_at") ?? ""),
+    ontvangenOp: String(formData.get("received_at") ?? ""),
+    moneybirdFactuur: String(formData.get("moneybird_invoice_number") ?? ""),
+    notitie: String(formData.get("internal_note") ?? ""),
+  });
+  if (!controle.ok) return { status: "error", message: controle.message };
+
+  const result = await updateFinancieel({
+    requestId,
+    waarden: controle.waarden,
+    actorId: session.userId,
+    actorEmail: session.email,
+  });
+
+  revalidatePath("/admin/cjp-tegoed");
+  return result.ok ? { status: "ok", message: result.message } : { status: "error", message: result.message };
+}
+
 export async function spendCjpCreditAction(
   _prev: AdminState,
   formData: FormData

@@ -279,3 +279,153 @@ export function checkSpend(raw: string, availableCents: number): SpendCheck {
 export function remainingAfter(availableCents: number, spendCents: number): number {
   return Math.max(0, availableCents - spendCents);
 }
+
+/* -------------------------------------------------------------------------- */
+/* Correcties en terugboekingen (migratie 057)                                 */
+/* -------------------------------------------------------------------------- */
+
+export interface CorrectieCheck {
+  ok: boolean;
+  message?: string;
+  /** Met teken: positief is erbij, negatief is eraf. */
+  cents?: number;
+  reden?: string;
+}
+
+/**
+ * Controleert een correctie voordat de database haar krijgt. De database
+ * controleert het saldo opnieuw onder een slot; dit is voor een duidelijke
+ * melding in het formulier.
+ */
+export function checkCorrectie(
+  raw: string,
+  richting: string,
+  reden: string,
+  availableCents: number,
+): CorrectieCheck {
+  if (richting !== "erbij" && richting !== "eraf") {
+    return { ok: false, message: "Kies of de correctie erbij of eraf gaat." };
+  }
+  const bedrag = parseAmountToCents(raw);
+  if (!bedrag.ok) return { ok: false, message: bedrag.message };
+  const schoon = reden.trim();
+  if (schoon.length < 3) return { ok: false, message: "Geef de reden van de correctie (minimaal drie tekens)." };
+  if (richting === "eraf" && bedrag.cents! > availableCents) {
+    return {
+      ok: false,
+      message: `Er staat maar € ${formatCentsPlain(Math.max(0, availableCents))} tegoed. Een correctie mag het saldo niet onder nul brengen.`,
+    };
+  }
+  return { ok: true, cents: richting === "eraf" ? -bedrag.cents! : bedrag.cents!, reden: schoon.slice(0, 1000) };
+}
+
+/** Controleert een terugboeking op een afboeking. */
+export function checkTerugboeking(raw: string, reden: string, nogTerugTeBoekenCents: number): CorrectieCheck {
+  const bedrag = parseAmountToCents(raw);
+  if (!bedrag.ok) return { ok: false, message: bedrag.message };
+  const schoon = reden.trim();
+  if (schoon.length < 3) return { ok: false, message: "Geef de reden van de terugboeking (minimaal drie tekens)." };
+  if (nogTerugTeBoekenCents <= 0) return { ok: false, message: "Deze afboeking is al volledig teruggeboekt." };
+  if (bedrag.cents! > nogTerugTeBoekenCents) {
+    return {
+      ok: false,
+      message: `Van deze afboeking kan nog € ${formatCentsPlain(nogTerugTeBoekenCents)} worden teruggeboekt.`,
+    };
+  }
+  return { ok: true, cents: bedrag.cents!, reden: schoon.slice(0, 1000) };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Financiële administratie (migratie 057)                                     */
+/* -------------------------------------------------------------------------- */
+
+export type FinancieleStatus = "aanvraag" | "weborder_goedgekeurd" | "ontvangen";
+
+export const FINANCIELE_STATUS_LABELS: Record<FinancieleStatus, string> = {
+  aanvraag: "Aanvraag",
+  weborder_goedgekeurd: "Weborder goedgekeurd",
+  ontvangen: "Geld ontvangen",
+};
+
+export const FINANCIELE_STATUS_UITLEG: Record<FinancieleStatus, string> = {
+  aanvraag: "De school heeft het aangevraagd. Er is nog geen goedgekeurde weborder bij CJP.",
+  weborder_goedgekeurd: "De budgethouder heeft de weborder bij CJP goedgekeurd. Het geld is nog niet binnen.",
+  ontvangen: "Het geld van CJP is daadwerkelijk bij Skool Workshop binnengekomen.",
+};
+
+export interface FinancieelInput {
+  status: string;
+  webordernummer: string;
+  goedgekeurdOp: string;
+  ontvangenOp: string;
+  moneybirdFactuur: string;
+  notitie: string;
+}
+
+export interface FinancieelWaarden {
+  financial_status: FinancieleStatus;
+  weborder_number: string | null;
+  holder_approved_at: string | null;
+  received_at: string | null;
+  moneybird_invoice_number: string | null;
+  internal_note: string | null;
+}
+
+const DATUM = /^\d{4}-\d{2}-\d{2}$/;
+
+function geldigeDatum(waarde: string): boolean {
+  if (!DATUM.test(waarde)) return false;
+  const d = new Date(`${waarde}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === waarde;
+}
+
+/**
+ * Controleert de financiële gegevens van een aanvraag. Dezelfde regels staan
+ * ook in de database; hier geven ze een begrijpelijke melding.
+ */
+export function validateFinancieel(
+  input: FinancieelInput,
+): { ok: true; waarden: FinancieelWaarden } | { ok: false; message: string } {
+  const status = input.status as FinancieleStatus;
+  if (!(status in FINANCIELE_STATUS_LABELS)) return { ok: false, message: "Kies een financiële status." };
+
+  const weborder = input.webordernummer.trim();
+  const goedgekeurd = input.goedgekeurdOp.trim();
+  const ontvangen = input.ontvangenOp.trim();
+  const factuur = input.moneybirdFactuur.trim();
+  const notitie = input.notitie.trim();
+
+  if (weborder.length > 100 || factuur.length > 100) {
+    return { ok: false, message: "Een nummer mag hooguit 100 tekens zijn." };
+  }
+  if (goedgekeurd && !geldigeDatum(goedgekeurd)) return { ok: false, message: "De datum van goedkeuring klopt niet." };
+  if (ontvangen && !geldigeDatum(ontvangen)) return { ok: false, message: "De datum van ontvangst klopt niet." };
+
+  if (status !== "aanvraag" && (!weborder || !goedgekeurd)) {
+    return {
+      ok: false,
+      message: "Vul voor een goedgekeurde weborder het CJP-webordernummer en de datum van goedkeuring in.",
+    };
+  }
+  if (status === "ontvangen" && !ontvangen) {
+    return { ok: false, message: "Vul de datum in waarop het geld is ontvangen." };
+  }
+  if (status !== "ontvangen" && ontvangen) {
+    return { ok: false, message: "Een ontvangstdatum hoort alleen bij de status Geld ontvangen." };
+  }
+  if (ontvangen && goedgekeurd && ontvangen < goedgekeurd) {
+    return { ok: false, message: "De datum van ontvangst ligt voor de datum van goedkeuring." };
+  }
+
+  return {
+    ok: true,
+    waarden: {
+      financial_status: status,
+      weborder_number: weborder || null,
+      holder_approved_at: goedgekeurd || null,
+      received_at: ontvangen || null,
+      moneybird_invoice_number: factuur || null,
+      internal_note: notitie ? notitie.slice(0, 1000) : null,
+    },
+  };
+}

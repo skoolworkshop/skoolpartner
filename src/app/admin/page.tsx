@@ -26,6 +26,7 @@ import { formatDateTime, formatEuroCents } from "@/lib/format";
 import { daysUntil, greetingForTime } from "@/lib/greeting";
 import { getInschrijfdagen } from "@/lib/inschrijving/dagen";
 import { getSyncStates } from "@/lib/integrations/sync-state";
+import { standVanProcessen } from "@/lib/processen/bewaking";
 import { voornaam } from "@/lib/mail/aanhef";
 import type { IntegrationSyncStateRow } from "@/lib/types/database";
 
@@ -118,12 +119,16 @@ export default async function AdminHome() {
     );
   }
 
-  const [overview, workshops, dagen, staten] = await Promise.all([
+  const [overview, workshops, dagen, staten, processen] = await Promise.all([
     getAdminOverview(),
     getKomendeWorkshops(5),
     getInschrijfdagen(),
     getSyncStates() as Promise<IntegrationSyncStateRow[]>,
+    standVanProcessen(),
   ]);
+  const processenMisgegaan = processen.filter(
+    (proces) => proces.oordeel === "mislukt" || proces.oordeel === "gemist",
+  );
 
   const acties: Actie[] = [
     { label: "Bevestigingen om te controleren", aantal: overview.reviewQueue, href: "/admin/boekingen?filter=review", icon: ScanSearch },
@@ -171,6 +176,17 @@ export default async function AdminHome() {
             Integraties
           </Link>{" "}
           wat er nodig is.
+        </Alert>
+      ) : null}
+
+      {serverEnv.cronSecret && processenMisgegaan.length > 0 ? (
+        <Alert tone="danger" title="Een automatische taak is niet goed gegaan" className="mb-5">
+          {processenMisgegaan.map((proces) => proces.naam).join(", ")}{" "}
+          {processenMisgegaan.length === 1 ? "is" : "zijn"} mislukt of niet op tijd gedraaid. Kijk bij{" "}
+          <Link href="/admin/integraties" className="font-semibold underline underline-offset-4">
+            Integraties
+          </Link>{" "}
+          wat er aan de hand is.
         </Alert>
       ) : null}
 

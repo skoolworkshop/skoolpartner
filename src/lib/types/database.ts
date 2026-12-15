@@ -562,7 +562,15 @@ export type CjpParkingRequestRow = {
   source?: "klantportaal" | "beheer";
   /** Alleen voor Skool Workshop; een klant kan deze kolom niet lezen. */
   internal_note?: string | null;
+  /** Financiële administratie (migratie 057). Los van het bijschrijven van tegoed. */
+  weborder_number?: string | null;
+  holder_approved_at?: string | null;
+  financial_status?: CjpFinancialStatus;
+  received_at?: string | null;
+  moneybird_invoice_number?: string | null;
 };
+
+export type CjpFinancialStatus = "aanvraag" | "weborder_goedgekeurd" | "ontvangen";
 
 /** Het geldgrootboek. Positief is erbij, negatief is eraf. Nooit nul. */
 export type CjpCreditTransactionRow = {
@@ -581,6 +589,8 @@ export type CjpCreditTransactionRow = {
   occurred_at: string;
   created_at: string;
   updated_at: string;
+  /** Bij een terugboeking: de afboeking die zij terugdraait (migratie 057). */
+  reverses_transaction_id?: string | null;
 };
 
 /**
@@ -883,6 +893,9 @@ export type CjpCreditLedgerRow = {
   booking_workshop_name: string | null;
   booking_scheduled_date: string | null;
   booking_reference: string | null;
+  /** Sinds migratie 057. */
+  reverses_transaction_id?: string | null;
+  created_by?: string | null;
 };
 
 export type CjpCreditBalanceRow = {
@@ -1105,6 +1118,14 @@ export type Database = {
           p_actor?: string | null;
           p_note?: string | null;
         };
+        Returns: CjpCreditTransactionRow;
+      };
+      correct_cjp_credit: {
+        Args: { p_org: string; p_amount_cents: number; p_reason: string; p_actor: string | null; p_key: string };
+        Returns: CjpCreditTransactionRow;
+      };
+      refund_cjp_credit: {
+        Args: { p_transaction: string; p_amount_cents: number; p_reason: string; p_actor: string | null; p_key: string };
         Returns: CjpCreditTransactionRow;
       };
     };

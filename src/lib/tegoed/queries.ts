@@ -266,3 +266,62 @@ export async function getAanvraagGegevens(organizationId: string) {
     openAanvraag: (open ?? [])[0] ?? null,
   };
 }
+
+export type AdminLedgerRegel = CjpCreditLedgerRow & {
+  /** Bij een afboeking: wat er al van is teruggeboekt. */
+  teruggeboekt_cents: number;
+  /** E-mailadres van wie de regel invoerde, als dat bekend is. */
+  invoerder: string | null;
+};
+
+/**
+ * Het volledige grootboek van een locatie voor de beheerder, nieuwste eerst,
+ * met het saldo na elke regel, wat er van elke afboeking al is teruggeboekt
+ * en wie de regel invoerde. Met de service role; de pagina roept eerst
+ * requireAdmin() aan.
+ */
+export async function getCreditLedgerForAdmin(organizationId: string, aantal = 100) {
+  const limiet = Math.min(Math.max(1, Math.floor(aantal) || 100), HISTORIE_MAX);
+  const supabase = createServiceSupabase();
+  const [{ data }, { data: terug }, { count }] = await Promise.all([
+    supabase
+      .from("cjp_credit_ledger")
+      .select("*")
+      .eq("organization_id", organizationId)
+      .order("occurred_at", { ascending: false })
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(limiet),
+    supabase
+      .from("cjp_credit_transactions")
+      .select("reverses_transaction_id, amount_cents")
+      .eq("organization_id", organizationId)
+      .eq("type", "refund"),
+    supabase
+      .from("cjp_credit_transactions")
+      .select("id", { count: "exact", head: true })
+      .eq("organization_id", organizationId),
+  ]);
+
+  const perAfboeking = new Map<string, number>();
+  for (const r of (terug ?? []) as { reverses_transaction_id: string | null; amount_cents: number }[]) {
+    if (!r.reverses_transaction_id) continue;
+    perAfboeking.set(r.reverses_transaction_id, (perAfboeking.get(r.reverses_transaction_id) ?? 0) + r.amount_cents);
+  }
+
+  const rijen = (data ?? []) as CjpCreditLedgerRow[];
+  const ids = [...new Set(rijen.map((r) => r.created_by).filter((v): v is string => Boolean(v)))];
+  const { data: profielen } = ids.length
+    ? await supabase.from("profiles").select("id, email").in("id", ids)
+    : { data: [] };
+  const mail = new Map(((profielen ?? []) as { id: string; email: string | null }[]).map((p) => [p.id, p.email]));
+
+  return {
+    totaal: count ?? rijen.length,
+    rijen: rijen.map<AdminLedgerRegel>((r) => ({
+      ...r,
+      teruggeboekt_cents: perAfboeking.get(r.id) ?? 0,
+      invoerder: r.created_by ? (mail.get(r.created_by) ?? null) : null,
+    })),
+  };
+}

@@ -25,6 +25,9 @@ const PUBLIC_PATHS = [
   "/presentie",
   "/api/webhooks",
   "/api/cron",
+  // Alleen "in orde" of "niet in orde" voor een externe bewaker; er staat
+  // geen enkel gegeven van een klant of taak in het antwoord.
+  "/api/status",
 ];
 
 function isPublicPath(pathname: string): boolean {

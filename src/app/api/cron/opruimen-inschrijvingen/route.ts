@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { requireCronAuth, safeErrorResponse } from "@/lib/api/guards";
 import { ruimInschrijvingenOp, vatOpruimingSamen } from "@/lib/inschrijving/opruimen";
+import { draaiProces } from "@/lib/processen/bewaking";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,20 @@ export async function GET(request: NextRequest) {
 
   try {
     const proef = request.nextUrl.searchParams.get("proef") === "1";
-    const rapport = await ruimInschrijvingenOp({ proef });
+    // Een proefronde telt alleen en hoort niet in de bewaking.
+    const rapport = proef
+      ? await ruimInschrijvingenOp({ proef })
+      : (
+          await draaiProces("opruimen-inschrijvingen", async () => {
+            const rapport = await ruimInschrijvingenOp({ proef: false });
+            return {
+              rapport,
+              aantal: rapport.leerlingen,
+              fout: rapport.fouten.length > 0 ? vatOpruimingSamen(rapport) : null,
+              details: { dagen: rapport.dagen.length, leerlingen: rapport.leerlingen },
+            };
+          })
+        ).rapport;
 
     return NextResponse.json({
       ok: rapport.fouten.length === 0,

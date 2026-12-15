@@ -3,7 +3,7 @@ import "server-only";
 import { recordAudit } from "@/lib/audit";
 import { getSettingsWithServiceRole } from "@/lib/settings";
 import { createServiceSupabase } from "@/lib/supabase/server";
-import type { ParkingSnapshot } from "@/lib/tegoed/regels";
+import { formatCentsPlain, type FinancieelWaarden, type ParkingSnapshot } from "@/lib/tegoed/regels";
 import type { CjpParkingRequestRow } from "@/lib/types/database";
 
 export interface CreateResult {
@@ -388,6 +388,165 @@ export async function spendCredit(params: {
   return { ok: true, message: "Het bedrag is van het tegoed afgeboekt." };
 }
 
+async function saldoVan(organizationId: string): Promise<number> {
+  const supabase = createServiceSupabase();
+  const { data } = await supabase
+    .from("cjp_credit_balances")
+    .select("available_cents")
+    .eq("organization_id", organizationId)
+    .maybeSingle();
+  return Number((data as { available_cents?: number } | null)?.available_cents ?? 0);
+}
+
+/**
+ * Een correctie op het tegoed, plus of min, met verplichte reden.
+ *
+ * correct_cjp_credit zet eerst een slot op de locatie, controleert het saldo
+ * en weigert een formulier dat al eens is verwerkt (vaste sleutel). Er wordt
+ * nooit een bestaande regel aangepast. Naar Moneybird gaat niets.
+ */
+export async function correctCredit(params: {
+  organizationId: string;
+  amountCents: number;
+  reason: string;
+  key: string;
+  actorId: string;
+  actorEmail: string;
+}): Promise<AdminResult> {
+  const supabase = createServiceSupabase();
+  const voor = await saldoVan(params.organizationId);
+
+  const { data, error } = await supabase.rpc("correct_cjp_credit", {
+    p_org: params.organizationId,
+    p_amount_cents: params.amountCents,
+    p_reason: params.reason,
+    p_actor: params.actorId,
+    p_key: params.key,
+  });
+  if (error) return { ok: false, message: vertaalFout(error.message) };
+
+  const na = await saldoVan(params.organizationId);
+  await recordAudit({
+    actorId: params.actorId,
+    actorEmail: params.actorEmail,
+    action: "cjp_credit.corrected",
+    entityType: "cjp_credit_transaction",
+    entityId: (data as { id?: string } | null)?.id ?? null,
+    organizationId: params.organizationId,
+    before: { saldo_cents: voor },
+    after: { amount_cents: params.amountCents, saldo_cents: na },
+    reason: params.reason,
+  });
+
+  return {
+    ok: true,
+    message: params.amountCents > 0 ? "De correctie is bijgeschreven." : "De correctie is afgeboekt.",
+  };
+}
+
+/**
+ * Een terugboeking op een afboeking: het bedrag komt terug in het tegoed.
+ * Nooit meer dan er van die afboeking nog niet is teruggeboekt. De afboeking
+ * zelf blijft staan.
+ */
+export async function refundCredit(params: {
+  organizationId: string;
+  transactionId: string;
+  amountCents: number;
+  reason: string;
+  key: string;
+  actorId: string;
+  actorEmail: string;
+}): Promise<AdminResult> {
+  const supabase = createServiceSupabase();
+
+  const { data: bron } = await supabase
+    .from("cjp_credit_transactions")
+    .select("id, organization_id, type")
+    .eq("id", params.transactionId)
+    .maybeSingle();
+  const afboeking = bron as { id: string; organization_id: string; type: string } | null;
+  if (!afboeking || afboeking.organization_id !== params.organizationId) {
+    return { ok: false, message: "Deze afboeking hoort niet bij deze organisatie." };
+  }
+
+  const voor = await saldoVan(params.organizationId);
+  const { data, error } = await supabase.rpc("refund_cjp_credit", {
+    p_transaction: params.transactionId,
+    p_amount_cents: params.amountCents,
+    p_reason: params.reason,
+    p_actor: params.actorId,
+    p_key: params.key,
+  });
+  if (error) return { ok: false, message: vertaalFout(error.message) };
+
+  const na = await saldoVan(params.organizationId);
+  await recordAudit({
+    actorId: params.actorId,
+    actorEmail: params.actorEmail,
+    action: "cjp_credit.refunded",
+    entityType: "cjp_credit_transaction",
+    entityId: (data as { id?: string } | null)?.id ?? null,
+    organizationId: params.organizationId,
+    before: { saldo_cents: voor, afboeking_id: params.transactionId },
+    after: { amount_cents: params.amountCents, saldo_cents: na },
+    reason: params.reason,
+  });
+
+  return { ok: true, message: "Het bedrag is teruggeboekt naar het tegoed." };
+}
+
+/**
+ * Legt de financiële gegevens van een aanvraag vast: webordernummer, datum
+ * goedkeuring, financiële status, datum ontvangst, Moneybird-factuurnummer en
+ * de interne notitie. Raakt het tegoed niet en stuurt niets naar Moneybird.
+ */
+export async function updateFinancieel(params: {
+  requestId: string;
+  waarden: FinancieelWaarden;
+  actorId: string;
+  actorEmail: string;
+}): Promise<AdminResult> {
+  const supabase = createServiceSupabase();
+  const { data: voor } = await supabase
+    .from("cjp_parking_requests")
+    .select("*")
+    .eq("id", params.requestId)
+    .maybeSingle();
+  if (!voor) return { ok: false, message: "Deze aanvraag bestaat niet." };
+  const huidig = voor as CjpParkingRequestRow;
+  if (huidig.status === "rejected") {
+    return { ok: false, message: "Deze aanvraag is afgewezen. Daar hoort geen financiële verwerking bij." };
+  }
+
+  const { error } = await supabase
+    .from("cjp_parking_requests")
+    .update({ ...params.waarden })
+    .eq("id", params.requestId);
+  if (error) return { ok: false, message: "De financiële gegevens konden niet worden opgeslagen. Kijk de velden na." };
+
+  const oud = {
+    financial_status: huidig.financial_status ?? "aanvraag",
+    weborder_number: huidig.weborder_number ?? null,
+    holder_approved_at: huidig.holder_approved_at ?? null,
+    received_at: huidig.received_at ?? null,
+    moneybird_invoice_number: huidig.moneybird_invoice_number ?? null,
+    internal_note: huidig.internal_note ?? null,
+  };
+  await recordAudit({
+    actorId: params.actorId,
+    actorEmail: params.actorEmail,
+    action: "cjp_parking.financial_updated",
+    entityType: "cjp_parking_request",
+    entityId: params.requestId,
+    organizationId: huidig.organization_id,
+    before: oud,
+    after: { ...params.waarden },
+  });
+
+  return { ok: true, message: "De financiële gegevens zijn opgeslagen." };
+}
+
 /** Databasefouten omzetten naar begrijpelijke taal, zonder technische details. */
 function vertaalFout(message: string): string {
   if (message.includes("Onvoldoende tegoed")) {
@@ -401,5 +560,14 @@ function vertaalFout(message: string): string {
     return "Deze boeking staat niet op naam van deze organisatie.";
   }
   if (message.includes("groter dan nul")) return "Vul een bedrag groter dan nul in.";
+  if (message.includes("al verwerkt")) return "Dit formulier was al verwerkt. Er is niets dubbel geboekt.";
+  if (message.includes("Te veel")) {
+    const rest = /nog (\d+) worden/.exec(message);
+    return rest
+      ? `Van deze afboeking kan nog € ${formatCentsPlain(Number(rest[1]))} worden teruggeboekt.`
+      : "Dit is meer dan er van deze afboeking nog kan worden teruggeboekt.";
+  }
+  if (message.includes("Alleen een afboeking")) return "Alleen een afboeking kan worden teruggeboekt.";
+  if (message.includes("reden")) return "Geef een reden van minimaal drie tekens.";
   return "Dit kon niet worden verwerkt. Probeer het later opnieuw.";
 }

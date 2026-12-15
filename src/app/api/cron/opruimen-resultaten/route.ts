@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { requireCronAuth, safeErrorResponse } from "@/lib/api/guards";
 import { recordAudit } from "@/lib/audit";
+import { draaiProces } from "@/lib/processen/bewaking";
 import { cleanUpResults } from "@/lib/results/service";
 
 export const dynamic = "force-dynamic";
@@ -20,20 +21,27 @@ export async function GET(request: NextRequest) {
   if (unauthorized) return unauthorized;
 
   try {
-    const summary = await cleanUpResults();
+    const { summary } = await draaiProces("opruimen-resultaten", async () => {
+      const summary = await cleanUpResults();
 
-    if (summary.resultsExpired > 0 || summary.resultsPurged > 0) {
-      await recordAudit({
-        actorRole: "systeem",
-        action: "workshop_results.cleaned",
-        entityType: "workshop_results",
-        after: {
-          bestanden_verwijderd: summary.filesRemoved,
-          sets_verlopen: summary.resultsExpired,
-          sets_opgeruimd: summary.resultsPurged,
-        },
-      });
-    }
+      if (summary.resultsExpired > 0 || summary.resultsPurged > 0) {
+        await recordAudit({
+          actorRole: "systeem",
+          action: "workshop_results.cleaned",
+          entityType: "workshop_results",
+          after: {
+            bestanden_verwijderd: summary.filesRemoved,
+            sets_verlopen: summary.resultsExpired,
+            sets_opgeruimd: summary.resultsPurged,
+          },
+        });
+      }
+      return {
+        summary,
+        aantal: summary.filesRemoved + summary.resultsExpired + summary.resultsPurged,
+        details: { ...summary },
+      };
+    });
 
     return NextResponse.json({ ok: true, ...summary });
   } catch (error) {
