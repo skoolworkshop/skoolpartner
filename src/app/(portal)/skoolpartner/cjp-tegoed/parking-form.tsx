@@ -28,7 +28,7 @@ function VerstuurKnop() {
 }
 
 export interface ParkingFormProps {
-  /** Wat wij al van u weten. Alles blijft aanpasbaar. */
+  /** Wat wij al van je weten. Alles blijft aanpasbaar. */
   prefill: ParkingInput;
   supportEmail: string;
 }
@@ -57,8 +57,8 @@ export function ParkingForm({ prefill, supportEmail }: ParkingFormProps) {
           {state.message}
         </Alert>
         <p className="text-[15px] leading-relaxed text-muted">
-          Zolang wij de aanvraag nog niet hebben bevestigd, staat er nog geen tegoed op uw account.
-          Zodra dat wel zo is, ziet u het op deze pagina terug. Vragen? Mail ons op {supportEmail}.
+          Zolang wij de aanvraag nog niet hebben bevestigd, staat er nog geen tegoed op je account.
+          Zodra dat wel zo is, zie je het op deze pagina terug. Vragen? Mail ons op {supportEmail}.
         </p>
       </div>
     );
@@ -100,10 +100,10 @@ export function ParkingForm({ prefill, supportEmail }: ParkingFormProps) {
       {state.status === "error" ? <Alert tone="danger">{state.message}</Alert> : null}
 
       <Field
-        label="Welk bedrag wilt u parkeren?"
+        label="Welk bedrag wil je parkeren?"
         htmlFor="amount"
         required
-        hint="Het bedrag dat u dit schooljaar niet meer bij CJP gaat besteden."
+        hint="Het bedrag dat je dit schooljaar niet meer bij CJP gaat besteden."
         error={fouten.amount ?? serverFouten.amount}
       >
         <Input
@@ -119,7 +119,7 @@ export function ParkingForm({ prefill, supportEmail }: ParkingFormProps) {
 
       {bedrag.ok ? (
         <p className="rounded-card border border-line-soft px-4 py-3 text-[15px]">
-          U parkeert{" "}
+          Je parkeert{" "}
           <strong className="font-display text-lg">{formatEuroCents(bedrag.cents!)}</strong> bij
           Skool Workshop.
         </p>
@@ -143,7 +143,7 @@ export function ParkingForm({ prefill, supportEmail }: ParkingFormProps) {
           label="CJP-schoolnummer"
           htmlFor="cjp_school_number"
           required
-          hint="Dit hebben wij nodig om uw budget bij CJP terug te vinden."
+          hint="Dit hebben wij nodig om je budget bij CJP terug te vinden."
           error={fouten.cjpSchoolNumber ?? serverFouten.cjpSchoolNumber}
         >
           <Input
@@ -196,8 +196,8 @@ export function ParkingForm({ prefill, supportEmail }: ParkingFormProps) {
       </div>
 
       <p className="text-sm text-muted">
-        Wij hebben alvast ingevuld wat wij van u weten. Klopt er iets niet, of gaat iemand anders
-        over het budget? Pas het gerust aan. Wij bewaren deze gegevens zoals u ze nu invult, zodat
+        Wij hebben alvast ingevuld wat wij van je weten. Klopt er iets niet, of gaat iemand anders
+        over het budget? Pas het gerust aan. Wij bewaren deze gegevens zoals je ze nu invult, zodat
         bij deze aanvraag altijd zichtbaar blijft wie de budgethouder was.
       </p>
 

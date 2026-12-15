@@ -72,6 +72,7 @@ vi.mock("@/app/(portal)/skoolpartner/cjp-tegoed/parking-form", () => ({
 }));
 
 import CjpTegoedPage from "@/app/(portal)/skoolpartner/cjp-tegoed/page";
+import { ParkingSummary } from "@/app/(portal)/skoolpartner/cjp-tegoed/parking-summary";
 
 async function render(regels?: string) {
   return renderToStaticMarkup(await CjpTegoedPage({ searchParams: Promise.resolve(regels ? { regels } : {}) }));
@@ -147,7 +148,7 @@ describe("CJP-pagina van de klant", () => {
     expect(t).toContain("In behandeling");
     expect(t).toContain("Nog niet beschikbaar als tegoed");
     expect(t).not.toContain("Totaal geparkeerd");
-    expect(t).toContain("U heeft al een aanvraag lopen");
+    expect(t).toContain("Je hebt al een aanvraag lopen");
   });
 
   it("toont de statussen Aangevraagd, Bevestigd en Afgewezen", async () => {
@@ -163,7 +164,7 @@ describe("CJP-pagina van de klant", () => {
     expect(t).toContain("Bevestigd");
     expect(t).toContain("Afgewezen");
     expect(t).toContain("Er loopt nog een aanvraag van € 250,00");
-    expect(t).toContain("Het bedrag staat op uw tegoed");
+    expect(t).toContain("Het bedrag staat op je tegoed");
     expect(t).toContain("Geen CJP-nummer gevonden.");
   });
 
@@ -203,7 +204,7 @@ describe("CJP-pagina van de klant", () => {
     mocks.mutaties = [regel("1", "parking", 100, "2026-12-12")];
     const t = tekst(await render());
     expect(t).toContain("bedrag in euro's");
-    expect(t).toContain("los van uw SkoolPoints");
+    expect(t).toContain("los van je SkoolPoints");
   });
 
   it("toont geen springknop als parkeren uit staat", async () => {
@@ -218,21 +219,21 @@ describe("CJP-pagina van de klant", () => {
   it("legt uit dat de school parkeert en dat we binnen hetzelfde schooljaar inplannen, zoals op de website", async () => {
     const leeg = tekst(await render());
     expect(leeg).toContain(
-      "Parkeer jullie resterende CJP-budget bij Skool Workshop. De workshops of cultuurdag plannen we samen met jullie in, binnen hetzelfde schooljaar. In SkoolPartner zien jullie hoeveel tegoed beschikbaar is en hoeveel er al is gebruikt.",
+      "Parkeer je resterende CJP-budget bij Skool Workshop. De workshops of cultuurdag plannen we samen met jou in, binnen hetzelfde schooljaar. In SkoolPartner zie je hoeveel tegoed beschikbaar is en hoeveel er al is gebruikt.",
     );
     // Geen tekst dat het tegoed vervalt of een looptijd heeft.
-    expect(leeg).not.toMatch(/vervalt|looptijd|totdat u het gebruikt/i);
+    expect(leeg).not.toMatch(/vervalt|looptijd|totdat (u|je) het gebruikt/i);
   });
 
   it("noemt overal dezelfde voorwaarden: geen minimum of maximum, geen punten, verwerking namens de school, los van SkoolPoints", async () => {
     const leeg = tekst(await render());
     expect(leeg).toContain("Er geldt geen minimum- of maximumbedrag en parkeren levert geen SkoolPoints op.");
-    expect(leeg).toContain("dan verwerken wij de aanvraag namens uw school");
+    expect(leeg).toContain("dan verwerken wij de aanvraag namens je school");
 
     mocks.saldo = { available_cents: 100, added_cents: 100, spent_cents: 0, last_movement_at: null };
     mocks.mutaties = [regel("1", "parking", 100, "2026-12-12")];
     const met = tekst(await render());
-    expect(met).toContain("staat volledig los van uw SkoolPoints");
+    expect(met).toContain("staat volledig los van je SkoolPoints");
     expect(met).toContain("Parkeren levert geen SkoolPoints op.");
   });
 
@@ -273,5 +274,28 @@ describe("CJP-pagina van de klant", () => {
     expect(tekst(await render())).toContain("cjp-nummer:[PROF-999]");
     mocks.profielNummer = null;
     expect(tekst(await render())).toContain("cjp-nummer:[]");
+  });
+
+  it("spreekt de school overal aan met je en jij, niet met u of jullie", async () => {
+    mocks.aanvragen = [aanvraag("in_review", 75000), aanvraag("confirmed", 100000), aanvraag("rejected", 5000)];
+    mocks.saldo = { available_cents: 100000, added_cents: 100000, spent_cents: 0, last_movement_at: null };
+    mocks.mutaties = [regel("1", "parking", 100000, "2027-03-02")];
+    for (const html of [await render(), await (async () => { mocks.aanvragen = []; return render(); })()]) {
+      const t = tekst(html);
+      expect(t).not.toMatch(/\b(u|uw|U|Uw|jullie|Jullie)\b/);
+    }
+  });
+
+  it("controlescherm: inplannen binnen hetzelfde schooljaar, in je/jij-vorm, zonder 'totdat je het gebruikt'", () => {
+    const t = tekst(
+      renderToStaticMarkup(
+        createElement(ParkingSummary, {
+          snapshot: { schoolName: "Testschool", cjpSchoolNumber: "CJP-1", holderName: "Test", holderEmail: "t@voorbeeld.test", holderPhone: null, amountCents: 125000 },
+        }),
+      ),
+    );
+    expect(t).toContain("De workshops of cultuurdag plannen we samen met jou in, binnen hetzelfde schooljaar.");
+    expect(t).toContain("Je verstuurt nu een aanvraag.");
+    expect(t).not.toMatch(/totdat|vervalt|\b(u|uw|U|Uw)\b/);
   });
 });

@@ -84,6 +84,6 @@ export async function submitParkingRequest(
   return {
     status: "ok",
     message:
-      "Uw aanvraag is bij ons binnen. Wij nemen hem in behandeling en laten u weten zodra het tegoed klaarstaat.",
+      "Je aanvraag is bij ons binnen. Wij nemen hem in behandeling en laten je weten zodra het tegoed klaarstaat.",
   };
 }

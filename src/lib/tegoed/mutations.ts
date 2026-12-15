@@ -55,7 +55,7 @@ export async function createParkingRequest(params: {
       .eq("status", "active")
       .maybeSingle();
 
-    if (!membership) return { ok: false, message: "U heeft geen toegang tot deze organisatie." };
+    if (!membership) return { ok: false, message: "Je hebt geen toegang tot deze organisatie." };
   }
 
   const settings = await getSettingsWithServiceRole();
@@ -189,7 +189,7 @@ export async function createParkingRequest(params: {
 function openAanvraagMelding(soort: AanvraagBron["soort"]): string {
   return soort === "beheer"
     ? "Bij deze school staat al een CJP-aanvraag open. Handel die eerst af, of pas het bedrag daar aan."
-    : "Er staat al een aanvraag open. Wij nemen die eerst in behandeling. Wilt u het bedrag aanpassen? Mail ons even, dan passen wij het aan.";
+    : "Er staat al een aanvraag open. Wij nemen die eerst in behandeling. Wil je het bedrag aanpassen? Mail ons even, dan passen wij het aan.";
 }
 
 function schoolYear(date = new Date()): string {
@@ -209,7 +209,7 @@ function vertaalOpslagFout(message?: string, code?: string): string {
   if (normalized.includes("permission denied")) {
     return "De database mist schrijfrechten voor CJP-aanvragen. De beheerder moet de nieuwste Supabase-installatie uitvoeren.";
   }
-  return "Uw aanvraag kon niet worden opgeslagen. Probeer het opnieuw of neem contact met ons op.";
+  return "De aanvraag kon niet worden opgeslagen. Probeer het opnieuw of neem contact met ons op.";
 }
 
 /* -------------------------------------------------------------------------- */
