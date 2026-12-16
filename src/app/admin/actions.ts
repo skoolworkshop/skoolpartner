@@ -36,6 +36,7 @@ import {
 import { getCreditBalanceForAdmin } from "@/lib/tegoed/queries";
 import { controleerBeheeractie } from "@/lib/admin/hoofdbeheer-server";
 import { normalizePhone } from "@/lib/phone";
+import { normalizePostalCode } from "@/lib/registration";
 import {
   checkCorrectie,
   checkSpend,
@@ -799,6 +800,71 @@ export async function setCjpNumberAction(
 
   revalidatePath(`/admin/organisaties/${organizationId}`);
   return { status: "ok", message: "CJP-gegevens opgeslagen." };
+}
+
+/**
+ * Het adres van een school of organisatie, ingevuld door Skool Workshop. Een
+ * klant hoeft het bij het activeren niet zelf op te geven. Alle velden zijn
+ * los op te slaan; wat is ingevuld, moet kloppen.
+ */
+export async function setOrganizationAddressAction(
+  _prev: AdminState,
+  formData: FormData
+): Promise<AdminState> {
+  const session = await requireAdmin();
+  const organizationId = String(formData.get("organization_id") ?? "");
+  if (!organizationId) return { status: "error", message: "Onbekende organisatie." };
+
+  const veld = (naam: string) => String(formData.get(naam) ?? "").trim();
+  const straat = veld("street");
+  const huisnummer = veld("house_number");
+  const toevoeging = veld("house_number_addition");
+  const postcodeRuw = veld("postal_code");
+  const plaats = veld("city");
+
+  if (straat && straat.length < 2) return { status: "error", message: "Vul een volledige straatnaam in." };
+  if (straat.length > 120 || plaats.length > 120) return { status: "error", message: "Straat of plaats is te lang." };
+  if (huisnummer && !/^[0-9]{1,5}$/.test(huisnummer)) {
+    return { status: "error", message: "Het huisnummer mag alleen cijfers bevatten. Een letter hoort bij de toevoeging." };
+  }
+  if (toevoeging.length > 10) return { status: "error", message: "Deze toevoeging is wel erg lang." };
+  const postcode = postcodeRuw ? normalizePostalCode(postcodeRuw) : null;
+  if (postcodeRuw && !postcode) return { status: "error", message: "Vul een Nederlandse postcode in, bijvoorbeeld 6584 AA." };
+  if (plaats && plaats.length < 2) return { status: "error", message: "Vul een volledige plaatsnaam in." };
+
+  const nieuw = {
+    street: straat || null,
+    house_number: huisnummer ? String(Number(huisnummer)) : null,
+    house_number_addition: toevoeging || null,
+    postal_code: postcode,
+    city: plaats || null,
+  };
+
+  const supabase = createServiceSupabase();
+  const { data: vorige } = await supabase
+    .from("organizations")
+    .select("street, house_number, house_number_addition, postal_code, city")
+    .eq("id", organizationId)
+    .maybeSingle();
+  if (!vorige) return { status: "error", message: "Onbekende organisatie." };
+
+  const { error } = await supabase.from("organizations").update(nieuw).eq("id", organizationId);
+  if (error) return { status: "error", message: "Opslaan is niet gelukt." };
+
+  await recordAudit({
+    actorId: session.userId,
+    actorEmail: session.email,
+    action: "organization.address_updated",
+    entityType: "organization",
+    entityId: organizationId,
+    organizationId,
+    before: vorige,
+    after: nieuw,
+  });
+
+  revalidatePath(`/admin/organisaties/${organizationId}`);
+  revalidatePath("/admin/organisaties");
+  return { status: "ok", message: "Adres opgeslagen." };
 }
 
 /* -------------------------------------------------------------------------- */

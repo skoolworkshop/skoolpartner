@@ -6,19 +6,24 @@ import { redirect, RedirectType } from "next/navigation";
 
 import { ACTIVE_ORGANIZATION_COOKIE, getSessionContext } from "@/lib/auth/session";
 import {
+  bewaarContactgegevens,
   gegevensVoorUitnodiging,
   logInMetUitnodiging,
   voltooiUitnodiging,
   zoekUitnodiging,
 } from "@/lib/organizations/uitnodiging";
-import { vulAan } from "@/lib/organizations/uitnodiging-gegevens";
-import { validateRegistration, type FieldName, type RegistrationInput } from "@/lib/registration";
+import {
+  contactFouten,
+  geldigeContactwaarden,
+  vulAan,
+  type ContactVeld,
+} from "@/lib/organizations/uitnodiging-gegevens";
 
 export interface UitnodigingState {
   status: "idle" | "error";
   message?: string;
-  errors?: Partial<Record<FieldName, string>>;
-  input?: Partial<RegistrationInput>;
+  errors?: Partial<Record<ContactVeld, string>>;
+  input?: Partial<Record<ContactVeld, string>>;
 }
 
 const BERICHT: Record<string, string> = {
@@ -45,7 +50,8 @@ async function naarDashboard(organizationId: string): Promise<never> {
 /**
  * Klik op "Account activeren". Logt de genodigde in op grond van de
  * uitnodiging (geen aparte code nodig) en maakt het account actief als alle
- * gegevens bekend zijn. Anders gaat hij naar de pagina om af te ronden.
+ * contactgegevens bekend zijn. Anders gaat hij naar de pagina om alleen die
+ * aan te vullen. Het adres van de school speelt hier geen rol.
  */
 export async function activeerUitnodigingAction(
   token: string,
@@ -74,18 +80,20 @@ export async function activeerUitnodigingAction(
     userId = inlog.userId;
   }
 
-  const { bekend, ontbrekend } = await gegevensVoorUitnodiging(invite, gevonden.organisatie);
-  if (ontbrekend.length > 0) redirect(`/uitnodiging/${encodeURIComponent(token)}/afronden`);
+  const { bekend, ontbrekend } = await gegevensVoorUitnodiging(invite);
+  if (ontbrekend.length > 0) {
+    // Wat we al weten, alvast in het profiel; dan staat het er ook als de
+    // gebruiker nu afhaakt en later inlogt.
+    await bewaarContactgegevens(userId, geldigeContactwaarden(bekend));
+    redirect(`/uitnodiging/${encodeURIComponent(token)}/afronden`);
+  }
 
-  const check = validateRegistration(bekend);
-  if (!check.ok || !check.values) redirect(`/uitnodiging/${encodeURIComponent(token)}/afronden`);
-
-  const klaar = await voltooiUitnodiging({ token, invite, userId, values: check.values });
+  const klaar = await voltooiUitnodiging({ token, invite, userId, contact: bekend });
   if (!klaar.ok) return { status: "error", message: klaar.message };
   return naarDashboard(klaar.organizationId);
 }
 
-/** Afronden met alleen de ontbrekende gegevens. */
+/** Afronden met alleen de ontbrekende contactgegevens. */
 export async function rondUitnodigingAfAction(
   token: string,
   _prev: UitnodigingState,
@@ -107,33 +115,31 @@ export async function rondUitnodigingAfAction(
     const v = formData.get(naam);
     return typeof v === "string" ? v : undefined;
   };
-  const ingevuld: Partial<RegistrationInput> = {
+  const ingevuld: Partial<Record<ContactVeld, string>> = {
     firstName: veld("first_name"),
     lastName: veld("last_name"),
     jobTitle: veld("job_title"),
     phone: veld("phone"),
-    street: veld("street"),
-    houseNumber: veld("house_number"),
-    houseNumberAddition: veld("house_number_addition"),
-    postalCode: veld("postal_code"),
-    city: veld("city"),
-    hasCjp: veld("has_cjp"),
-    cjpSchoolNumber: veld("cjp_school_number"),
   };
 
-  const { bekend } = await gegevensVoorUitnodiging(invite, gevonden.organisatie);
+  const { bekend } = await gegevensVoorUitnodiging(invite);
   const samen = vulAan(bekend, ingevuld);
-  const check = validateRegistration(samen);
-  if (!check.ok || !check.values) {
+
+  // Wat al klopt, bewaren we meteen. Zo hoeft niemand iets twee keer in te
+  // vullen, ook niet als er nog een veld ontbreekt.
+  await bewaarContactgegevens(sessie.userId, geldigeContactwaarden(samen));
+
+  const fouten = contactFouten(samen);
+  if (Object.keys(fouten).length > 0) {
     return {
       status: "error",
       message: "Er ontbreekt nog iets. Kijk de gemarkeerde velden na.",
-      errors: check.errors,
+      errors: fouten,
       input: ingevuld,
     };
   }
 
-  const klaar = await voltooiUitnodiging({ token, invite, userId: sessie.userId, values: check.values });
+  const klaar = await voltooiUitnodiging({ token, invite, userId: sessie.userId, contact: samen });
   if (!klaar.ok) return { status: "error", message: klaar.message, input: ingevuld };
   return naarDashboard(klaar.organizationId);
 }

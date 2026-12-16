@@ -1,77 +1,77 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  exactEmailPatroon,
+  geldigeContactwaarden,
   leesDetails,
+  metadataAlsBron,
   ontbrekendeVelden,
-  samengevoegdeGegevens,
+  profielAlsBron,
+  samengevoegdeContactgegevens,
+  splitsNaam,
   vulAan,
 } from "@/lib/organizations/uitnodiging-gegevens";
 
 /**
- * Wat we al weten van een genodigde, en wat hij nog moet aanvullen. Dezelfde
- * lat als bij zelf registreren.
+ * Bij activeren vragen we alleen contactgegevens. Alles wat al ergens over
+ * dit e-mailadres bekend is, nemen we over; het adres van de school speelt
+ * geen rol.
  */
 
-const school = {
-  name: "Kandinsky College Molenhoek",
-  street: "Kerkstraat",
-  house_number: "10",
-  house_number_addition: null,
-  postal_code: "6584 AA",
-  city: "Molenhoek",
-  has_cjp: null,
-  cjp_school_number: null,
-};
 const persoon = { firstName: "Anne", lastName: "de Vries", jobTitle: "Cultuurcoördinator", phone: "0612345678" };
 
-describe("gegevens van een genodigde", () => {
-  it("is compleet als school en persoon bekend zijn: geen formulier", () => {
-    const bekend = samengevoegdeGegevens({ profiel: null, details: persoon, organisatie: school });
-    expect(ontbrekendeVelden(bekend)).toEqual([]);
+describe("contactgegevens van een genodigde", () => {
+  it("is compleet met naam, functie en telefoon: geen formulier, ook zonder schooladres", () => {
+    expect(ontbrekendeVelden(samengevoegdeContactgegevens([persoon]))).toEqual([]);
   });
 
   it("noemt alleen wat ontbreekt", () => {
-    const bekend = samengevoegdeGegevens({
-      profiel: null,
-      details: { firstName: "Anne" },
-      organisatie: { ...school, street: null, house_number: null, postal_code: null },
-    });
-    expect(new Set(ontbrekendeVelden(bekend))).toEqual(
-      new Set(["lastName", "jobTitle", "phone", "street", "houseNumber", "postalCode"]),
-    );
+    const bekend = samengevoegdeContactgegevens([{ firstName: "Anne" }]);
+    expect(ontbrekendeVelden(bekend)).toEqual(["lastName", "jobTitle", "phone"]);
   });
 
-  it("gebruikt eerst het eigen profiel, dan de uitnodiging", () => {
-    const bekend = samengevoegdeGegevens({
-      profiel: { full_name: "Anne Baukje Jansen", phone: "0687654321", job_title: null },
-      details: persoon,
-      organisatie: school,
+  it("neemt per veld de eerste bron met een waarde", () => {
+    const bekend = samengevoegdeContactgegevens([
+      profielAlsBron({ full_name: "Anne Baukje Jansen", phone: null, job_title: " " }),
+      metadataAlsBron({ first_name: "Annie", phone: "0687654321" }),
+      leesDetails({ jobTitle: "Docent CKV", phone: "0611111111" }),
+    ]);
+    expect(bekend).toEqual({
+      firstName: "Anne",
+      lastName: "Baukje Jansen",
+      jobTitle: "Docent CKV",
+      phone: "0687654321",
     });
-    expect(bekend.firstName).toBe("Anne");
-    expect(bekend.lastName).toBe("Baukje Jansen");
-    expect(bekend.phone).toBe("0687654321");
-    expect(bekend.jobTitle).toBe("Cultuurcoördinator");
+  });
+
+  it("laat losse naamvelden in het profiel voorgaan op de volledige naam", () => {
+    expect(profielAlsBron({ first_name: "Anne", last_name: "Bakker", full_name: "A. Bakker-de Wit" })).toMatchObject({
+      firstName: "Anne",
+      lastName: "Bakker",
+    });
+  });
+
+  it("kan een naam van een contactpersoon of budgethouder splitsen", () => {
+    expect(splitsNaam("  Jessica   Ratering ")).toEqual({ firstName: "Jessica", lastName: "Ratering" });
+    expect(splitsNaam("Jessica")).toEqual({ firstName: "Jessica" });
+    expect(splitsNaam(null)).toEqual({});
   });
 
   it("laat de gebruiker alleen de ontbrekende velden invullen, niet de bekende overschrijven", () => {
-    const bekend = samengevoegdeGegevens({
-      profiel: null,
-      details: persoon,
-      organisatie: { ...school, street: null, house_number: null, postal_code: null },
-    });
-    const samen = vulAan(bekend, {
-      street: "Dorpsstraat",
-      houseNumber: "5",
-      houseNumberAddition: "a",
-      postalCode: "6584ab",
-      organizationName: "Andere school",
-      firstName: "Iemand anders",
-    });
-    expect(samen.street).toBe("Dorpsstraat");
-    expect(samen.houseNumberAddition).toBe("a");
-    expect(samen.organizationName).toBe("Kandinsky College Molenhoek");
+    const bekend = samengevoegdeContactgegevens([{ firstName: "Anne", lastName: "de Vries" }]);
+    const samen = vulAan(bekend, { firstName: "Iemand anders", jobTitle: "Docent", phone: "06 1234 5678" });
     expect(samen.firstName).toBe("Anne");
+    expect(samen.jobTitle).toBe("Docent");
     expect(ontbrekendeVelden(samen)).toEqual([]);
+  });
+
+  it("bewaart wat klopt, ook als er nog iets ontbreekt", () => {
+    const waarden = geldigeContactwaarden({ firstName: "Anne", lastName: "", jobTitle: "x", phone: "06-12345678" });
+    expect(waarden).toEqual({ firstName: "Anne", phone: "+31612345678" });
+  });
+
+  it("vraagt een ongeldig bekend telefoonnummer opnieuw", () => {
+    expect(ontbrekendeVelden(samengevoegdeContactgegevens([{ ...persoon, phone: "123" }]))).toEqual(["phone"]);
   });
 
   it("leest alleen bekende tekstvelden uit de uitnodiging", () => {
@@ -82,6 +82,10 @@ describe("gegevens van een genodigde", () => {
       phone: undefined,
     });
     expect(leesDetails(null)).toEqual({});
-    expect(leesDetails(["a"])).toEqual({});
+    expect(leesDetails(["x"])).toEqual({});
+  });
+
+  it("zoekt een e-mailadres exact, zonder jokers", () => {
+    expect(exactEmailPatroon(" anne_b%x@school.nl ")).toBe("anne\\_b\\%x@school.nl");
   });
 });

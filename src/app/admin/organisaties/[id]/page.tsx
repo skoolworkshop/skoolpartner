@@ -38,6 +38,7 @@ import {
   addOrganizationDomainAction,
   deleteOrganizationAction,
   inviteMemberAction,
+  setOrganizationAddressAction,
   manualAdjustmentAction,
   spendCjpCreditAction,
   correctCjpCreditAction,
@@ -613,8 +614,9 @@ export default async function OrganizationDetailPage({
                   <Input id="invite-email" name="email" type="email" required />
                 </Field>
                 <p className="text-sm text-muted">
-                  Vul je hieronder ook naam, functie en telefoon in en is het adres van de school compleet, dan
-                  activeert de gebruiker zijn account met één klik. Wat ontbreekt, vult hij zelf aan.
+                  Vul je hieronder ook naam, functie en telefoon in, dan activeert de gebruiker zijn account met één
+                  klik. Wat we al van dit e-mailadres weten, nemen we automatisch over; alleen wat dan nog ontbreekt,
+                  vult hij zelf aan. Het adres van de school vraagt het systeem niet.
                 </p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="Voornaam" htmlFor="invite-voornaam">
@@ -689,10 +691,35 @@ export default async function OrganizationDetailPage({
             <Card>
               <CardHeader
                 title="Organisatiegegevens"
-                description="Het logo en het CJP-schoolnummer horen bij de organisatie. Alle medewerkers zien hetzelfde."
+                description="Adres, logo en CJP-schoolnummer horen bij de organisatie. Alle medewerkers zien hetzelfde."
               />
               <CardBody className="space-y-5">
-                <div className="flex flex-wrap items-center gap-4">
+                <ActionForm action={setOrganizationAddressAction} submitLabel="Adres opslaan" variant="secondary">
+                  <input type="hidden" name="organization_id" value={detail.organization.id} />
+                  <p className="text-sm text-muted">
+                    Dit vullen wij zelf in. Een klant hoeft het adres bij het activeren van zijn account niet op te
+                    geven.
+                  </p>
+                  <div className="grid gap-3 sm:grid-cols-6">
+                    <Field label="Straat" htmlFor="org-straat" className="sm:col-span-4">
+                      <Input key={`s-${detail.organization.street ?? ""}`} id="org-straat" name="street" autoComplete="off" defaultValue={detail.organization.street ?? ""} />
+                    </Field>
+                    <Field label="Huisnummer" htmlFor="org-huisnummer" className="sm:col-span-1">
+                      <Input key={`h-${detail.organization.house_number ?? ""}`} id="org-huisnummer" name="house_number" inputMode="numeric" autoComplete="off" defaultValue={detail.organization.house_number ?? ""} />
+                    </Field>
+                    <Field label="Toevoeging" htmlFor="org-toevoeging" className="sm:col-span-1">
+                      <Input key={`t-${detail.organization.house_number_addition ?? ""}`} id="org-toevoeging" name="house_number_addition" autoComplete="off" defaultValue={detail.organization.house_number_addition ?? ""} />
+                    </Field>
+                    <Field label="Postcode" htmlFor="org-postcode" className="sm:col-span-2">
+                      <Input key={`p-${detail.organization.postal_code ?? ""}`} id="org-postcode" name="postal_code" autoComplete="off" defaultValue={detail.organization.postal_code ?? ""} />
+                    </Field>
+                    <Field label="Plaats" htmlFor="org-plaats" className="sm:col-span-4">
+                      <Input key={`c-${detail.organization.city ?? ""}`} id="org-plaats" name="city" autoComplete="off" defaultValue={detail.organization.city ?? ""} />
+                    </Field>
+                  </div>
+                </ActionForm>
+
+                <div className="flex flex-wrap items-center gap-4 border-t border-line-soft pt-5">
                   <OrgLogo
                     name={detail.organization.name}
                     logoUrl={detail.organization.logo_url}

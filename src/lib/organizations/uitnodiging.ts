@@ -3,16 +3,21 @@ import "server-only";
 import { hashToken } from "@/lib/crypto";
 import { acceptInvite } from "@/lib/organizations/service";
 import {
+  exactEmailPatroon,
+  geldigeContactwaarden,
   leesDetails,
+  metadataAlsBron,
   ontbrekendeVelden,
-  samengevoegdeGegevens,
+  profielAlsBron,
+  samengevoegdeContactgegevens,
+  splitsNaam,
   type BekendProfiel,
-  type BekendeOrganisatie,
+  type Contactbron,
+  type ContactGegevens,
+  type ContactVeld,
 } from "@/lib/organizations/uitnodiging-gegevens";
-import type { RegistrationInput, RegistrationValues } from "@/lib/registration";
 import { createServerSupabase, createServiceSupabase } from "@/lib/supabase/server";
-import type { FieldName } from "@/lib/registration";
-import type { OrganizationInviteRow, OrganizationRow } from "@/lib/types/database";
+import type { OrganizationInviteRow, ProfileRow } from "@/lib/types/database";
 
 /**
  * Het uitnodigings- en activatieproces.
@@ -32,10 +37,15 @@ import type { OrganizationInviteRow, OrganizationRow } from "@/lib/types/databas
 
 export type UitnodigingStatus = "geldig" | "onbekend" | "ingetrokken" | "gebruikt" | "verlopen";
 
+export interface GevondenOrganisatie {
+  id: string;
+  name: string;
+}
+
 export interface GevondenUitnodiging {
   status: UitnodigingStatus;
   invite?: OrganizationInviteRow;
-  organisatie?: BekendeOrganisatie & { id: string };
+  organisatie?: GevondenOrganisatie;
 }
 
 export async function zoekUitnodiging(token: string): Promise<GevondenUitnodiging> {
@@ -51,10 +61,10 @@ export async function zoekUitnodiging(token: string): Promise<GevondenUitnodigin
 
   const { data: org } = await supabase
     .from("organizations")
-    .select("id, name, street, house_number, house_number_addition, postal_code, city, has_cjp, cjp_school_number")
+    .select("id, name")
     .eq("id", invite.organization_id)
     .maybeSingle();
-  const organisatie = (org as (BekendeOrganisatie & { id: string }) | null) ?? undefined;
+  const organisatie = (org as GevondenOrganisatie | null) ?? undefined;
 
   if (invite.revoked_at) return { status: "ingetrokken", invite, organisatie };
   if (invite.accepted_at) return { status: "gebruikt", invite, organisatie };
@@ -71,19 +81,101 @@ export async function zoekAccount(email: string): Promise<
   const { data } = await supabase
     .from("profiles")
     .select("id, first_name, last_name, full_name, job_title, phone, is_admin, is_blocked")
-    .ilike("email", email.trim())
+    .ilike("email", exactEmailPatroon(email))
     .maybeSingle();
   return (data as (BekendProfiel & { id: string; is_admin: boolean | null; is_blocked: boolean | null }) | null) ?? null;
 }
 
-/** Alles wat we al weten, en welke velden er nog ontbreken. */
+/**
+ * Alles wat we over dit e-mailadres al weten, als bronnen in volgorde van
+ * voorrang: het eigen profiel, wat de persoon bij het aanmaken van zijn
+ * account opgaf, wat Skool Workshop bij deze uitnodiging invulde, eerdere
+ * uitnodigingen, contactpersonen van scholen en CJP-budgethouders.
+ */
+export async function contactbronnen(invite: OrganizationInviteRow): Promise<Contactbron[]> {
+  const supabase = createServiceSupabase();
+  const patroon = exactEmailPatroon(invite.email);
+  const profiel = await zoekAccount(invite.email);
+
+  const [meta, andereUitnodigingen, contacten, budgethouders] = await Promise.all([
+    profiel
+      ? supabase.auth.admin.getUserById(profiel.id).then(({ data }) => data?.user?.user_metadata ?? null)
+      : Promise.resolve(null),
+    supabase
+      .from("organization_invites")
+      .select("details")
+      .ilike("email", patroon)
+      .neq("id", invite.id)
+      .order("created_at", { ascending: false })
+      .limit(10),
+    supabase
+      .from("organization_contacts")
+      .select("full_name")
+      .ilike("email", patroon)
+      .order("updated_at", { ascending: false })
+      .limit(10),
+    supabase
+      .from("cjp_parking_requests")
+      .select("holder_name, holder_phone")
+      .ilike("holder_email", patroon)
+      .order("created_at", { ascending: false })
+      .limit(10),
+  ]);
+
+  return [
+    profielAlsBron(profiel),
+    metadataAlsBron(meta),
+    leesDetails(invite.details),
+    ...(andereUitnodigingen.data ?? []).map((r) => leesDetails((r as { details: unknown }).details)),
+    ...(contacten.data ?? []).map((r) => splitsNaam((r as { full_name: string | null }).full_name)),
+    ...(budgethouders.data ?? []).map((r) => {
+      const rij = r as { holder_name: string | null; holder_phone: string | null };
+      return { ...splitsNaam(rij.holder_name), phone: rij.holder_phone };
+    }),
+  ];
+}
+
+/** Alles wat we al weten, en welke contactgegevens er nog ontbreken. */
 export async function gegevensVoorUitnodiging(
   invite: OrganizationInviteRow,
-  organisatie: BekendeOrganisatie,
-): Promise<{ bekend: RegistrationInput; ontbrekend: FieldName[] }> {
-  const profiel = await zoekAccount(invite.email);
-  const bekend = samengevoegdeGegevens({ profiel, details: leesDetails(invite.details), organisatie });
+): Promise<{ bekend: ContactGegevens; ontbrekend: ContactVeld[] }> {
+  const bekend = samengevoegdeContactgegevens(await contactbronnen(invite));
   return { bekend, ontbrekend: ontbrekendeVelden(bekend) };
+}
+
+/**
+ * Zet kloppende contactgegevens in het profiel, maar alleen in velden die
+ * daar nog leeg zijn. Bestaande gegevens worden nooit overschreven.
+ */
+export async function bewaarContactgegevens(userId: string, waarden: Partial<ContactGegevens>): Promise<boolean> {
+  const supabase = createServiceSupabase();
+  const { data } = await supabase
+    .from("profiles")
+    .select("first_name, last_name, full_name, job_title, phone")
+    .eq("id", userId)
+    .maybeSingle();
+  if (!data) return false;
+  const huidig = data as BekendProfiel;
+  const leeg = (v: string | null | undefined) => !v || !v.trim();
+
+  const aanvulling: Partial<Pick<ProfileRow, "first_name" | "last_name" | "full_name" | "job_title" | "phone">> = {};
+  if (leeg(huidig.first_name) && waarden.firstName) aanvulling.first_name = waarden.firstName;
+  if (leeg(huidig.last_name) && waarden.lastName) aanvulling.last_name = waarden.lastName;
+  if (leeg(huidig.job_title) && waarden.jobTitle) aanvulling.job_title = waarden.jobTitle;
+  if (leeg(huidig.phone) && waarden.phone) aanvulling.phone = waarden.phone;
+  if (leeg(huidig.full_name)) {
+    const voor = huidig.first_name?.trim() || aanvulling.first_name;
+    const achter = huidig.last_name?.trim() || aanvulling.last_name;
+    if (voor && achter) aanvulling.full_name = `${voor} ${achter}`;
+  }
+  if (Object.keys(aanvulling).length === 0) return true;
+
+  const { error } = await supabase.from("profiles").update(aanvulling).eq("id", userId);
+  if (error) {
+    console.error("[uitnodiging] contactgegevens bewaren mislukt", error.message);
+    return false;
+  }
+  return true;
 }
 
 /**
@@ -143,53 +235,20 @@ export async function logInMetUitnodiging(
 }
 
 /**
- * Rondt de uitnodiging af met complete gegevens: profiel bijwerken, lege
- * adresvelden van de school aanvullen (nooit overschrijven) en het
- * lidmaatschap actief maken via acceptInvite, met alles wat daarbij hoort
- * (startmoment, welkomstbonus, recente boekingen, auditlog).
+ * Rondt de uitnodiging af met complete contactgegevens: lege profielvelden
+ * aanvullen (nooit overschrijven) en het lidmaatschap actief maken via
+ * acceptInvite, met alles wat daarbij hoort (startmoment, welkomstbonus,
+ * recente boekingen, auditlog). De school zelf blijft ongemoeid; het adres
+ * vult Skool Workshop aan vanuit het beheerdersportaal.
  */
 export async function voltooiUitnodiging(params: {
   token: string;
   invite: OrganizationInviteRow;
   userId: string;
-  values: RegistrationValues;
+  contact: ContactGegevens;
 }): Promise<{ ok: true; organizationId: string } | { ok: false; message: string }> {
-  const supabase = createServiceSupabase();
-  const { values } = params;
-
-  const { error: profielFout } = await supabase
-    .from("profiles")
-    .update({
-      first_name: values.firstName,
-      last_name: values.lastName,
-      full_name: values.fullName,
-      job_title: values.jobTitle,
-      phone: values.phone,
-    })
-    .eq("id", params.userId);
-  if (profielFout) return { ok: false, message: "Je gegevens konden niet worden opgeslagen. Probeer het opnieuw." };
-
-  const { data: org } = await supabase
-    .from("organizations")
-    .select("street, house_number, house_number_addition, postal_code, city, has_cjp, cjp_school_number")
-    .eq("id", params.invite.organization_id)
-    .maybeSingle();
-  if (org) {
-    const leeg = (v: unknown) => v === null || v === undefined || (typeof v === "string" && v.trim() === "");
-    const aanvulling: Partial<OrganizationRow> = {};
-    if (leeg(org.street)) aanvulling.street = values.street;
-    if (leeg(org.house_number)) {
-      aanvulling.house_number = values.houseNumber;
-      aanvulling.house_number_addition = values.houseNumberAddition;
-    }
-    if (leeg(org.postal_code)) aanvulling.postal_code = values.postalCode;
-    if (leeg(org.city)) aanvulling.city = values.city;
-    if (org.has_cjp === null && values.hasCjp !== null) aanvulling.has_cjp = values.hasCjp;
-    if (leeg(org.cjp_school_number) && values.cjpSchoolNumber) aanvulling.cjp_school_number = values.cjpSchoolNumber;
-    if (Object.keys(aanvulling).length > 0) {
-      await supabase.from("organizations").update(aanvulling).eq("id", params.invite.organization_id);
-    }
-  }
+  const bewaard = await bewaarContactgegevens(params.userId, geldigeContactwaarden(params.contact));
+  if (!bewaard) return { ok: false, message: "Je gegevens konden niet worden opgeslagen. Probeer het opnieuw." };
 
   const resultaat = await acceptInvite({
     token: params.token,

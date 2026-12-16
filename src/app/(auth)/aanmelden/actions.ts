@@ -10,6 +10,8 @@ import { completeRegistration } from "@/lib/organizations/registration";
 import { lookupOrganizationAddress } from "@/lib/organizations/address-lookup";
 import { fetchOrganizationLogo } from "@/lib/organizations/logo";
 import { searchOrganizations } from "@/lib/organizations/service";
+import { bewaarContactgegevens } from "@/lib/organizations/uitnodiging";
+import { geldigeContactwaarden } from "@/lib/organizations/uitnodiging-gegevens";
 import { validateRegistration, type FieldName, type RegistrationInput } from "@/lib/registration";
 import { createServerSupabase } from "@/lib/supabase/server";
 
@@ -113,6 +115,16 @@ export async function completeRegistrationAction(
     hasCjp: String(formData.get("has_cjp") ?? "onbekend"),
     cjpSchoolNumber: String(formData.get("cjp_school_number") ?? ""),
   };
+
+  // Contactgegevens die al kloppen, bewaren we meteen in het eigen profiel
+  // (alleen lege velden). Haakt iemand af of loopt het formulier vast op een
+  // ander veld, dan hoeft hij ze later niet opnieuw in te vullen, ook niet
+  // als hij via een uitnodiging verdergaat.
+  try {
+    await bewaarContactgegevens(session.userId, geldigeContactwaarden(input));
+  } catch (error) {
+    console.error("[registratie] contactgegevens alvast bewaren mislukt", error);
+  }
 
   const check = validateRegistration(input);
   if (!check.ok || !check.values) {

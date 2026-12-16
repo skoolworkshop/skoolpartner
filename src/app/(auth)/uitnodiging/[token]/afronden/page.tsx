@@ -5,6 +5,7 @@ import { Alert } from "@/components/ui/feedback";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { getSessionContext } from "@/lib/auth/session";
 import { gegevensVoorUitnodiging, zoekUitnodiging } from "@/lib/organizations/uitnodiging";
+import { formatPhone } from "@/lib/phone";
 
 import { rondUitnodigingAfAction } from "../actions";
 import { AfrondenFormulier } from "./afronden-formulier";
@@ -12,9 +13,10 @@ import { AfrondenFormulier } from "./afronden-formulier";
 export const metadata: Metadata = { title: "Account afronden" };
 
 /**
- * Afronden van een uitnodiging als er nog gegevens ontbreken. De school staat
- * vast en alles wat al bekend is, staat er al; de gebruiker vult alleen de
- * rest aan.
+ * Afronden van een uitnodiging als er nog contactgegevens ontbreken. De
+ * school staat vast en alles wat al bekend is, staat er al; de gebruiker
+ * vult alleen de ontbrekende contactgegevens aan. Het adres van de school
+ * vragen we hier nooit: dat vult Skool Workshop zelf in.
  */
 export default async function AfrondenPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -41,25 +43,15 @@ export default async function AfrondenPage({ params }: { params: Promise<{ token
     );
   }
 
-  const { bekend, ontbrekend } = await gegevensVoorUitnodiging(gevonden.invite, gevonden.organisatie);
-  const adres = [
-    [bekend.street, bekend.houseNumber, bekend.houseNumberAddition].filter(Boolean).join(" "),
-    [bekend.postalCode, bekend.city].filter(Boolean).join(" "),
-  ]
-    .filter(Boolean)
-    .join(", ");
+  const { bekend, ontbrekend } = await gegevensVoorUitnodiging(gevonden.invite);
   const naam = [bekend.firstName, bekend.lastName].filter(Boolean).join(" ");
 
   const al: { label: string; waarde: string }[] = [
-    { label: "School", waarde: bekend.organizationName },
+    { label: "School", waarde: gevonden.organisatie.name },
     { label: "E-mailadres", waarde: sessie.email },
     ...(naam && !ontbrekend.includes("firstName") && !ontbrekend.includes("lastName") ? [{ label: "Naam", waarde: naam }] : []),
     ...(bekend.jobTitle && !ontbrekend.includes("jobTitle") ? [{ label: "Functie", waarde: bekend.jobTitle }] : []),
-    ...(bekend.phone && !ontbrekend.includes("phone") ? [{ label: "Telefoon", waarde: bekend.phone }] : []),
-    ...(adres &&
-    !ontbrekend.some((v) => ["street", "houseNumber", "postalCode", "city"].includes(v))
-      ? [{ label: "Adres", waarde: adres }]
-      : []),
+    ...(bekend.phone && !ontbrekend.includes("phone") ? [{ label: "Telefoon", waarde: formatPhone(bekend.phone) }] : []),
   ];
 
   return (
@@ -67,7 +59,7 @@ export default async function AfrondenPage({ params }: { params: Promise<{ token
       <div>
         <h1 className="text-[28px]">Nog even aanvullen</h1>
         <p className="mt-2 text-[15px] text-muted">
-          Je account is bijna klaar. Vul hieronder alleen aan wat we nog niet weten.
+          Je account is bijna klaar. We missen alleen nog onderstaande contactgegevens.
         </p>
       </div>
 
