@@ -1499,10 +1499,32 @@ export async function deleteUserAction(
   const controle = await controleerBeheeractie("verwijderen", session.userId, userId);
   if (!controle.ok) return { status: "error", message: controle.message };
 
+  // Standaard verdwijnt alleen de persoon. De organisatie gaat alleen mee als
+  // de beheerder daar bewust voor kiest en haar naam overtypt.
+  const ookOrganisaties: string[] = [];
+  if (String(formData.get("keuze") ?? "alleen_gebruiker") === "ook_organisatie") {
+    const organisatieId = String(formData.get("organisatie_id") ?? "");
+    const { data: organisatie } = await createServiceSupabase()
+      .from("organizations")
+      .select("id, name")
+      .eq("id", organisatieId)
+      .maybeSingle();
+    if (!organisatie) return { status: "error", message: "Deze organisatie bestaat niet (meer)." };
+    const naamGetypt = String(formData.get("organisatie_bevestiging") ?? "").trim().toLowerCase();
+    if (naamGetypt !== organisatie.name.trim().toLowerCase()) {
+      return {
+        status: "error",
+        message: `Typ ook de naam van de organisatie over om die mee te verwijderen: ${organisatie.name}`,
+      };
+    }
+    ookOrganisaties.push(organisatie.id);
+  }
+
   const result = await deleteUserPermanently({
     userId,
     actorId: session.userId,
     actorEmail: session.email,
+    ookOrganisaties,
   });
 
   revalidatePath("/admin", "layout");

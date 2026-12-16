@@ -33,6 +33,13 @@ export async function deleteUserPermanently(params: {
   userId: string;
   actorId: string;
   actorEmail: string;
+  /**
+   * Organisaties die bewust mee weg moeten, door de beheerder bevestigd.
+   * Standaard leeg: dan verdwijnt alleen de persoon en blijft elke
+   * organisatie met al haar gegevens bestaan. Een organisatie met nog een
+   * andere gebruiker wordt nooit meegenomen.
+   */
+  ookOrganisaties?: string[];
 }): Promise<DeleteResult> {
   const supabase = createServiceSupabase();
 
@@ -54,25 +61,34 @@ export async function deleteUserPermanently(params: {
     return { ok: false, message: "Deze gebruiker bestaat niet (meer)." };
   }
 
-  const { data: memberships } = await supabase
-    .from("organization_members")
-    .select("organization_id")
-    .eq("user_id", profile.id)
-    .in("status", ["active", "pending"]);
-
-  // Hoort een organisatie uitsluitend bij deze gebruiker, dan horen de
-  // boekingen, bestanden, punten en facturen volgens de verwijderopdracht ook
-  // bij deze verwijdering. Zodra er nog een andere actieve of wachtende
-  // gebruiker is, blijft de volledige organisatie juist intact.
+  // Alleen organisaties die de beheerder uitdrukkelijk koos, en alleen als
+  // deze persoon er de enige actieve of wachtende gebruiker is. Anders blijft
+  // de organisatie met al haar boekingen, facturen, punten en tegoed staan.
   const organizationsToDelete: string[] = [];
-  for (const membership of memberships ?? []) {
+  const gevraagd = [...new Set(params.ookOrganisaties ?? [])];
+  for (const organizationId of gevraagd) {
+    const { data: lid } = await supabase
+      .from("organization_members")
+      .select("id")
+      .eq("organization_id", organizationId)
+      .eq("user_id", profile.id)
+      .maybeSingle();
+    if (!lid) {
+      return { ok: false, message: "Deze gebruiker hoort niet bij de gekozen organisatie. Er is niets verwijderd." };
+    }
     const { count } = await supabase
       .from("organization_members")
       .select("id", { count: "exact", head: true })
-      .eq("organization_id", membership.organization_id)
+      .eq("organization_id", organizationId)
       .neq("user_id", profile.id)
       .in("status", ["active", "pending"]);
-    if ((count ?? 0) === 0) organizationsToDelete.push(membership.organization_id);
+    if ((count ?? 0) > 0) {
+      return {
+        ok: false,
+        message: "Deze organisatie heeft nog andere gebruikers en wordt daarom niet verwijderd. Er is niets verwijderd.",
+      };
+    }
+    organizationsToDelete.push(organizationId);
   }
 
   await recordAudit({
@@ -112,8 +128,8 @@ export async function deleteUserPermanently(params: {
   return {
     ok: true,
     message: organizationsToDelete.length > 0
-      ? `${profile.email} en ${organizationsToDelete.length} organisatie(s) zonder andere gebruikers zijn definitief verwijderd.`
-      : `${profile.email} is definitief verwijderd. Gedeelde organisaties en hun gegevens zijn behouden.`,
+      ? `${profile.email} en de organisatie zijn definitief verwijderd.`
+      : `${profile.email} is definitief verwijderd. De organisatie en al haar gegevens blijven bewaard.`,
   };
 }
 

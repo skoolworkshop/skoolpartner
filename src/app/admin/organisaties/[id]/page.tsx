@@ -603,6 +603,14 @@ export default async function OrganizationDetailPage({
                         profiel={member.profiles}
                         eigenId={session.userId}
                         kanPortaalOpenen={member.status === "active"}
+                        organisatie={{
+                          id: detail.organization.id,
+                          name: detail.organization.name,
+                          enigeGebruiker: !members.some(
+                            (ander) =>
+                              ander.id !== member.id && (ander.status === "active" || ander.status === "pending"),
+                          ),
+                        }}
                       />
                     ) : null}
                   </li>
