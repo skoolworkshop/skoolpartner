@@ -159,6 +159,8 @@ export type OrganizationInviteRow = {
   revoked_at: string | null;
   created_by: string | null;
   created_at: string;
+  /** Sinds migratie 061: bij het uitnodigen al bekende gegevens van de genodigde. */
+  details?: Json;
 };
 
 export type OrganizationContactRow = {

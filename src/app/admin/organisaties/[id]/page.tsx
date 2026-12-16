@@ -612,6 +612,24 @@ export default async function OrganizationDetailPage({
                 <Field label="E-mailadres" htmlFor="invite-email" required>
                   <Input id="invite-email" name="email" type="email" required />
                 </Field>
+                <p className="text-sm text-muted">
+                  Vul je hieronder ook naam, functie en telefoon in en is het adres van de school compleet, dan
+                  activeert de gebruiker zijn account met één klik. Wat ontbreekt, vult hij zelf aan.
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="Voornaam" htmlFor="invite-voornaam">
+                    <Input id="invite-voornaam" name="first_name" autoComplete="off" />
+                  </Field>
+                  <Field label="Achternaam" htmlFor="invite-achternaam">
+                    <Input id="invite-achternaam" name="last_name" autoComplete="off" />
+                  </Field>
+                  <Field label="Functie" htmlFor="invite-functie">
+                    <Input id="invite-functie" name="job_title" autoComplete="off" />
+                  </Field>
+                  <Field label="Telefoonnummer" htmlFor="invite-telefoon">
+                    <Input id="invite-telefoon" name="phone" type="tel" autoComplete="off" />
+                  </Field>
+                </div>
               </ActionForm>
 
             </CardBody>

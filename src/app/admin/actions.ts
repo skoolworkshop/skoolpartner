@@ -35,6 +35,7 @@ import {
 } from "@/lib/tegoed/mutations";
 import { getCreditBalanceForAdmin } from "@/lib/tegoed/queries";
 import { controleerBeheeractie } from "@/lib/admin/hoofdbeheer-server";
+import { normalizePhone } from "@/lib/phone";
 import {
   checkCorrectie,
   checkSpend,
@@ -307,6 +308,21 @@ export async function inviteMemberAction(
 
   if (!email.includes("@")) return { status: "error", message: "Vul een geldig e-mailadres in." };
 
+  // Optioneel: wat we al van de genodigde weten. Is dat samen met het adres
+  // van de school compleet, dan is activeren één klik zonder formulier.
+  const tekst = (naam: string) => String(formData.get(naam) ?? "").trim().slice(0, 120);
+  const details: Record<string, string> = {};
+  if (tekst("first_name")) details.firstName = tekst("first_name");
+  if (tekst("last_name")) details.lastName = tekst("last_name");
+  if (tekst("job_title")) details.jobTitle = tekst("job_title");
+  if (tekst("phone")) {
+    const telefoon = normalizePhone(tekst("phone"));
+    if (!telefoon.ok || !telefoon.value) {
+      return { status: "error", message: telefoon.message ?? "Dit telefoonnummer klopt niet." };
+    }
+    details.phone = telefoon.value;
+  }
+
   const token = generateToken(24);
   const supabase = createServiceSupabase();
   const { error } = await supabase.from("organization_invites").insert({
@@ -316,6 +332,7 @@ export async function inviteMemberAction(
     token_hash: hashToken(token),
     expires_at: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
     created_by: session.userId,
+    details,
   });
 
   if (error) return { status: "error", message: "Uitnodiging kon niet worden aangemaakt." };
@@ -343,7 +360,9 @@ export async function inviteMemberAction(
           van: `Team Skool Workshop <${serverEnv.google.mailbox}>`,
           naar: [email],
           onderwerp: `Uitnodiging voor ${organization?.name ?? "SkoolPartner"}`,
-          naam: (contact as { full_name?: string | null } | null)?.full_name ?? null,
+          naam:
+            (contact as { full_name?: string | null } | null)?.full_name ??
+            ([details.firstName, details.lastName].filter(Boolean).join(" ") || null),
           tekst: [
             `Je bent uitgenodigd voor ${organization?.name ?? "jullie school"} in SkoolPartner, het klantportaal van Skool Workshop.`,
             "",
