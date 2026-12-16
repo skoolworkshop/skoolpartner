@@ -402,6 +402,12 @@ export default async function OrganizationDetailPage({
                           <dt className="text-muted">Schooljaar</dt>
                           <dd className="font-medium">{rij.school_year}</dd>
                         </div>
+                        {rij.purpose ? (
+                          <div className="flex flex-wrap gap-x-2">
+                            <dt className="text-muted">Waarvoor</dt>
+                            <dd className="min-w-0 break-words font-medium">{rij.purpose}</dd>
+                          </div>
+                        ) : null}
                         <div className="flex flex-wrap gap-x-2">
                           <dt className="text-muted">CJP-schoolnummer</dt>
                           <dd className="font-medium">{rij.cjp_school_number}</dd>

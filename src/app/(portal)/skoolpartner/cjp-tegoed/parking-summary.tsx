@@ -18,6 +18,7 @@ export function ParkingSummary({ snapshot }: { snapshot: ParkingSnapshot }) {
         <Rij label="Budgethouder" waarde={snapshot.holderName} />
         <Rij label="E-mail" waarde={snapshot.holderEmail} />
         {snapshot.holderPhone ? <Rij label="Telefoon" waarde={snapshot.holderPhone} /> : null}
+        {snapshot.purpose ? <Rij label="Waarvoor" waarde={snapshot.purpose} /> : null}
       </dl>
 
       <div className="mt-4 space-y-2 border-t border-accent/25 pt-4 text-sm text-muted">

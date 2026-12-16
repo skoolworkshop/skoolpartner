@@ -44,6 +44,11 @@ export default async function CjpTegoedPage({
     getCreditLedger(organizationId, aantalRegels),
   ]);
   const mutaties = grootboek.rijen;
+  // Waarvoor het tegoed bedoeld is, staat bij de aanvraag; de historie toont
+  // het bij de bijschrijving die bij die aanvraag hoort.
+  const waarvoorPerAanvraag = new Map(
+    aanvragen.filter((a) => a.purpose).map((a) => [a.id, a.purpose as string]),
+  );
 
   const open = heeftOpenAanvraag(aanvragen);
   // Is er ooit iets in het grootboek geboekt? Zo niet, dan gaat de pagina
@@ -132,8 +137,15 @@ export default async function CjpTegoedPage({
                     <div className="min-w-0 flex-1">
                       <p className="text-sm text-muted">{formatShortDate(rij.occurred_at)}</p>
                       <p className="font-medium">{watGebeurde(rij)}</p>
+                      {rij.type === "parking" && rij.request_id && waarvoorPerAanvraag.get(rij.request_id) ? (
+                        <p className="break-words text-sm">Waarvoor: {waarvoorPerAanvraag.get(rij.request_id)}</p>
+                      ) : null}
                       <p className="text-sm text-muted">
-                        {[erbij ? "Bijschrijving" : "Afboeking", ...details(rij)].join(" · ")}
+                        {[
+                          erbij ? "Bijschrijving" : "Afboeking",
+                          ...(rij.type === "parking" && rij.school_year ? [`schooljaar ${rij.school_year}`] : []),
+                          ...details(rij),
+                        ].join(" · ")}
                       </p>
                     </div>
                     <div className="shrink-0 text-right">
@@ -177,9 +189,12 @@ export default async function CjpTegoedPage({
                   >
                     <div className="min-w-0">
                       <p className="font-semibold tabular-nums">{formatEuroCents(aanvraag.amount_cents)}</p>
+                      {aanvraag.purpose ? (
+                        <p className="break-words text-[15px]">Waarvoor: {aanvraag.purpose}</p>
+                      ) : null}
                       <p className="text-sm text-muted">
-                        Aangevraagd op {formatShortDate(aanvraag.created_at)} · budgethouder{" "}
-                        {aanvraag.holder_name} · CJP-nummer {aanvraag.cjp_school_number}
+                        Aangevraagd op {formatShortDate(aanvraag.created_at)} · schooljaar {aanvraag.school_year} ·
+                        budgethouder {aanvraag.holder_name} · CJP-nummer {aanvraag.cjp_school_number}
                       </p>
                       {loopt ? (
                         <p className="text-sm font-medium text-ink">

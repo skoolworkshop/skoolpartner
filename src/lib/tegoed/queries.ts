@@ -44,7 +44,7 @@ export async function getCreditBalance(organizationId: string) {
  * kan een klant sinds migratie 046 niet lezen.
  */
 const KLANT_KOLOMMEN =
-  "id, organization_id, school_name, cjp_school_number, holder_name, holder_email, holder_phone, amount_cents, status, requested_by, requested_by_email, decided_by, decided_at, decision_note, credit_transaction_id, bonus_transaction_id, notified_at, created_at, updated_at, school_year";
+  "id, organization_id, school_name, cjp_school_number, holder_name, holder_email, holder_phone, amount_cents, status, requested_by, requested_by_email, decided_by, decided_at, decision_note, credit_transaction_id, bonus_transaction_id, notified_at, created_at, updated_at, school_year, purpose";
 
 export async function getParkingRequests(organizationId: string, limit = 25) {
   const supabase = await createServerSupabase();

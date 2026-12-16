@@ -44,6 +44,7 @@ export async function submitParkingRequest(
     holderEmail: String(formData.get("holder_email") ?? ""),
     holderPhone: String(formData.get("holder_phone") ?? ""),
     amount: String(formData.get("amount") ?? ""),
+    purpose: String(formData.get("purpose") ?? ""),
   };
 
   const controle = validateParkingInput(input);

@@ -94,6 +94,7 @@ import { submitParkingRequest } from "@/app/(portal)/skoolpartner/cjp-tegoed/act
 import { confirmParkingRequest, createParkingRequest } from "@/lib/tegoed/mutations";
 import { getAanvraagGegevens } from "@/lib/tegoed/queries";
 import { stelAanvraagVoor } from "@/lib/tegoed/voorstel";
+import { validateParkingInput } from "@/lib/tegoed/regels";
 
 let db: PGlite;
 let noord: string;
@@ -606,5 +607,33 @@ describe("het logboek", () => {
     );
     expect(r.rows).toHaveLength(1);
     expect(r.rows[0].actor_id).toBe(beheerder);
+  });
+});
+
+describe("waarvoor het CJP-tegoed bedoeld is", () => {
+  const basis = {
+    schoolName: "Kandinsky College",
+    cjpSchoolNumber: "8115",
+    holderName: "Budget Houder",
+    holderEmail: "budget@school.nl",
+    holderPhone: "",
+    amount: "100",
+  };
+
+  it("is optioneel", () => {
+    expect(validateParkingInput(basis).snapshot?.purpose).toBeNull();
+    expect(validateParkingInput({ ...basis, purpose: "   " }).snapshot?.purpose).toBeNull();
+  });
+
+  it("bewaart de tekst netjes", () => {
+    expect(validateParkingInput({ ...basis, purpose: "  Cultuurdag   klas 3 " }).snapshot?.purpose).toBe(
+      "Cultuurdag klas 3",
+    );
+  });
+
+  it("weigert een te lange tekst", () => {
+    const controle = validateParkingInput({ ...basis, purpose: "x".repeat(301) });
+    expect(controle.ok).toBe(false);
+    expect(controle.errors.purpose).toBeTruthy();
   });
 });

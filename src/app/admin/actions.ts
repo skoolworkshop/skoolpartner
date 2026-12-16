@@ -1917,6 +1917,7 @@ export async function wijzigCjpAanvraagAction(_prev: AdminState, formData: FormD
     holderEmail: String(formData.get("holder_email") ?? ""),
     holderPhone: String(formData.get("holder_phone") ?? ""),
     amount: String(formData.get("amount") ?? ""),
+    purpose: String(formData.get("purpose") ?? ""),
   });
   if (!controle.ok || !controle.snapshot) {
     return { status: "error", message: Object.values(controle.errors)[0] ?? "Kijk de velden na." };

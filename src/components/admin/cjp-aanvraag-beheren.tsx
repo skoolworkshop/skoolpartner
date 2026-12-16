@@ -8,7 +8,7 @@ import type { CjpParkingRequestRow } from "@/lib/types/database";
 
 /**
  * Een CJP-aanvraag of bijschrijving aanpassen of verwijderen, voor als er
- * iets verkeerd is ingevuld, of om er later een interne notitie bij te zetten. Bij een bijschrijving kan dat zolang er nog
+ * iets verkeerd is ingevuld, of om er later het doel of een interne notitie bij te zetten. Bij een bijschrijving kan dat zolang er nog
  * niets van is afgeboekt of gecorrigeerd; daarna gaat het met een correctie.
  */
 export function CjpAanvraagBeheren({ aanvraag }: { aanvraag: CjpParkingRequestRow }) {
@@ -50,6 +50,14 @@ export function CjpAanvraagBeheren({ aanvraag }: { aanvraag: CjpParkingRequestRo
             </Field>
             <Field label="Telefoon budgethouder" htmlFor={`wijzig-tel-${id}`}>
               <Input key={`t-${aanvraag.holder_phone ?? ""}`} id={`wijzig-tel-${id}`} name="holder_phone" defaultValue={aanvraag.holder_phone ?? ""} />
+            </Field>
+            <Field
+              label="Waarvoor"
+              htmlFor={`wijzig-waarvoor-${id}`}
+              hint="Zichtbaar voor de school. Bijvoorbeeld: cultuurdag klas 3, voorjaar 2027."
+              className="sm:col-span-2"
+            >
+              <Input key={`w-${aanvraag.purpose ?? ""}`} id={`wijzig-waarvoor-${id}`} name="purpose" maxLength={300} autoComplete="off" defaultValue={aanvraag.purpose ?? ""} />
             </Field>
             <Field
               label="Interne notitie"

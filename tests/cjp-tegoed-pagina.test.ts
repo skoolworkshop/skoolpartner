@@ -112,7 +112,7 @@ function aanvraag(status: string, bedrag: number, extra: Record<string, unknown>
 }
 
 function regel(id: string, type: string, bedrag: number, datum: string, extra: Record<string, unknown> = {}) {
-  return { id, type, amount_cents: bedrag, occurred_at: datum, description: "CJP-tegoed toegevoegd voor schooljaar 2026/2027", bookings: null, invoice_number: null, ...extra };
+  return { id, type, amount_cents: bedrag, occurred_at: datum, description: "CJP-tegoed toegevoegd voor schooljaar 2026/2027", school_year: "2026/2027", bookings: null, invoice_number: null, ...extra };
 }
 
 describe("CJP-pagina van de klant", () => {
@@ -187,11 +187,11 @@ describe("CJP-pagina van de klant", () => {
 
     // Nieuwste bovenaan, met het saldo na elke regel. Dat sluit aan op het
     // beschikbare bedrag bovenaan.
-    expect(t).toMatch(/3 mrt\.? 2027 CJP-budget geparkeerd Bijschrijving \+€ ?750,00 Saldo € ?1\.350,00/);
+    expect(t).toMatch(/3 mrt\.? 2027 CJP-budget geparkeerd Bijschrijving · schooljaar \d{4}\/\d{4} \+€ ?750,00 Saldo € ?1\.350,00/);
     expect(t).toMatch(
       /15 jan\.? 2027 Gebruikt voor een workshop Afboeking · Workshop Graffiti, 14 januari 2027 · Factuur 20270012 −€ ?400,00 Saldo € ?600,00/,
     );
-    expect(t).toMatch(/12 dec\.? 2026 CJP-budget geparkeerd Bijschrijving \+€ ?1\.000,00 Saldo € ?1\.000,00/);
+    expect(t).toMatch(/12 dec\.? 2026 CJP-budget geparkeerd Bijschrijving · schooljaar \d{4}\/\d{4} \+€ ?1\.000,00 Saldo € ?1\.000,00/);
 
     // Volgorde: overzicht, knop, historie, formulier.
     const plek = (woord: string) => t.indexOf(woord);

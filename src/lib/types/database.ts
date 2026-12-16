@@ -562,6 +562,8 @@ export type CjpParkingRequestRow = {
   updated_at: string;
   /** Sinds migratie 046. Ontbreekt in rijen die de klant leest van vóór die migratie. */
   source?: "klantportaal" | "beheer";
+  /** Waarvoor het tegoed bedoeld is (migratie 062). Zichtbaar voor de school. */
+  purpose?: string | null;
   /** Alleen voor Skool Workshop; een klant kan deze kolom niet lezen. */
   internal_note?: string | null;
   /** Financiële administratie (migratie 057). Los van het bijschrijven van tegoed. */

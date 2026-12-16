@@ -79,6 +79,15 @@ export function CjpNamensSchoolForm({
       </div>
 
       <Field
+        label="Waarvoor"
+        htmlFor="purpose"
+        hint="Zichtbaar voor de school. Bijvoorbeeld: cultuurdag klas 3, voorjaar 2027."
+        error={fout.purpose}
+      >
+        <Input id="purpose" name="purpose" maxLength={300} autoComplete="off" />
+      </Field>
+
+      <Field
         label="Interne notitie"
         htmlFor="internal_note"
         hint="Alleen voor Skool Workshop, de school ziet dit niet. Bijvoorbeeld: telefonisch doorgegeven door de conrector."

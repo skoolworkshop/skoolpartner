@@ -84,6 +84,7 @@ describe("de aanvraag controleren", () => {
       holderEmail: "s.devries@goudsewaarden.nl",
       holderPhone: "+31612345678",
       amountCents: 75000,
+      purpose: null,
     });
   });
 

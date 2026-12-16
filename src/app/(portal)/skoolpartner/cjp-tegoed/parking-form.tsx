@@ -79,6 +79,7 @@ export function ParkingForm({ prefill, supportEmail }: ParkingFormProps) {
           <input type="hidden" name="holder_email" value={waarden.holderEmail} />
           <input type="hidden" name="holder_phone" value={waarden.holderPhone} />
           <input type="hidden" name="amount" value={waarden.amount} />
+          <input type="hidden" name="purpose" value={waarden.purpose ?? ""} />
           <VerstuurKnop />
           <button
             type="button"
@@ -193,6 +194,21 @@ export function ParkingForm({ prefill, supportEmail }: ParkingFormProps) {
           />
         </Field>
       </div>
+
+      <Field
+        label="Waarvoor wil je het gebruiken?"
+        htmlFor="purpose"
+        hint="Bijvoorbeeld: cultuurdag klas 3, voorjaar 2027. Weet je het nog niet? Laat het dan leeg."
+        error={fouten.purpose ?? serverFouten.purpose}
+      >
+        <Input
+          id="purpose"
+          maxLength={300}
+          autoComplete="off"
+          value={waarden.purpose ?? ""}
+          onChange={(event) => zet("purpose", event.target.value)}
+        />
+      </Field>
 
       <p className="text-sm text-muted">
         We hebben alvast ingevuld wat we weten. Klopt er iets niet of gaat iemand anders over het

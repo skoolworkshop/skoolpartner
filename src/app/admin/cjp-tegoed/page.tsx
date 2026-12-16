@@ -137,6 +137,7 @@ export default async function AdminCjpPage({
                         <Regel label="Schoolnaam bij aanvraag">{aanvraag.school_name}</Regel>
                         <Regel label="CJP-schoolnummer">{aanvraag.cjp_school_number}</Regel>
                         <Regel label="Schooljaar">{aanvraag.school_year}</Regel>
+                        {aanvraag.purpose ? <Regel label="Waarvoor">{aanvraag.purpose}</Regel> : null}
                         <Regel label="Budgethouder">{aanvraag.holder_name}</Regel>
                         <Regel label="E-mail">{aanvraag.holder_email}</Regel>
                         <Regel label="Telefoon">

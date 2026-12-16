@@ -152,6 +152,8 @@ export interface ParkingInput {
   holderEmail: string;
   holderPhone: string;
   amount: string;
+  /** Waarvoor het tegoed bedoeld is. Optioneel, zichtbaar voor de school. */
+  purpose?: string;
 }
 
 export interface ParkingSnapshot {
@@ -161,6 +163,8 @@ export interface ParkingSnapshot {
   holderEmail: string;
   holderPhone: string | null;
   amountCents: number;
+  /** Waarvoor het tegoed bedoeld is; null of ontbrekend als niet ingevuld. */
+  purpose?: string | null;
 }
 
 export interface ParkingValidation {
@@ -208,6 +212,9 @@ export function validateParkingInput(input: ParkingInput): ParkingValidation {
   const bedrag = parseAmountToCents(input.amount);
   if (!bedrag.ok) errors.amount = bedrag.message;
 
+  const waarvoor = (input.purpose ?? "").trim().replace(/\s+/g, " ");
+  if (waarvoor.length > 300) errors.purpose = "Houd het kort: hooguit 300 tekens.";
+
   if (Object.keys(errors).length > 0) return { ok: false, errors };
 
   return {
@@ -220,6 +227,7 @@ export function validateParkingInput(input: ParkingInput): ParkingValidation {
       holderEmail,
       holderPhone: telefoon === "" ? null : telefoon,
       amountCents: bedrag.cents!,
+      purpose: waarvoor === "" ? null : waarvoor,
     },
   };
 }

@@ -107,6 +107,7 @@ export async function createParkingRequest(params: {
       holder_email: params.snapshot.holderEmail,
       holder_phone: params.snapshot.holderPhone,
       amount_cents: params.snapshot.amountCents,
+      purpose: params.snapshot.purpose ?? null,
       school_year: schoolYear(),
       status: "requested",
       ...indiener,
@@ -579,12 +580,17 @@ export async function wijzigAanvraag(params: {
   if (error) return { ok: false, message: vertaalFout(error.message) };
 
   const notitieAnders = params.internalNote !== undefined && params.internalNote !== (oud.internal_note ?? null);
-  if (notitieAnders) {
+  const nieuwWaarvoor = params.snapshot.purpose ?? null;
+  const waarvoorAnders = nieuwWaarvoor !== (oud.purpose ?? null);
+  if (notitieAnders || waarvoorAnders) {
     const { error: notitieFout } = await supabase
       .from("cjp_parking_requests")
-      .update({ internal_note: params.internalNote })
+      .update({
+        ...(notitieAnders ? { internal_note: params.internalNote } : {}),
+        ...(waarvoorAnders ? { purpose: nieuwWaarvoor } : {}),
+      })
       .eq("id", params.requestId);
-    if (notitieFout) return { ok: false, message: "De gegevens zijn aangepast, maar de notitie kon niet worden opgeslagen." };
+    if (notitieFout) return { ok: false, message: "De gegevens zijn aangepast, maar de notitie of het doel kon niet worden opgeslagen." };
   }
 
   await recordAudit({
@@ -603,6 +609,7 @@ export async function wijzigAanvraag(params: {
       holder_phone: oud.holder_phone,
       status: oud.status,
       ...(notitieAnders ? { internal_note: oud.internal_note ?? null } : {}),
+      ...(waarvoorAnders ? { purpose: oud.purpose ?? null } : {}),
     },
     after: {
       amount_cents: params.snapshot.amountCents,
@@ -612,6 +619,7 @@ export async function wijzigAanvraag(params: {
       holder_email: params.snapshot.holderEmail,
       holder_phone: params.snapshot.holderPhone,
       ...(notitieAnders ? { internal_note: params.internalNote } : {}),
+      ...(waarvoorAnders ? { purpose: nieuwWaarvoor } : {}),
     },
   });
 
