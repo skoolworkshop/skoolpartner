@@ -30,10 +30,18 @@ import {
   correctCredit,
   refundCredit,
   updateFinancieel,
+  verwijderAanvraag,
+  wijzigAanvraag,
 } from "@/lib/tegoed/mutations";
 import { getCreditBalanceForAdmin } from "@/lib/tegoed/queries";
 import { controleerBeheeractie } from "@/lib/admin/hoofdbeheer-server";
-import { checkCorrectie, checkSpend, checkTerugboeking, validateFinancieel } from "@/lib/tegoed/regels";
+import {
+  checkCorrectie,
+  checkSpend,
+  checkTerugboeking,
+  validateFinancieel,
+  validateParkingInput,
+} from "@/lib/tegoed/regels";
 import { MoneybirdClient } from "@/lib/integrations/moneybird/client";
 import {
   deleteOrganizationPermanently,
@@ -1805,6 +1813,51 @@ export async function saveCjpFinancieelAction(_prev: AdminState, formData: FormD
   });
 
   revalidatePath("/admin/cjp-tegoed");
+  return result.ok ? { status: "ok", message: result.message } : { status: "error", message: result.message };
+}
+
+/** Een CJP-aanvraag of bijschrijving aanpassen: gegevens en bedrag. */
+export async function wijzigCjpAanvraagAction(_prev: AdminState, formData: FormData): Promise<AdminState> {
+  const session = await requireAdmin();
+  const requestId = String(formData.get("request_id") ?? "");
+  if (!requestId) return { status: "error", message: "Deze aanvraag bestaat niet meer." };
+
+  const controle = validateParkingInput({
+    schoolName: String(formData.get("school_name") ?? ""),
+    cjpSchoolNumber: String(formData.get("cjp_school_number") ?? ""),
+    holderName: String(formData.get("holder_name") ?? ""),
+    holderEmail: String(formData.get("holder_email") ?? ""),
+    holderPhone: String(formData.get("holder_phone") ?? ""),
+    amount: String(formData.get("amount") ?? ""),
+  });
+  if (!controle.ok || !controle.snapshot) {
+    return { status: "error", message: Object.values(controle.errors)[0] ?? "Kijk de velden na." };
+  }
+
+  const result = await wijzigAanvraag({
+    requestId,
+    snapshot: controle.snapshot,
+    actorId: session.userId,
+    actorEmail: session.email,
+  });
+  revalidatePath("/admin/cjp-tegoed");
+  revalidatePath("/admin/organisaties", "layout");
+  revalidatePath("/admin");
+  return result.ok ? { status: "ok", message: result.message } : { status: "error", message: result.message };
+}
+
+/** Een CJP-aanvraag of bijschrijving helemaal verwijderen, na overtypen van "verwijderen". */
+export async function verwijderCjpAanvraagAction(_prev: AdminState, formData: FormData): Promise<AdminState> {
+  const session = await requireAdmin();
+  const requestId = String(formData.get("request_id") ?? "");
+  if (String(formData.get("bevestiging") ?? "").trim().toLowerCase() !== "verwijderen") {
+    return { status: "error", message: "Typ ter bevestiging het woord verwijderen." };
+  }
+
+  const result = await verwijderAanvraag({ requestId, actorId: session.userId, actorEmail: session.email });
+  revalidatePath("/admin/cjp-tegoed");
+  revalidatePath("/admin/organisaties", "layout");
+  revalidatePath("/admin");
   return result.ok ? { status: "ok", message: result.message } : { status: "error", message: result.message };
 }
 

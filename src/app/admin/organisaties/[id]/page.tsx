@@ -23,6 +23,7 @@ import { pointsToCents } from "@/lib/loyalty/calc";
 import { getSettings } from "@/lib/settings";
 import { OrgLogo } from "@/components/portal/org-logo";
 import { AanvraagGoedkeuren } from "@/components/admin/aanvraag-goedkeuren";
+import { CjpAanvraagBeheren } from "@/components/admin/cjp-aanvraag-beheren";
 import { CjpFinancieel } from "@/components/admin/cjp-financieel";
 import { GebruikerBeheer, type BeheerProfiel } from "@/components/admin/gebruiker-beheer";
 import type { RegistrationDetails } from "@/lib/types/database";
@@ -432,8 +433,9 @@ export default async function OrganizationDetailPage({
                       {rij.decision_note ? (
                         <p className="mt-1 text-sm text-muted">Notitie: {rij.decision_note}</p>
                       ) : null}
-                      <div className="mt-3">
+                      <div className="mt-3 space-y-3">
                         <CjpFinancieel aanvraag={rij} />
+                        <CjpAanvraagBeheren aanvraag={rij} />
                       </div>
                     </div>
                   ))}

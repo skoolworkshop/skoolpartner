@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { ActionForm } from "@/components/admin/action-form";
+import { CjpAanvraagBeheren } from "@/components/admin/cjp-aanvraag-beheren";
 import { CjpFinancieel } from "@/components/admin/cjp-financieel";
 import { CjpParkingStatusBadge } from "@/components/portal/status-badges";
 import { ButtonLink } from "@/components/ui/button";
@@ -178,6 +179,8 @@ export default async function AdminCjpPage({
 
                       {aanvraag.status !== "rejected" ? <CjpFinancieel aanvraag={aanvraag} /> : null}
 
+                      <CjpAanvraagBeheren aanvraag={aanvraag} />
+
                       {afgerond ? (
                         <p className="text-sm text-muted">
                           {aanvraag.status === "confirmed"
@@ -285,7 +288,7 @@ export default async function AdminCjpPage({
                     <td className="px-5 py-3">
                       <Link
                         href={`/admin/organisaties/${saldo.organization_id}?tab=cjp`}
-                        className="font-semibold underline decoration-accent decoration-2 underline-offset-4 hover:text-accent-strong"
+                        className="font-semibold hover:text-accent-strong hover:underline hover:underline-offset-4"
                       >
                         {saldo.name}
                       </Link>

@@ -1128,6 +1128,22 @@ export type Database = {
         Args: { p_transaction: string; p_amount_cents: number; p_reason: string; p_actor: string | null; p_key: string };
         Returns: CjpCreditTransactionRow;
       };
+      wijzig_cjp_aanvraag: {
+        Args: {
+          p_request: string;
+          p_amount_cents: number;
+          p_school_name: string;
+          p_cjp_school_number: string;
+          p_holder_name: string;
+          p_holder_email: string;
+          p_holder_phone: string | null;
+        };
+        Returns: CjpParkingRequestRow;
+      };
+      verwijder_cjp_aanvraag: {
+        Args: { p_request: string };
+        Returns: CjpParkingRequestRow;
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

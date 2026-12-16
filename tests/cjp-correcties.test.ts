@@ -249,3 +249,64 @@ describe("controles alleen voor het eigen account", () => {
     await expect(als(lisa, () => db.query("select public.get_setting('support_email')"))).rejects.toThrow(/permission denied/);
   });
 });
+
+describe("een aanvraag of bijschrijving aanpassen en verwijderen (migratie 060)", () => {
+  let school: string;
+  const nieuweAanvraag = async (centen: number) =>
+    (await een<{ id: string }>(
+      `insert into public.cjp_parking_requests (organization_id, amount_cents, cjp_school_number, school_name, holder_name, holder_email)
+       values ($1, $2, 'CJP777', 'De Ster', 'Budgethouder', 'budget@ster.test') returning id`,
+      [school, centen],
+    )).id;
+  const wijzig = (id: string, centen: number) =>
+    db.query("select * from public.wijzig_cjp_aanvraag($1::uuid, $2, 'De Ster', 'CJP777', 'Nieuwe Budgethouder', 'nieuw@ster.test', null)", [id, centen]);
+
+  beforeAll(async () => {
+    school = (await een<{ id: string }>("insert into public.organizations (name, slug) values ('Basisschool De Ster', 'de-ster') returning id")).id;
+  });
+
+  it("past een bijgeschreven bedrag en de gegevens aan zolang er niets is afgeboekt", async () => {
+    const id = await nieuweAanvraag(158370);
+    await db.query("select public.confirm_cjp_parking($1::uuid, null, null)", [id]);
+    expect(await saldo(school)).toBe(158370);
+
+    await wijzig(id, 150000);
+    expect(await saldo(school)).toBe(150000);
+    const r = await een<{ amount_cents: number; holder_name: string }>("select amount_cents, holder_name from public.cjp_parking_requests where id = $1", [id]);
+    expect(r).toEqual({ amount_cents: 150000, holder_name: "Nieuwe Budgethouder" });
+    const regels = await een<{ n: number }>("select count(*)::int as n from public.cjp_credit_transactions where organization_id = $1", [school]);
+    expect(regels.n).toBe(1);
+  });
+
+  it("verwijdert een bijschrijving helemaal, alsof hij er nooit was", async () => {
+    const id = (await een<{ id: string }>("select id from public.cjp_parking_requests where organization_id = $1", [school])).id;
+    await db.query("select public.verwijder_cjp_aanvraag($1::uuid)", [id]);
+    expect(await saldo(school)).toBe(0);
+    expect((await een<{ n: number }>("select count(*)::int as n from public.cjp_parking_requests where organization_id = $1", [school])).n).toBe(0);
+    expect((await een<{ n: number }>("select count(*)::int as n from public.cjp_credit_transactions where organization_id = $1", [school])).n).toBe(0);
+  });
+
+  it("weigert aanpassen of verwijderen zodra er van het tegoed is afgeboekt", async () => {
+    const id = await nieuweAanvraag(50000);
+    await db.query("select public.confirm_cjp_parking($1::uuid, null, null)", [id]);
+    await db.query("select public.spend_cjp_credit($1::uuid, 10000, null, null, null, null)", [school]);
+    await expect(wijzig(id, 60000)).rejects.toThrow(/al afgeboekt/);
+    await expect(db.query("select public.verwijder_cjp_aanvraag($1::uuid)", [id])).rejects.toThrow(/al afgeboekt/);
+    // Gegevens zonder ander bedrag aanpassen kan nog wel.
+    await wijzig(id, 50000);
+    expect(await saldo(school)).toBe(40000);
+  });
+
+  it("verwijdert een aanvraag die nog niet is bijgeschreven", async () => {
+    const id = await nieuweAanvraag(12345);
+    await wijzig(id, 23456);
+    await db.query("select public.verwijder_cjp_aanvraag($1::uuid)", [id]);
+    expect((await een<{ n: number }>("select count(*)::int as n from public.cjp_parking_requests where id = $1", [id])).n).toBe(0);
+    expect(await saldo(school)).toBe(40000);
+  });
+
+  it("laat het grootboek daarbuiten onveranderlijk", async () => {
+    await expect(db.query("update public.cjp_credit_transactions set amount_cents = 1 where organization_id = $1 and type = 'parking'", [school])).rejects.toThrow(/niet worden gewijzigd/);
+    await expect(db.query("delete from public.cjp_credit_transactions where organization_id = $1 and type = 'parking'", [school])).rejects.toThrow(/niet worden verwijderd/);
+  });
+});

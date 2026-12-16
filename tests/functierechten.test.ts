@@ -80,6 +80,10 @@ const ALLEEN_SERVER = [
   // CJP-correcties en terugboekingen (migratie 057).
   "correct_cjp_credit(uuid,integer,text,uuid,text)",
   "refund_cjp_credit(uuid,integer,text,uuid,text)",
+  // Een CJP-aanvraag of bijschrijving aanpassen of verwijderen (migratie 060).
+  "cjp_bijschrijving_vrij(cjp_parking_requests)",
+  "wijzig_cjp_aanvraag(uuid,integer,text,text,text,text,text)",
+  "verwijder_cjp_aanvraag(uuid)",
   // Instellingen lezen: alleen de server en databasefuncties (migratie 056).
   "get_setting(text)",
   "get_setting_int(text,integer)",

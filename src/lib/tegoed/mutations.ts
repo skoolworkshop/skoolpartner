@@ -547,6 +547,100 @@ export async function updateFinancieel(params: {
   return { ok: true, message: "Opgeslagen." };
 }
 
+/**
+ * Past een CJP-aanvraag of bijschrijving aan: school, CJP-schoolnummer,
+ * budgethouder en bedrag. Is hij al bijgeschreven, dan verandert het bedrag
+ * in het grootboek mee, maar alleen zolang er nog niets van is afgeboekt of
+ * gecorrigeerd. Dat bewaakt de databasefunctie wijzig_cjp_aanvraag. Wat er
+ * stond, komt in het auditlog.
+ */
+export async function wijzigAanvraag(params: {
+  requestId: string;
+  snapshot: ParkingSnapshot;
+  actorId: string;
+  actorEmail: string;
+}): Promise<AdminResult> {
+  const supabase = createServiceSupabase();
+  const { data: voor } = await supabase.from("cjp_parking_requests").select("*").eq("id", params.requestId).maybeSingle();
+  if (!voor) return { ok: false, message: "Deze aanvraag bestaat niet meer." };
+  const oud = voor as CjpParkingRequestRow;
+
+  const { error } = await supabase.rpc("wijzig_cjp_aanvraag", {
+    p_request: params.requestId,
+    p_amount_cents: params.snapshot.amountCents,
+    p_school_name: params.snapshot.schoolName,
+    p_cjp_school_number: params.snapshot.cjpSchoolNumber,
+    p_holder_name: params.snapshot.holderName,
+    p_holder_email: params.snapshot.holderEmail,
+    p_holder_phone: params.snapshot.holderPhone,
+  });
+  if (error) return { ok: false, message: vertaalFout(error.message) };
+
+  await recordAudit({
+    actorId: params.actorId,
+    actorEmail: params.actorEmail,
+    action: "cjp_parking.updated",
+    entityType: "cjp_parking_request",
+    entityId: params.requestId,
+    organizationId: oud.organization_id,
+    before: {
+      amount_cents: oud.amount_cents,
+      school_name: oud.school_name,
+      cjp_school_number: oud.cjp_school_number,
+      holder_name: oud.holder_name,
+      holder_email: oud.holder_email,
+      holder_phone: oud.holder_phone,
+      status: oud.status,
+    },
+    after: {
+      amount_cents: params.snapshot.amountCents,
+      school_name: params.snapshot.schoolName,
+      cjp_school_number: params.snapshot.cjpSchoolNumber,
+      holder_name: params.snapshot.holderName,
+      holder_email: params.snapshot.holderEmail,
+      holder_phone: params.snapshot.holderPhone,
+    },
+  });
+
+  return { ok: true, message: oud.status === "confirmed" ? "Aangepast. Het tegoed is bijgewerkt." : "Aangepast." };
+}
+
+/**
+ * Verwijdert een CJP-aanvraag helemaal, en als hij al was bijgeschreven ook
+ * de bijschrijving in het grootboek. Alleen zolang er nog niets van is
+ * afgeboekt of gecorrigeerd. Het auditlog bewaart wat er stond.
+ */
+export async function verwijderAanvraag(params: {
+  requestId: string;
+  actorId: string;
+  actorEmail: string;
+}): Promise<AdminResult & { organizationId?: string }> {
+  const supabase = createServiceSupabase();
+  const { data: voor } = await supabase.from("cjp_parking_requests").select("*").eq("id", params.requestId).maybeSingle();
+  if (!voor) return { ok: false, message: "Deze aanvraag bestaat niet meer." };
+  const oud = voor as CjpParkingRequestRow;
+
+  const { error } = await supabase.rpc("verwijder_cjp_aanvraag", { p_request: params.requestId });
+  if (error) return { ok: false, message: vertaalFout(error.message) };
+
+  await recordAudit({
+    actorId: params.actorId,
+    actorEmail: params.actorEmail,
+    action: "cjp_parking.deleted",
+    entityType: "cjp_parking_request",
+    entityId: params.requestId,
+    organizationId: oud.organization_id,
+    before: { ...oud },
+    reason: "Verwijderd door een beheerder",
+  });
+
+  return {
+    ok: true,
+    organizationId: oud.organization_id,
+    message: oud.status === "confirmed" ? "Verwijderd. De bijschrijving is uit het tegoed gehaald." : "Verwijderd.",
+  };
+}
+
 /** Databasefouten omzetten naar begrijpelijke taal, zonder technische details. */
 function vertaalFout(message: string): string {
   if (message.includes("Onvoldoende tegoed")) {
@@ -560,6 +654,10 @@ function vertaalFout(message: string): string {
     return "Deze boeking staat niet op naam van deze organisatie.";
   }
   if (message.includes("groter dan nul")) return "Vul een bedrag groter dan nul in.";
+  if (message.includes("al afgeboekt")) {
+    return "Van dit tegoed is al afgeboekt of het is al gecorrigeerd. Pas het bedrag aan met een correctie bij de school.";
+  }
+  if (message.includes("onder nul")) return "Dan komt het tegoed onder nul. Pas het aan met een correctie bij de school.";
   if (message.includes("al verwerkt")) return "Dit formulier was al verwerkt. Er is niets dubbel geboekt.";
   if (message.includes("Te veel")) {
     const rest = /nog (\d+) worden/.exec(message);
