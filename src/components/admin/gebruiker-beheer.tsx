@@ -119,49 +119,55 @@ export function GebruikerBeheer({
                   <input type="hidden" name="user_id" value={profiel.id} />
                   <input type="hidden" name="blocked" value={profiel.is_blocked ? "0" : "1"} />
                 </ActionForm>
-                <ActionForm action={deleteUserAction} submitLabel="Definitief verwijderen" variant="danger">
-                  <input type="hidden" name="user_id" value={profiel.id} />
-                  <input type="hidden" name="verwacht" value={profiel.email} />
-                  {organisatie?.enigeGebruiker ? (
-                    <fieldset className="space-y-2">
-                      <legend className="mb-1 text-sm font-semibold text-ink">Wat wil je verwijderen?</legend>
-                      <input type="hidden" name="organisatie_id" value={organisatie.id} />
-                      <label className="flex items-start gap-2 text-sm">
-                        <input type="radio" name="keuze" value="alleen_gebruiker" defaultChecked className="mt-1" />
-                        <span>
-                          <strong>Alleen deze contactpersoon.</strong> {organisatie.name} blijft bestaan, met alle
-                          boekingen, facturen, SkoolPoints en CJP-tegoed. Je kunt later iemand anders uitnodigen.
-                        </span>
-                      </label>
-                      <label className="flex items-start gap-2 text-sm">
-                        <input type="radio" name="keuze" value="ook_organisatie" className="mt-1" />
-                        <span>
-                          <strong>Contactpersoon én de organisatie.</strong> {organisatie.name} wordt met alle
-                          gegevens definitief verwijderd. Dit kan niet ongedaan worden gemaakt.
-                        </span>
-                      </label>
-                      <Field
-                        label="Alleen bij organisatie verwijderen: typ de naam van de organisatie"
-                        htmlFor={`bevestig-org-${profiel.id}`}
-                      >
-                        <Input
-                          id={`bevestig-org-${profiel.id}`}
-                          name="organisatie_bevestiging"
-                          autoComplete="off"
-                          placeholder={organisatie.name}
-                        />
-                      </Field>
-                    </fieldset>
-                  ) : organisatie ? (
-                    <p className="text-sm text-muted">
-                      Alleen deze persoon wordt verwijderd. {organisatie.name} en haar gegevens blijven bewaard.
-                    </p>
-                  ) : null}
-                  <Field label="Bevestig met het e-mailadres" htmlFor={`bevestig-${profiel.id}`}>
-                    <Input id={`bevestig-${profiel.id}`} name="bevestiging" autoComplete="off" placeholder={profiel.email} />
-                  </Field>
-                </ActionForm>
               </div>
+            </div>
+          ) : null}
+
+          {profiel.id !== eigenId ? (
+            <div className="border-t border-line-soft pt-4">
+              <p className="mb-3 text-sm font-semibold text-ink">Account verwijderen</p>
+              <ActionForm action={deleteUserAction} submitLabel="Definitief verwijderen" variant="danger">
+                <input type="hidden" name="user_id" value={profiel.id} />
+                <input type="hidden" name="verwacht" value={profiel.email} />
+                {organisatie?.enigeGebruiker ? (
+                  <fieldset className="space-y-2">
+                    <legend className="mb-1 text-sm font-semibold text-ink">Wat wil je verwijderen?</legend>
+                    <input type="hidden" name="organisatie_id" value={organisatie.id} />
+                    <label className="flex items-start gap-2 text-sm">
+                      <input type="radio" name="keuze" value="alleen_gebruiker" defaultChecked className="mt-1" />
+                      <span>
+                        <strong>Alleen deze contactpersoon.</strong> {organisatie.name} blijft bestaan, met alle
+                        boekingen, facturen, SkoolPoints en CJP-tegoed. Je kunt later iemand anders uitnodigen.
+                      </span>
+                    </label>
+                    <label className="flex items-start gap-2 text-sm">
+                      <input type="radio" name="keuze" value="ook_organisatie" className="mt-1" />
+                      <span>
+                        <strong>Contactpersoon én de organisatie.</strong> {organisatie.name} wordt met alle
+                        gegevens definitief verwijderd. Dit kan niet ongedaan worden gemaakt.
+                      </span>
+                    </label>
+                    <Field
+                      label="Alleen bij organisatie verwijderen: typ de naam van de organisatie"
+                      htmlFor={`bevestig-org-${profiel.id}`}
+                    >
+                      <Input
+                        id={`bevestig-org-${profiel.id}`}
+                        name="organisatie_bevestiging"
+                        autoComplete="off"
+                        placeholder={organisatie.name}
+                      />
+                    </Field>
+                  </fieldset>
+                ) : organisatie ? (
+                  <p className="text-sm text-muted">
+                    Alleen deze persoon wordt verwijderd. {organisatie.name} en haar gegevens blijven bewaard.
+                  </p>
+                ) : null}
+                <Field label="Bevestig met het e-mailadres" htmlFor={`bevestig-${profiel.id}`}>
+                  <Input id={`bevestig-${profiel.id}`} name="bevestiging" autoComplete="off" placeholder={profiel.email} />
+                </Field>
+              </ActionForm>
             </div>
           ) : (
             <p className="text-sm text-muted">

@@ -4,6 +4,7 @@ import { BeheerKop } from "@/components/ui/stijl";
 
 import { ActionForm } from "@/components/admin/action-form";
 import { Badge } from "@/components/ui/badge";
+import { Alert } from "@/components/ui/feedback";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/form";
 import { requireAdmin } from "@/lib/auth/session";
@@ -23,10 +24,10 @@ export const metadata: Metadata = { title: "Organisaties" };
 export default async function AdminOrganizationsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; verwijderd?: string }>;
 }) {
   const session = await requireAdmin();
-  const { q } = await searchParams;
+  const { q, verwijderd } = await searchParams;
   const [organizations, unverified, aanvragen, zonderOrganisatie] = await Promise.all([
     listOrganizations(q),
     listUnverifiedOrganizations(),
@@ -37,6 +38,12 @@ export default async function AdminOrganizationsPage({
   return (
     <>
       <BeheerKop bovenregel="Klantportaal" titel="Organisaties" />
+
+      {verwijderd ? (
+        <Alert tone="success" className="mb-5">
+          De gebruiker en de organisatie zijn definitief verwijderd.
+        </Alert>
+      ) : null}
 
       {/* Gebruikers die toegang vragen. Daarna staan ze bij hun organisatie. */}
       {aanvragen.length > 0 ? (

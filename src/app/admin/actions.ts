@@ -1529,6 +1529,8 @@ export async function deleteUserAction(
 
   revalidatePath("/admin", "layout");
   revalidatePath("/admin");
+  // Is de organisatie mee verwijderd, dan bestaat deze pagina niet meer.
+  if (result.ok && ookOrganisaties.length > 0) redirect("/admin/organisaties?verwijderd=1");
   return result.ok
     ? { status: "ok", message: result.message }
     : { status: "error", message: result.message };
