@@ -623,7 +623,11 @@ export async function wijzigAanvraag(params: {
     },
   });
 
-  return { ok: true, message: oud.status === "confirmed" ? "Aangepast. Het tegoed is bijgewerkt." : "Aangepast." };
+  const bedragAnders = params.snapshot.amountCents !== oud.amount_cents;
+  return {
+    ok: true,
+    message: oud.status === "confirmed" && bedragAnders ? "Aangepast. Het tegoed is bijgewerkt." : "Aangepast.",
+  };
 }
 
 /**
