@@ -163,10 +163,13 @@ export async function bewaarContactgegevens(userId: string, waarden: Partial<Con
   if (leeg(huidig.last_name) && waarden.lastName) aanvulling.last_name = waarden.lastName;
   if (leeg(huidig.job_title) && waarden.jobTitle) aanvulling.job_title = waarden.jobTitle;
   if (leeg(huidig.phone) && waarden.phone) aanvulling.phone = waarden.phone;
-  if (leeg(huidig.full_name)) {
-    const voor = huidig.first_name?.trim() || aanvulling.first_name;
-    const achter = huidig.last_name?.trim() || aanvulling.last_name;
-    if (voor && achter) aanvulling.full_name = `${voor} ${achter}`;
+  // De volledige naam vullen we aan als hij leeg is, of als er alleen de
+  // voornaam in staat (zo maakt een account aan als alleen die bekend is).
+  const voor = huidig.first_name?.trim() || aanvulling.first_name;
+  const achter = huidig.last_name?.trim() || aanvulling.last_name;
+  const volledig = huidig.full_name?.trim() ?? "";
+  if (voor && achter && (!volledig || volledig.toLowerCase() === voor.toLowerCase())) {
+    aanvulling.full_name = `${voor} ${achter}`;
   }
   if (Object.keys(aanvulling).length === 0) return true;
 
