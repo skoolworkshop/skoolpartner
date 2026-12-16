@@ -1,14 +1,14 @@
 import { ChevronDown } from "lucide-react";
 
 import { ActionForm } from "@/components/admin/action-form";
-import { Field, Input } from "@/components/ui/form";
+import { Field, Input, Textarea } from "@/components/ui/form";
 import { verwijderCjpAanvraagAction, wijzigCjpAanvraagAction } from "@/app/admin/actions";
 import { amountFieldValue } from "@/lib/tegoed/regels";
 import type { CjpParkingRequestRow } from "@/lib/types/database";
 
 /**
  * Een CJP-aanvraag of bijschrijving aanpassen of verwijderen, voor als er
- * iets verkeerd is ingevuld. Bij een bijschrijving kan dat zolang er nog
+ * iets verkeerd is ingevuld, of om er later een interne notitie bij te zetten. Bij een bijschrijving kan dat zolang er nog
  * niets van is afgeboekt of gecorrigeerd; daarna gaat het met een correctie.
  */
 export function CjpAanvraagBeheren({ aanvraag }: { aanvraag: CjpParkingRequestRow }) {
@@ -50,6 +50,14 @@ export function CjpAanvraagBeheren({ aanvraag }: { aanvraag: CjpParkingRequestRo
             </Field>
             <Field label="Telefoon budgethouder" htmlFor={`wijzig-tel-${id}`}>
               <Input key={`t-${aanvraag.holder_phone ?? ""}`} id={`wijzig-tel-${id}`} name="holder_phone" defaultValue={aanvraag.holder_phone ?? ""} />
+            </Field>
+            <Field
+              label="Interne notitie"
+              htmlFor={`wijzig-notitie-${id}`}
+              hint="Alleen voor Skool Workshop, de school ziet dit niet."
+              className="sm:col-span-2"
+            >
+              <Textarea key={`n-${aanvraag.internal_note ?? ""}`} id={`wijzig-notitie-${id}`} name="internal_note" rows={2} maxLength={1000} defaultValue={aanvraag.internal_note ?? ""} />
             </Field>
           </div>
         </ActionForm>

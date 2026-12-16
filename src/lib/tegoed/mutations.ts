@@ -504,7 +504,7 @@ export async function refundCredit(params: {
  */
 export async function updateFinancieel(params: {
   requestId: string;
-  waarden: FinancieelWaarden;
+  waarden: Omit<FinancieelWaarden, "internal_note"> & { internal_note?: string | null };
   actorId: string;
   actorEmail: string;
 }): Promise<AdminResult> {
@@ -531,7 +531,7 @@ export async function updateFinancieel(params: {
     holder_approved_at: huidig.holder_approved_at ?? null,
     received_at: huidig.received_at ?? null,
     moneybird_invoice_number: huidig.moneybird_invoice_number ?? null,
-    internal_note: huidig.internal_note ?? null,
+    ...("internal_note" in params.waarden ? { internal_note: huidig.internal_note ?? null } : {}),
   };
   await recordAudit({
     actorId: params.actorId,
@@ -549,7 +549,7 @@ export async function updateFinancieel(params: {
 
 /**
  * Past een CJP-aanvraag of bijschrijving aan: school, CJP-schoolnummer,
- * budgethouder en bedrag. Is hij al bijgeschreven, dan verandert het bedrag
+ * budgethouder, bedrag en de interne notitie. Is hij al bijgeschreven, dan verandert het bedrag
  * in het grootboek mee, maar alleen zolang er nog niets van is afgeboekt of
  * gecorrigeerd. Dat bewaakt de databasefunctie wijzig_cjp_aanvraag. Wat er
  * stond, komt in het auditlog.
@@ -557,6 +557,8 @@ export async function updateFinancieel(params: {
 export async function wijzigAanvraag(params: {
   requestId: string;
   snapshot: ParkingSnapshot;
+  /** Interne notitie; undefined laat hem staan, null maakt hem leeg. */
+  internalNote?: string | null;
   actorId: string;
   actorEmail: string;
 }): Promise<AdminResult> {
@@ -576,6 +578,15 @@ export async function wijzigAanvraag(params: {
   });
   if (error) return { ok: false, message: vertaalFout(error.message) };
 
+  const notitieAnders = params.internalNote !== undefined && params.internalNote !== (oud.internal_note ?? null);
+  if (notitieAnders) {
+    const { error: notitieFout } = await supabase
+      .from("cjp_parking_requests")
+      .update({ internal_note: params.internalNote })
+      .eq("id", params.requestId);
+    if (notitieFout) return { ok: false, message: "De gegevens zijn aangepast, maar de notitie kon niet worden opgeslagen." };
+  }
+
   await recordAudit({
     actorId: params.actorId,
     actorEmail: params.actorEmail,
@@ -591,6 +602,7 @@ export async function wijzigAanvraag(params: {
       holder_email: oud.holder_email,
       holder_phone: oud.holder_phone,
       status: oud.status,
+      ...(notitieAnders ? { internal_note: oud.internal_note ?? null } : {}),
     },
     after: {
       amount_cents: params.snapshot.amountCents,
@@ -599,6 +611,7 @@ export async function wijzigAanvraag(params: {
       holder_name: params.snapshot.holderName,
       holder_email: params.snapshot.holderEmail,
       holder_phone: params.snapshot.holderPhone,
+      ...(notitieAnders ? { internal_note: params.internalNote } : {}),
     },
   });
 

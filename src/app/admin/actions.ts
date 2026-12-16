@@ -1824,9 +1824,12 @@ export async function saveCjpFinancieelAction(_prev: AdminState, formData: FormD
   });
   if (!controle.ok) return { status: "error", message: controle.message };
 
+  // De interne notitie staat sinds december 2026 bij Aanpassen; dit formulier
+  // laat hem met rust.
+  const { internal_note: _notitie, ...waarden } = controle.waarden;
   const result = await updateFinancieel({
     requestId,
-    waarden: controle.waarden,
+    waarden,
     actorId: session.userId,
     actorEmail: session.email,
   });
@@ -1835,7 +1838,7 @@ export async function saveCjpFinancieelAction(_prev: AdminState, formData: FormD
   return result.ok ? { status: "ok", message: result.message } : { status: "error", message: result.message };
 }
 
-/** Een CJP-aanvraag of bijschrijving aanpassen: gegevens en bedrag. */
+/** Een CJP-aanvraag of bijschrijving aanpassen: gegevens, bedrag en interne notitie. */
 export async function wijzigCjpAanvraagAction(_prev: AdminState, formData: FormData): Promise<AdminState> {
   const session = await requireAdmin();
   const requestId = String(formData.get("request_id") ?? "");
@@ -1853,9 +1856,13 @@ export async function wijzigCjpAanvraagAction(_prev: AdminState, formData: FormD
     return { status: "error", message: Object.values(controle.errors)[0] ?? "Kijk de velden na." };
   }
 
+  const notitie = String(formData.get("internal_note") ?? "").trim();
+  if (notitie.length > 1000) return { status: "error", message: "De notitie mag hooguit 1000 tekens zijn." };
+
   const result = await wijzigAanvraag({
     requestId,
     snapshot: controle.snapshot,
+    internalNote: formData.has("internal_note") ? notitie || null : undefined,
     actorId: session.userId,
     actorEmail: session.email,
   });

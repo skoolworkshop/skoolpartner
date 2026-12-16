@@ -1,7 +1,7 @@
 import { ChevronDown } from "lucide-react";
 
 import { ActionForm } from "@/components/admin/action-form";
-import { Field, Input, Textarea } from "@/components/ui/form";
+import { Field, Input } from "@/components/ui/form";
 import { saveCjpFinancieelAction } from "@/app/admin/actions";
 import { formatDate } from "@/lib/format";
 import type { CjpParkingRequestRow } from "@/lib/types/database";
@@ -48,7 +48,7 @@ export function CjpFinancieel({ aanvraag }: { aanvraag: CjpParkingRequestRow }) 
       <div className="pt-3">
         <p className="mb-3 text-sm text-muted">
           Alleen voor onze eigen administratie. De weborder regelt de school zelf bij CJP; hier gaat niets naar CJP of
-          Moneybird en het tegoed verandert niet.
+          Moneybird en het tegoed verandert niet. Een interne notitie zet je bij Aanpassen.
         </p>
         <ActionForm action={saveCjpFinancieelAction} submitLabel="Opslaan" variant="secondary">
           <input type="hidden" name="request_id" value={id} />
@@ -68,9 +68,6 @@ export function CjpFinancieel({ aanvraag }: { aanvraag: CjpParkingRequestRow }) 
             </Field>
             <Field label="Moneybird-factuurnummer" htmlFor={`fin-factuur-${id}`}>
               <Input key={`f-${aanvraag.moneybird_invoice_number ?? ""}`} id={`fin-factuur-${id}`} name="moneybird_invoice_number" maxLength={100} defaultValue={aanvraag.moneybird_invoice_number ?? ""} />
-            </Field>
-            <Field label="Interne notitie" htmlFor={`fin-notitie-${id}`} className="sm:col-span-2">
-              <Textarea key={`n-${aanvraag.internal_note ?? ""}`} id={`fin-notitie-${id}`} name="internal_note" rows={2} maxLength={1000} defaultValue={aanvraag.internal_note ?? ""} />
             </Field>
           </div>
         </ActionForm>
