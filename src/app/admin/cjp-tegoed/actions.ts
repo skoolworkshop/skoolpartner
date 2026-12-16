@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import { requireAdmin } from "@/lib/auth/session";
 import { confirmParkingRequest, createParkingRequest } from "@/lib/tegoed/mutations";
+import { bewaarWebordernummer, mailWeborderGoedkeuren } from "@/lib/tegoed/notify";
 import { validateParkingInput, type ParkingInput } from "@/lib/tegoed/regels";
 
 export interface NamensSchoolState {
@@ -86,5 +87,21 @@ export async function maakAanvraagNamensSchoolAction(
     };
   }
 
-  redirect(`/admin/cjp-tegoed?bijgeschreven=${resultaat.request.id}`);
+  await bewaarWebordernummer({
+    requestId: resultaat.request.id,
+    nummer: String(formData.get("weborder_number") ?? ""),
+    actorId: sessie.userId,
+    actorEmail: sessie.email,
+  });
+  let mail = "uit";
+  if (formData.get("mail_weborder") === "1") {
+    const verstuurd = await mailWeborderGoedkeuren({
+      requestId: resultaat.request.id,
+      actorId: sessie.userId,
+      actorEmail: sessie.email,
+    });
+    mail = verstuurd.sent ? "verstuurd" : "mislukt";
+  }
+
+  redirect(`/admin/cjp-tegoed?bijgeschreven=${resultaat.request.id}&mail=${mail}`);
 }

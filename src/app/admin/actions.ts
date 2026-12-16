@@ -37,6 +37,7 @@ import { getCreditBalanceForAdmin } from "@/lib/tegoed/queries";
 import { controleerBeheeractie } from "@/lib/admin/hoofdbeheer-server";
 import { normalizePhone } from "@/lib/phone";
 import { normalizePostalCode } from "@/lib/registration";
+import { bewaarWebordernummer, mailWeborderGoedkeuren } from "@/lib/tegoed/notify";
 import {
   checkCorrectie,
   checkSpend,
@@ -1769,6 +1770,13 @@ export async function confirmCjpParkingAction(
   const requestId = String(formData.get("request_id") ?? "");
   if (!requestId) return { status: "error", message: "Onbekende aanvraag." };
 
+  const { data: voor } = await createServiceSupabase()
+    .from("cjp_parking_requests")
+    .select("status")
+    .eq("id", requestId)
+    .maybeSingle();
+  const alBevestigd = voor?.status === "confirmed";
+
   const result = await confirmParkingRequest({
     requestId,
     actorId: session.userId,
@@ -1776,11 +1784,35 @@ export async function confirmCjpParkingAction(
     note: String(formData.get("note") ?? "").trim() || null,
   });
 
+  let message = result.message;
+  if (result.ok && !alBevestigd) {
+    await bewaarWebordernummer({
+      requestId,
+      nummer: String(formData.get("weborder_number") ?? ""),
+      actorId: session.userId,
+      actorEmail: session.email,
+    });
+    if (formData.get("mail_weborder") === "1") {
+      const mail = await mailWeborderGoedkeuren({ requestId, actorId: session.userId, actorEmail: session.email });
+      message = `${message} ${mail.message}`;
+    }
+  }
+
   revalidatePath("/admin/cjp-tegoed");
   revalidatePath("/admin");
   return result.ok
-    ? { status: "ok", message: result.message }
+    ? { status: "ok", message }
     : { status: "error", message: result.message };
+}
+
+/** Mailt de budgethouder (opnieuw) dat de CJP-weborder klaarstaat om goed te keuren. */
+export async function stuurWeborderMailAction(_prev: AdminState, formData: FormData): Promise<AdminState> {
+  const session = await requireAdmin();
+  const requestId = String(formData.get("request_id") ?? "");
+  if (!requestId) return { status: "error", message: "Onbekende aanvraag." };
+  const mail = await mailWeborderGoedkeuren({ requestId, actorId: session.userId, actorEmail: session.email });
+  revalidatePath("/admin/cjp-tegoed");
+  return mail.sent ? { status: "ok", message: mail.message } : { status: "error", message: mail.message };
 }
 
 /** Zet een aanvraag op In behandeling of Afgewezen. Raakt geen geld en geen punten. */

@@ -55,7 +55,11 @@ vi.mock("next/navigation", () => ({
     throw Object.assign(new Error("NEXT_REDIRECT"), { url });
   },
 }));
-vi.mock("@/lib/tegoed/notify", () => ({ notifyNewParkingRequest: vi.fn(async () => ({ sent: true })) }));
+vi.mock("@/lib/tegoed/notify", () => ({
+  notifyNewParkingRequest: vi.fn(async () => ({ sent: true })),
+  bewaarWebordernummer: vi.fn(async () => undefined),
+  mailWeborderGoedkeuren: vi.fn(async () => ({ sent: true, message: "" })),
+}));
 vi.mock("@/lib/supabase/server", async () => {
   const { pgliteSupabase } = await import("./helpers/pglite-supabase");
   return {

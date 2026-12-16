@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ActionForm } from "@/components/admin/action-form";
 import { CjpAanvraagBeheren } from "@/components/admin/cjp-aanvraag-beheren";
 import { CjpFinancieel } from "@/components/admin/cjp-financieel";
+import { WeborderMailVinkje } from "@/components/admin/weborder-mail-vinkje";
 import { CjpParkingStatusBadge } from "@/components/portal/status-badges";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -31,10 +32,10 @@ function Regel({ label, children }: { label: string; children: React.ReactNode }
 export default async function AdminCjpPage({
   searchParams,
 }: {
-  searchParams: Promise<{ bijgeschreven?: string }>;
+  searchParams: Promise<{ bijgeschreven?: string; mail?: string }>;
 }) {
   await requireAdmin();
-  const { bijgeschreven } = await searchParams;
+  const { bijgeschreven, mail } = await searchParams;
 
   const [aanvragen, saldi] = await Promise.all([listParkingRequests(), listOrganizationsWithCredit()]);
 
@@ -73,6 +74,11 @@ export default async function AdminCjpPage({
             {nieuw.organizations?.name ?? nieuw.school_name}
           </Link>
           . Daar zie je de gegevens en boek je af.
+          {mail === "verstuurd"
+            ? " De budgethouder is gemaild om de CJP-weborder goed te keuren."
+            : mail === "mislukt"
+              ? " Let op: de mail aan de budgethouder kon niet worden verstuurd. Stuur hem opnieuw via Interne administratie bij de school."
+              : ""}
         </Alert>
       ) : null}
 
@@ -213,6 +219,21 @@ export default async function AdminCjpPage({
                                 placeholder="Bijvoorbeeld: bedrag ontvangen van CJP"
                               />
                             </Field>
+                            <Field
+                              label="CJP-webordernummer"
+                              htmlFor={`weborder-${aanvraag.id}`}
+                              hint="Staat in de mail aan de budgethouder, zodat die de juiste weborder herkent."
+                              className="max-w-xl"
+                            >
+                              <Input
+                                id={`weborder-${aanvraag.id}`}
+                                name="weborder_number"
+                                maxLength={100}
+                                autoComplete="off"
+                                defaultValue={aanvraag.weborder_number ?? ""}
+                              />
+                            </Field>
+                            <WeborderMailVinkje id={`mail-${aanvraag.id}`} />
                           </ActionForm>
 
                           <div className="border-t border-line-soft pt-5">

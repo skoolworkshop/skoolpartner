@@ -8,6 +8,7 @@ import { Alert } from "@/components/ui/feedback";
 import { Field, Input, Textarea } from "@/components/ui/form";
 import type { NamensSchoolState } from "@/app/admin/cjp-tegoed/actions";
 import type { AanvraagVoorstel } from "@/lib/tegoed/voorstel";
+import { WeborderMailVinkje } from "@/components/admin/weborder-mail-vinkje";
 
 const begin: NamensSchoolState = { status: "idle" };
 
@@ -94,6 +95,16 @@ export function CjpNamensSchoolForm({
       >
         <Textarea id="internal_note" name="internal_note" rows={3} maxLength={1000} />
       </Field>
+
+      <Field
+        label="CJP-webordernummer"
+        htmlFor="weborder_number"
+        hint="Staat in de mail aan de budgethouder, zodat die de juiste weborder herkent."
+      >
+        <Input id="weborder_number" name="weborder_number" maxLength={100} autoComplete="off" />
+      </Field>
+
+      <WeborderMailVinkje id="mail_weborder" />
 
       <p className="text-sm text-muted">
         Het tegoed wordt meteen bijgeschreven bij deze school. Er hoeft niets meer bevestigd te worden.

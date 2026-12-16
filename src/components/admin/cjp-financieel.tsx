@@ -2,7 +2,7 @@ import { ChevronDown } from "lucide-react";
 
 import { ActionForm } from "@/components/admin/action-form";
 import { Field, Input } from "@/components/ui/form";
-import { saveCjpFinancieelAction } from "@/app/admin/actions";
+import { saveCjpFinancieelAction, stuurWeborderMailAction } from "@/app/admin/actions";
 import { formatDate } from "@/lib/format";
 import type { CjpParkingRequestRow } from "@/lib/types/database";
 
@@ -71,6 +71,23 @@ export function CjpFinancieel({ aanvraag }: { aanvraag: CjpParkingRequestRow }) 
             </Field>
           </div>
         </ActionForm>
+
+        {aanvraag.status === "confirmed" ? (
+          <div className="mt-4 border-t border-line-soft pt-4">
+            <ActionForm
+              action={stuurWeborderMailAction}
+              submitLabel="Budgethouder mailen: weborder goedkeuren"
+              variant="secondary"
+            >
+              <input type="hidden" name="request_id" value={id} />
+              <p className="text-sm text-muted">
+                Stuurt de budgethouder ({aanvraag.holder_email}) een mail dat de CJP-weborder klaarstaat om goed te
+                keuren, met de contactpersonen van de school in kopie. Vul eerst hierboven het webordernummer in als
+                je dat hebt.
+              </p>
+            </ActionForm>
+          </div>
+        ) : null}
       </div>
     </details>
   );
