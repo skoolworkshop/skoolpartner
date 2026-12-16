@@ -700,20 +700,20 @@ export default async function OrganizationDetailPage({
                     Dit vullen wij zelf in. Een klant hoeft het adres bij het activeren van zijn account niet op te
                     geven.
                   </p>
-                  <div className="grid gap-3 sm:grid-cols-6">
-                    <Field label="Straat" htmlFor="org-straat" className="sm:col-span-4">
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="Straat" htmlFor="org-straat" className="col-span-2">
                       <Input key={`s-${detail.organization.street ?? ""}`} id="org-straat" name="street" autoComplete="off" defaultValue={detail.organization.street ?? ""} />
                     </Field>
-                    <Field label="Huisnummer" htmlFor="org-huisnummer" className="sm:col-span-1">
+                    <Field label="Huisnummer" htmlFor="org-huisnummer">
                       <Input key={`h-${detail.organization.house_number ?? ""}`} id="org-huisnummer" name="house_number" inputMode="numeric" autoComplete="off" defaultValue={detail.organization.house_number ?? ""} />
                     </Field>
-                    <Field label="Toevoeging" htmlFor="org-toevoeging" className="sm:col-span-1">
+                    <Field label="Toevoeging" htmlFor="org-toevoeging">
                       <Input key={`t-${detail.organization.house_number_addition ?? ""}`} id="org-toevoeging" name="house_number_addition" autoComplete="off" defaultValue={detail.organization.house_number_addition ?? ""} />
                     </Field>
-                    <Field label="Postcode" htmlFor="org-postcode" className="sm:col-span-2">
+                    <Field label="Postcode" htmlFor="org-postcode">
                       <Input key={`p-${detail.organization.postal_code ?? ""}`} id="org-postcode" name="postal_code" autoComplete="off" defaultValue={detail.organization.postal_code ?? ""} />
                     </Field>
-                    <Field label="Plaats" htmlFor="org-plaats" className="sm:col-span-4">
+                    <Field label="Plaats" htmlFor="org-plaats">
                       <Input key={`c-${detail.organization.city ?? ""}`} id="org-plaats" name="city" autoComplete="off" defaultValue={detail.organization.city ?? ""} />
                     </Field>
                   </div>
