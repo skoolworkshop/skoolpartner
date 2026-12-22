@@ -272,6 +272,14 @@ export async function setOrganizationLogo(params: {
 }
 
 /** Terug naar het standaardicoon. */
+/** Haalt alle logobestanden van een organisatie uit de opslag. */
+export async function verwijderLogoBestanden(organizationId: string): Promise<void> {
+  const supabase = createServiceSupabase();
+  const { data: bestanden } = await supabase.storage.from(LOGO_BUCKET).list(organizationId, { limit: 100 });
+  const paden = (bestanden ?? []).map((b) => `${organizationId}/${b.name}`);
+  if (paden.length > 0) await supabase.storage.from(LOGO_BUCKET).remove(paden);
+}
+
 export async function clearOrganizationLogo(params: {
   organizationId: string;
   actorId: string;
@@ -288,6 +296,7 @@ export async function clearOrganizationLogo(params: {
     .from("organizations")
     .update({ logo_url: null, logo_source: null })
     .eq("id", params.organizationId);
+  await verwijderLogoBestanden(params.organizationId);
 
   await recordAudit({
     actorId: params.actorId,

@@ -2,6 +2,7 @@ import "server-only";
 
 import { controleerBeheeractie } from "@/lib/admin/hoofdbeheer-server";
 import { recordAudit } from "@/lib/audit";
+import { verwijderLogoBestanden } from "@/lib/organizations/logo";
 import { RESULTS_BUCKET } from "@/lib/results/constants";
 import { exactEmailPatroon } from "@/lib/organizations/uitnodiging-gegevens";
 import { createServiceSupabase } from "@/lib/supabase/server";
@@ -250,6 +251,9 @@ export async function deleteOrganizationPermanently(params: {
     await supabase.from("workshop_result_files").delete().in("result_id", resultIds);
     await supabase.from("workshop_results").delete().eq("organization_id", orgId);
   }
+
+  /* --- Logo ---------------------------------------------------------------- */
+  await verwijderLogoBestanden(orgId);
 
   /* --- Berichten ---------------------------------------------------------- */
   const { data: threads } = await supabase
