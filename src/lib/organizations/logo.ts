@@ -44,7 +44,7 @@ export interface LogoResult {
   message?: string;
 }
 
-async function haalOp(url: string, accept: string): Promise<Response | null> {
+export async function haalOp(url: string, accept: string): Promise<Response | null> {
   if (!isVeiligeUrl(url)) return null;
 
   const controller = new AbortController();

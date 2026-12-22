@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { CUSTOMER_PREVIEW_COOKIE, requireAdmin } from "@/lib/auth/session";
 import { isValidEmail } from "@/lib/account";
 import { domeinNaarUrl } from "@/lib/organizations/logo-parse";
+import { haalGegevensVanWebsite } from "@/lib/organizations/website-gegevens-server";
 import { slugify } from "@/lib/utils";
 import { recordAudit } from "@/lib/audit";
 import { createServiceSupabase } from "@/lib/supabase/server";
@@ -857,10 +858,27 @@ export async function setOrganizationDetailsAction(
   const supabase = createServiceSupabase();
   const { data: vorige } = await supabase
     .from("organizations")
-    .select("name, slug, kind, street, house_number, house_number_addition, postal_code, city, phone, contact_email, website")
+    .select("name, slug, kind, street, house_number, house_number_addition, postal_code, city, phone, contact_email, website, logo_url")
     .eq("id", organizationId)
     .maybeSingle();
   if (!vorige) return { status: "error", message: "Onbekende organisatie." };
+
+  // Een nieuwe website, of nog geen adres? Dan halen we adres, telefoon en
+  // e-mail van de site zelf. Alleen lege velden worden gevuld: wat hier is
+  // ingetypt, gaat altijd voor.
+  const adresLeeg = !straat && !huisnummer && !postcode;
+  const gevonden =
+    website && (website !== vorige.website || adresLeeg) ? await haalGegevensVanWebsite(website) : {};
+  const overgenomen: string[] = [];
+  const adresVanSite = adresLeeg && gevonden.postalCode && gevonden.street && gevonden.houseNumber;
+  if (adresVanSite) overgenomen.push("adres");
+  const plaatsVanSite =
+    !plaats && gevonden.city && (adresVanSite || (postcode && postcode === gevonden.postalCode));
+  if (plaatsVanSite && !adresVanSite) overgenomen.push("plaats");
+  const telefoonVanSite = !telefoon.value && gevonden.phone ? gevonden.phone : null;
+  if (telefoonVanSite) overgenomen.push("telefoonnummer");
+  const emailVanSite = !emailRuw && gevonden.email ? gevonden.email : null;
+  if (emailVanSite) overgenomen.push("e-mailadres");
 
   // De naam bepaalt ook de korte naam (slug), waarmee we dubbele
   // organisaties herkennen. Twee organisaties met dezelfde naam kan niet.
@@ -884,13 +902,13 @@ export async function setOrganizationDetailsAction(
     name: naam,
     slug,
     kind: soort as (typeof SOORTEN)[number],
-    street: straat || null,
-    house_number: huisnummer ? String(Number(huisnummer)) : null,
-    house_number_addition: toevoeging || null,
-    postal_code: postcode,
-    city: plaats || null,
-    phone: telefoon.value ?? null,
-    contact_email: emailRuw || null,
+    street: adresVanSite ? gevonden.street! : straat || null,
+    house_number: adresVanSite ? gevonden.houseNumber! : huisnummer ? String(Number(huisnummer)) : null,
+    house_number_addition: adresVanSite ? gevonden.houseNumberAddition || null : toevoeging || null,
+    postal_code: adresVanSite ? gevonden.postalCode! : postcode,
+    city: plaats || (plaatsVanSite ? gevonden.city! : null),
+    phone: telefoon.value ?? telefoonVanSite,
+    contact_email: emailRuw || emailVanSite,
     website,
   };
 
@@ -906,12 +924,29 @@ export async function setOrganizationDetailsAction(
     organizationId,
     before: vorige,
     after: nieuw,
+    reason: overgenomen.length > 0 ? `Van de website overgenomen: ${overgenomen.join(", ")}` : null,
   });
+
+  // Nog geen logo en wel een website: dat zoeken we er meteen bij.
+  if (website && !vorige.logo_url) {
+    await fetchOrganizationLogo({ organizationId, actorId: session.userId, actorEmail: session.email });
+  }
 
   revalidatePath("/admin", "layout");
   revalidatePath(`/admin/organisaties/${organizationId}`);
   revalidatePath("/admin/organisaties");
-  return { status: "ok", message: "Gegevens opgeslagen." };
+  const lijst =
+    overgenomen.length > 1
+      ? `${overgenomen.slice(0, -1).join(", ")} en ${overgenomen[overgenomen.length - 1]}`
+      : overgenomen[0];
+  return {
+    status: "ok",
+    message: lijst
+      ? `Gegevens opgeslagen. Van de website overgenomen: ${lijst}. Kijk ze even na.`
+      : website && adresLeeg
+        ? "Gegevens opgeslagen. Op de website vonden we geen adres; vul het zelf in."
+        : "Gegevens opgeslagen.",
+  };
 }
 
 /* -------------------------------------------------------------------------- */

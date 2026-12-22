@@ -773,7 +773,7 @@ export default async function OrganizationDetailPage({
                     <Field label="E-mailadres" htmlFor="org-email">
                       <Input key={`e-${detail.organization.contact_email ?? ""}`} id="org-email" name="contact_email" type="email" autoComplete="off" defaultValue={detail.organization.contact_email ?? ""} />
                     </Field>
-                    <Field label="Website" htmlFor="org-website" className="col-span-2" hint="Hier zoeken we het logo.">
+                    <Field label="Website" htmlFor="org-website" className="col-span-2" hint="Vul je de website in, dan halen we bij opslaan het logo en, waar het nog leeg is, adres, telefoon en e-mail van de site.">
                       <Input key={`w-${detail.organization.website ?? ""}`} id="org-website" name="website" autoComplete="off" placeholder="school.nl" defaultValue={detail.organization.website ?? ""} />
                     </Field>
                   </div>
