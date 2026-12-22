@@ -196,6 +196,17 @@ export async function getOrganizationDetail(id: string) {
 
   if (!organization.data) return null;
 
+  // Uitnodigingen die nog niet zijn gebruikt of ingetrokken: wie moet nog
+  // activeren, en bij wie is de link verlopen.
+  const { data: openUitnodigingen } = await supabase
+    .from("organization_invites")
+    .select("id, email, created_at, expires_at, details")
+    .eq("organization_id", id)
+    .is("accepted_at", null)
+    .is("revoked_at", null)
+    .order("created_at", { ascending: false })
+    .limit(50);
+
   // Namen bij de persoonlijke saldi, ook van wie er niet meer werkt.
   const eigenaarIds = (ownerBalances.data ?? [])
     .map((rij) => rij.user_id)
@@ -208,6 +219,13 @@ export async function getOrganizationDetail(id: string) {
   return {
     organization: organization.data,
     members: members.data ?? [],
+    openUitnodigingen: (openUitnodigingen ?? []) as {
+      id: string;
+      email: string;
+      created_at: string;
+      expires_at: string;
+      details: unknown;
+    }[],
     domains: domains.data ?? [],
     contacts: contacts.data ?? [],
     balances: balances.data ?? [],

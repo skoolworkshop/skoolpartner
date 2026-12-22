@@ -3,8 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect, RedirectType } from "next/navigation";
+import { after } from "next/server";
 
 import { ACTIVE_ORGANIZATION_COOKIE, getSessionContext } from "@/lib/auth/session";
+import { meldActivatieIntern } from "@/lib/organizations/activatie-melding";
 import {
   bewaarContactgegevens,
   gegevensVoorUitnodiging,
@@ -32,6 +34,26 @@ const BERICHT: Record<string, string> = {
   gebruikt: "Deze uitnodiging is al gebruikt. Je account is actief: log in met je e-mailadres.",
   verlopen: "Deze uitnodiging is verlopen. Vraag Skool Workshop om een nieuwe.",
 };
+
+/**
+ * Interne mail aan Skool Workshop dat het account is geactiveerd. Na het
+ * antwoord, zodat de klant er nooit op wacht.
+ */
+function meldNaAntwoord(
+  email: string,
+  contact: { firstName: string; lastName: string },
+  organizationId: string,
+  organizationName: string,
+): void {
+  after(() =>
+    meldActivatieIntern({
+      organizationId,
+      organizationName,
+      email,
+      naam: [contact.firstName, contact.lastName].filter(Boolean).join(" "),
+    }),
+  );
+}
 
 /** Laatste stap, gelijk voor beide routes: school actief zetten en naar het dashboard. */
 async function naarDashboard(organizationId: string): Promise<never> {
@@ -90,6 +112,7 @@ export async function activeerUitnodigingAction(
 
   const klaar = await voltooiUitnodiging({ token, invite, userId, contact: bekend });
   if (!klaar.ok) return { status: "error", message: klaar.message };
+  meldNaAntwoord(invite.email, bekend, klaar.organizationId, gevonden.organisatie.name);
   return naarDashboard(klaar.organizationId);
 }
 
@@ -141,5 +164,6 @@ export async function rondUitnodigingAfAction(
 
   const klaar = await voltooiUitnodiging({ token, invite, userId: sessie.userId, contact: samen });
   if (!klaar.ok) return { status: "error", message: klaar.message, input: ingevuld };
+  meldNaAntwoord(invite.email, samen, klaar.organizationId, gevonden.organisatie.name);
   return naarDashboard(klaar.organizationId);
 }

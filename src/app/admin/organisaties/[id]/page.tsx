@@ -24,6 +24,7 @@ import { getSettings } from "@/lib/settings";
 import { OrgLogo } from "@/components/portal/org-logo";
 import { AanvraagGoedkeuren } from "@/components/admin/aanvraag-goedkeuren";
 import { CjpAanvraagBeheren } from "@/components/admin/cjp-aanvraag-beheren";
+import { leesDetails } from "@/lib/organizations/uitnodiging-gegevens";
 import { CjpFinancieel } from "@/components/admin/cjp-financieel";
 import { GebruikerBeheer, type BeheerProfiel } from "@/components/admin/gebruiker-beheer";
 import type { RegistrationDetails } from "@/lib/types/database";
@@ -616,7 +617,31 @@ export default async function OrganizationDetailPage({
                   </li>
                 )
               )}
-              {members.length === 0 ? (
+              {detail.openUitnodigingen.map((uitnodiging) => {
+                const verlopen = new Date(uitnodiging.expires_at) < new Date();
+                const gegevens = leesDetails(uitnodiging.details);
+                const naam = [gegevens.firstName, gegevens.lastName].filter(Boolean).join(" ");
+                return (
+                  <li key={uitnodiging.id} className="px-5 py-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium">{naam || uitnodiging.email}</span>
+                        <span className="block break-all text-sm text-muted">{uitnodiging.email}</span>
+                        <span className="block text-sm text-muted">
+                          Uitgenodigd op {formatShortDate(uitnodiging.created_at)}
+                          {verlopen
+                            ? ` · link verlopen op ${formatShortDate(uitnodiging.expires_at)}. Nodig opnieuw uit.`
+                            : ` · link geldig tot ${formatShortDate(uitnodiging.expires_at)}`}
+                        </span>
+                      </span>
+                      <Badge tone={verlopen ? "neutral" : "warning"}>
+                        {verlopen ? "Uitnodiging verlopen" : "Nog niet geactiveerd"}
+                      </Badge>
+                    </div>
+                  </li>
+                );
+              })}
+              {members.length === 0 && detail.openUitnodigingen.length === 0 ? (
                 <li className="px-5 py-4 text-sm text-muted">Nog geen gebruikers gekoppeld.</li>
               ) : null}
             </ul>
