@@ -39,7 +39,7 @@ import {
   addOrganizationDomainAction,
   deleteOrganizationAction,
   inviteMemberAction,
-  setOrganizationAddressAction,
+  setOrganizationDetailsAction,
   manualAdjustmentAction,
   spendCjpCreditAction,
   correctCjpCreditAction,
@@ -730,16 +730,28 @@ export default async function OrganizationDetailPage({
             <Card>
               <CardHeader
                 title="Organisatiegegevens"
-                description="Adres, logo en CJP-schoolnummer horen bij de organisatie. Alle medewerkers zien hetzelfde."
+                description="Naam, adres, logo en CJP-schoolnummer horen bij de organisatie. Alle medewerkers zien hetzelfde."
               />
               <CardBody className="space-y-5">
-                <ActionForm action={setOrganizationAddressAction} submitLabel="Adres opslaan" variant="secondary">
+                <ActionForm action={setOrganizationDetailsAction} submitLabel="Gegevens opslaan" variant="secondary">
                   <input type="hidden" name="organization_id" value={detail.organization.id} />
                   <p className="text-sm text-muted">
-                    Dit vullen wij zelf in. Een klant hoeft het adres bij het activeren van zijn account niet op te
-                    geven.
+                    Dit vullen wij zelf in, en hier herstel je ook een typfout in de naam. Een klant hoeft het adres
+                    bij het activeren van zijn account niet op te geven.
                   </p>
                   <div className="grid grid-cols-2 gap-3">
+                    <Field label="Naam" htmlFor="org-naam" className="col-span-2" required>
+                      <Input key={`n-${detail.organization.name}`} id="org-naam" name="name" autoComplete="off" defaultValue={detail.organization.name} required />
+                    </Field>
+                    <Field label="Soort" htmlFor="org-soort" className="col-span-2">
+                      <Select key={`k-${detail.organization.kind}`} id="org-soort" name="kind" defaultValue={detail.organization.kind}>
+                        <option value="school">School</option>
+                        <option value="bedrijf">Bedrijf</option>
+                        <option value="vereniging">Vereniging</option>
+                        <option value="gemeente">Gemeente</option>
+                        <option value="overig">Overig</option>
+                      </Select>
+                    </Field>
                     <Field label="Straat" htmlFor="org-straat" className="col-span-2">
                       <Input key={`s-${detail.organization.street ?? ""}`} id="org-straat" name="street" autoComplete="off" defaultValue={detail.organization.street ?? ""} />
                     </Field>
@@ -754,6 +766,15 @@ export default async function OrganizationDetailPage({
                     </Field>
                     <Field label="Plaats" htmlFor="org-plaats">
                       <Input key={`c-${detail.organization.city ?? ""}`} id="org-plaats" name="city" autoComplete="off" defaultValue={detail.organization.city ?? ""} />
+                    </Field>
+                    <Field label="Telefoonnummer" htmlFor="org-telefoon">
+                      <Input key={`f-${detail.organization.phone ?? ""}`} id="org-telefoon" name="phone" type="tel" autoComplete="off" defaultValue={detail.organization.phone ?? ""} />
+                    </Field>
+                    <Field label="Algemeen e-mailadres" htmlFor="org-email">
+                      <Input key={`e-${detail.organization.contact_email ?? ""}`} id="org-email" name="contact_email" type="email" autoComplete="off" defaultValue={detail.organization.contact_email ?? ""} />
+                    </Field>
+                    <Field label="Website" htmlFor="org-website" className="col-span-2" hint="Hier zoeken we het logo.">
+                      <Input key={`w-${detail.organization.website ?? ""}`} id="org-website" name="website" autoComplete="off" placeholder="school.nl" defaultValue={detail.organization.website ?? ""} />
                     </Field>
                   </div>
                 </ActionForm>

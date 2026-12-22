@@ -6,6 +6,8 @@ import { redirect } from "next/navigation";
 
 import { CUSTOMER_PREVIEW_COOKIE, requireAdmin } from "@/lib/auth/session";
 import { isValidEmail } from "@/lib/account";
+import { domeinNaarUrl } from "@/lib/organizations/logo-parse";
+import { slugify } from "@/lib/utils";
 import { recordAudit } from "@/lib/audit";
 import { createServiceSupabase } from "@/lib/supabase/server";
 import { createBookingFromSource } from "@/lib/bookings/ingest";
@@ -803,12 +805,16 @@ export async function setCjpNumberAction(
   return { status: "ok", message: "CJP-gegevens opgeslagen." };
 }
 
+const SOORTEN = ["school", "bedrijf", "vereniging", "gemeente", "overig"] as const;
+
 /**
- * Het adres van een school of organisatie, ingevuld door Skool Workshop. Een
- * klant hoeft het bij het activeren niet zelf op te geven. Alle velden zijn
- * los op te slaan; wat is ingevuld, moet kloppen.
+ * De gegevens van een school of organisatie, ingevuld door Skool Workshop:
+ * naam, soort, adres, telefoon, e-mail en website. Om een typfout te
+ * herstellen of iets aan te vullen. Een klant hoeft het adres bij het
+ * activeren niet zelf op te geven. Alleen de naam is verplicht; wat verder
+ * is ingevuld, moet kloppen.
  */
-export async function setOrganizationAddressAction(
+export async function setOrganizationDetailsAction(
   _prev: AdminState,
   formData: FormData
 ): Promise<AdminState> {
@@ -816,13 +822,21 @@ export async function setOrganizationAddressAction(
   const organizationId = String(formData.get("organization_id") ?? "");
   if (!organizationId) return { status: "error", message: "Onbekende organisatie." };
 
-  const veld = (naam: string) => String(formData.get(naam) ?? "").trim();
+  const veld = (naam: string) => String(formData.get(naam) ?? "").trim().replace(/\s+/g, " ");
+  const naam = veld("name");
+  const soort = veld("kind");
   const straat = veld("street");
   const huisnummer = veld("house_number");
   const toevoeging = veld("house_number_addition");
   const postcodeRuw = veld("postal_code");
   const plaats = veld("city");
+  const telefoonRuw = veld("phone");
+  const emailRuw = veld("contact_email").toLowerCase();
+  const websiteRuw = veld("website");
 
+  if (naam.length < 2) return { status: "error", message: "Vul de naam van de organisatie in." };
+  if (naam.length > 200) return { status: "error", message: "Deze naam is te lang." };
+  if (!SOORTEN.includes(soort as (typeof SOORTEN)[number])) return { status: "error", message: "Kies de soort organisatie." };
   if (straat && straat.length < 2) return { status: "error", message: "Vul een volledige straatnaam in." };
   if (straat.length > 120 || plaats.length > 120) return { status: "error", message: "Straat of plaats is te lang." };
   if (huisnummer && !/^[0-9]{1,5}$/.test(huisnummer)) {
@@ -832,22 +846,53 @@ export async function setOrganizationAddressAction(
   const postcode = postcodeRuw ? normalizePostalCode(postcodeRuw) : null;
   if (postcodeRuw && !postcode) return { status: "error", message: "Vul een Nederlandse postcode in, bijvoorbeeld 6584 AA." };
   if (plaats && plaats.length < 2) return { status: "error", message: "Vul een volledige plaatsnaam in." };
+  const telefoon = telefoonRuw ? normalizePhone(telefoonRuw) : { ok: true as const, value: undefined };
+  if (!telefoon.ok) return { status: "error", message: telefoon.message ?? "Controleer het telefoonnummer." };
+  if (emailRuw && !isValidEmail(emailRuw)) return { status: "error", message: "Vul een geldig e-mailadres in." };
+  const website = websiteRuw ? domeinNaarUrl(websiteRuw) : null;
+  if (websiteRuw && !website) {
+    return { status: "error", message: "Vul een gewoon webadres in, bijvoorbeeld goudsewaarden.nl." };
+  }
+
+  const supabase = createServiceSupabase();
+  const { data: vorige } = await supabase
+    .from("organizations")
+    .select("name, slug, kind, street, house_number, house_number_addition, postal_code, city, phone, contact_email, website")
+    .eq("id", organizationId)
+    .maybeSingle();
+  if (!vorige) return { status: "error", message: "Onbekende organisatie." };
+
+  // De naam bepaalt ook de korte naam (slug), waarmee we dubbele
+  // organisaties herkennen. Twee organisaties met dezelfde naam kan niet.
+  const slug = slugify(naam);
+  if (slug !== vorige.slug) {
+    const { data: zelfde } = await supabase
+      .from("organizations")
+      .select("id")
+      .ilike("slug", slug)
+      .neq("id", organizationId)
+      .maybeSingle();
+    if (zelfde) {
+      return {
+        status: "error",
+        message: `Er bestaat al een organisatie met de naam "${naam}". Geef deze locatie een eigen naam, bijvoorbeeld met de plaats erachter.`,
+      };
+    }
+  }
 
   const nieuw = {
+    name: naam,
+    slug,
+    kind: soort as (typeof SOORTEN)[number],
     street: straat || null,
     house_number: huisnummer ? String(Number(huisnummer)) : null,
     house_number_addition: toevoeging || null,
     postal_code: postcode,
     city: plaats || null,
+    phone: telefoon.value ?? null,
+    contact_email: emailRuw || null,
+    website,
   };
-
-  const supabase = createServiceSupabase();
-  const { data: vorige } = await supabase
-    .from("organizations")
-    .select("street, house_number, house_number_addition, postal_code, city")
-    .eq("id", organizationId)
-    .maybeSingle();
-  if (!vorige) return { status: "error", message: "Onbekende organisatie." };
 
   const { error } = await supabase.from("organizations").update(nieuw).eq("id", organizationId);
   if (error) return { status: "error", message: "Opslaan is niet gelukt." };
@@ -855,7 +900,7 @@ export async function setOrganizationAddressAction(
   await recordAudit({
     actorId: session.userId,
     actorEmail: session.email,
-    action: "organization.address_updated",
+    action: "organization.details_updated",
     entityType: "organization",
     entityId: organizationId,
     organizationId,
@@ -863,9 +908,10 @@ export async function setOrganizationAddressAction(
     after: nieuw,
   });
 
+  revalidatePath("/admin", "layout");
   revalidatePath(`/admin/organisaties/${organizationId}`);
   revalidatePath("/admin/organisaties");
-  return { status: "ok", message: "Adres opgeslagen." };
+  return { status: "ok", message: "Gegevens opgeslagen." };
 }
 
 /* -------------------------------------------------------------------------- */
