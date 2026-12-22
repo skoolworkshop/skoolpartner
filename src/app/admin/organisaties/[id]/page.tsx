@@ -743,7 +743,7 @@ export default async function OrganizationDetailPage({
                     <Field label="Naam" htmlFor="org-naam" className="col-span-2" required>
                       <Input key={`n-${detail.organization.name}`} id="org-naam" name="name" autoComplete="off" defaultValue={detail.organization.name} required />
                     </Field>
-                    <Field label="Soort" htmlFor="org-soort" className="col-span-2">
+                    <Field label="Soort" htmlFor="org-soort" className="col-span-2" showOptional={false}>
                       <Select key={`k-${detail.organization.kind}`} id="org-soort" name="kind" defaultValue={detail.organization.kind}>
                         <option value="school">School</option>
                         <option value="bedrijf">Bedrijf</option>
@@ -770,7 +770,7 @@ export default async function OrganizationDetailPage({
                     <Field label="Telefoonnummer" htmlFor="org-telefoon">
                       <Input key={`f-${detail.organization.phone ?? ""}`} id="org-telefoon" name="phone" type="tel" autoComplete="off" defaultValue={detail.organization.phone ?? ""} />
                     </Field>
-                    <Field label="Algemeen e-mailadres" htmlFor="org-email">
+                    <Field label="E-mailadres" htmlFor="org-email">
                       <Input key={`e-${detail.organization.contact_email ?? ""}`} id="org-email" name="contact_email" type="email" autoComplete="off" defaultValue={detail.organization.contact_email ?? ""} />
                     </Field>
                     <Field label="Website" htmlFor="org-website" className="col-span-2" hint="Hier zoeken we het logo.">
