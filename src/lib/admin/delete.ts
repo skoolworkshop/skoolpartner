@@ -3,6 +3,7 @@ import "server-only";
 import { controleerBeheeractie } from "@/lib/admin/hoofdbeheer-server";
 import { recordAudit } from "@/lib/audit";
 import { RESULTS_BUCKET } from "@/lib/results/constants";
+import { exactEmailPatroon } from "@/lib/organizations/uitnodiging-gegevens";
 import { createServiceSupabase } from "@/lib/supabase/server";
 
 /**
@@ -23,6 +24,8 @@ import { createServiceSupabase } from "@/lib/supabase/server";
 export interface DeleteResult {
   ok: boolean;
   message: string;
+  /** Gebruikers die ook bij een andere school horen en hun account hielden. */
+  behouden?: number;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -91,13 +94,15 @@ export async function deleteUserPermanently(params: {
     organizationsToDelete.push(organizationId);
   }
 
+  // Alleen dát er iets is verwijderd, en door wie. Geen naam of e-mailadres:
+  // alles van deze persoon verdwijnt, ook uit het logboek.
   await recordAudit({
     actorId: params.actorId,
     actorEmail: params.actorEmail,
     action: "user.deleted_permanently",
     entityType: "profiles",
     entityId: profile.id,
-    before: { email: profile.email },
+    before: { organisaties_mee_verwijderd: organizationsToDelete.length },
     reason: "Definitief verwijderd door een beheerder",
   });
 
@@ -115,14 +120,17 @@ export async function deleteUserPermanently(params: {
     }
   }
 
+  // Met de organisatie kan het account al zijn meegegaan.
+  const { data: nogEr } = await supabase.from("profiles").select("id").eq("id", profile.id).maybeSingle();
+
   // Het profiel hangt met on delete cascade aan auth.users, en lidmaatschappen
   // hangen weer aan het profiel. Eén verwijdering ruimt dus de hele keten op.
-  // Boekingen, facturen en punten blijven staan: die horen bij de organisatie
-  // en niet bij deze persoon. De verwijzing naar de persoon wordt leeggemaakt.
-  const { error } = await supabase.auth.admin.deleteUser(profile.id);
-
-  if (error) {
-    return { ok: false, message: `Verwijderen is niet gelukt: ${error.message}` };
+  // Boekingen, facturen en punten van een organisatie die blijft, blijven
+  // staan: die horen bij de school. De verwijzing naar de persoon wordt
+  // leeggemaakt. Zijn geschiedenis in het logboek gaat wel weg.
+  if (nogEr) {
+    const fout = await verwijderAccount(profile.id, profile.email);
+    if (fout) return { ok: false, message: `Verwijderen is niet gelukt: ${fout}` };
   }
 
   return {
@@ -139,8 +147,9 @@ export async function deleteUserPermanently(params: {
 
 /**
  * Verwijdert een organisatie met alles wat eraan hangt: boekingen, facturen,
- * SkoolPoints, berichten, resultaten en inschrijfdagen. De accounts van de medewerkers blijven
- * bestaan; alleen hun lidmaatschap van deze organisatie verdwijnt.
+ * SkoolPoints, CJP-tegoed, berichten, resultaten, inschrijfdagen, haar
+ * gebruikers en haar geschiedenis in het logboek. Een gebruiker die ook bij
+ * een andere school hoort, houdt zijn account; beheerders blijven altijd.
  */
 export async function deleteOrganizationPermanently(params: {
   organizationId: string;
@@ -170,6 +179,37 @@ export async function deleteOrganizationPermanently(params: {
       .eq("organization_id", orgId),
   ]);
 
+  // De gebruikers van deze organisatie gaan mee. Behalve beheerders van
+  // Skool Workshop, en wie nog bij een andere organisatie hoort: die houdt
+  // zijn account voor die andere school.
+  const { data: ledenRijen } = await supabase
+    .from("organization_members")
+    .select("user_id, profiles!organization_members_user_id_fkey(id, email, is_admin)")
+    .eq("organization_id", orgId);
+  const teVerwijderen: { id: string; email: string }[] = [];
+  let behouden = 0;
+  for (const rij of (ledenRijen ?? []) as unknown as {
+    user_id: string;
+    profiles: { id: string; email: string; is_admin: boolean | null } | null;
+  }[]) {
+    if (!rij.profiles || rij.profiles.is_admin || rij.user_id === params.actorId) continue;
+    const { count: elders } = await supabase
+      .from("organization_members")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", rij.user_id)
+      .neq("organization_id", orgId)
+      .in("status", ["active", "pending"]);
+    if ((elders ?? 0) > 0) {
+      behouden += 1;
+      continue;
+    }
+    if (!teVerwijderen.some((p) => p.id === rij.profiles!.id)) {
+      teVerwijderen.push({ id: rij.profiles.id, email: rij.profiles.email });
+    }
+  }
+
+  // Alleen dát er iets is verwijderd, en door wie, met aantallen. Geen naam:
+  // alles van deze organisatie verdwijnt, ook uit het logboek.
   await recordAudit({
     actorId: params.actorId,
     actorEmail: params.actorEmail,
@@ -177,10 +217,10 @@ export async function deleteOrganizationPermanently(params: {
     entityType: "organizations",
     entityId: orgId,
     before: {
-      naam: organization.name,
       boekingen: bookings ?? 0,
       facturen: invoices ?? 0,
       leden: members ?? 0,
+      gebruikers_verwijderd: teVerwijderen.length,
     },
     reason: "Definitief verwijderd door een beheerder",
   });
@@ -288,6 +328,15 @@ export async function deleteOrganizationPermanently(params: {
     .eq("internal_table", "organizations")
     .eq("internal_id", orgId);
 
+  // De geschiedenis van deze organisatie in het logboek. De anonieme regel
+  // van zojuist heeft geen organization_id en blijft dus staan.
+  await supabase.from("audit_logs").delete().eq("organization_id", orgId);
+  await supabase
+    .from("audit_logs")
+    .delete()
+    .eq("entity_id", orgId)
+    .neq("action", "organization.deleted_permanently");
+
   const { error } = await supabase.from("organizations").delete().eq("id", orgId);
 
   if (error) {
@@ -297,8 +346,56 @@ export async function deleteOrganizationPermanently(params: {
     };
   }
 
+  // Nu de gebruikers, met hun eigen geschiedenis.
+  const mislukt: string[] = [];
+  for (const persoon of teVerwijderen) {
+    const fout = await verwijderAccount(persoon.id, persoon.email);
+    if (fout) mislukt.push(persoon.email);
+  }
+  if (mislukt.length > 0) {
+    return {
+      ok: false,
+      message: `De organisatie is verwijderd, maar deze accounts niet: ${mislukt.join(", ")}. Verwijder ze bij Organisaties onder Accounts zonder organisatie.`,
+    };
+  }
+
+  const gebruikers =
+    teVerwijderen.length === 1 ? "1 gebruiker" : `${teVerwijderen.length} gebruikers`;
   return {
     ok: true,
-    message: `${organization.name} is definitief verwijderd, inclusief ${bookings ?? 0} boekingen en ${invoices ?? 0} facturen.`,
+    behouden,
+    message: `${organization.name} is definitief verwijderd, met ${gebruikers}, ${bookings ?? 0} boekingen en ${invoices ?? 0} facturen.${
+      behouden > 0 ? ` ${behouden} gebruiker(s) hoorden ook bij een andere school en hebben hun account gehouden.` : ""
+    }`,
   };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Hulpjes: account en geschiedenis                                             */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Haalt de geschiedenis van een persoon uit het auditlogboek: wat hij zelf
+ * deed en wat er over hem is vastgelegd. Alleen de anonieme regel dat er
+ * iets is verwijderd, blijft staan.
+ */
+async function wisGeschiedenisVanPersoon(userId: string, email: string): Promise<void> {
+  const supabase = createServiceSupabase();
+  const adres = exactEmailPatroon(email.toLowerCase());
+  await supabase.from("audit_logs").delete().eq("actor_id", userId);
+  await supabase.from("audit_logs").delete().eq("entity_id", userId).neq("action", "user.deleted_permanently");
+  if (adres) {
+    await supabase.from("audit_logs").delete().ilike("actor_email", adres);
+    await supabase.from("audit_logs").delete().ilike("entity_id", adres);
+    await supabase.from("organization_contacts").delete().ilike("email", adres);
+    await supabase.from("organization_invites").delete().ilike("email", adres);
+  }
+}
+
+/** Verwijdert één account met zijn geschiedenis. Geeft een foutmelding terug als het niet lukt. */
+async function verwijderAccount(userId: string, email: string): Promise<string | null> {
+  const supabase = createServiceSupabase();
+  await wisGeschiedenisVanPersoon(userId, email);
+  const { error } = await supabase.auth.admin.deleteUser(userId);
+  return error ? error.message : null;
 }

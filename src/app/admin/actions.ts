@@ -1530,8 +1530,7 @@ export async function deleteUserAction(
 
   revalidatePath("/admin", "layout");
   revalidatePath("/admin");
-  // Is de organisatie mee verwijderd, dan bestaat deze pagina niet meer.
-  if (result.ok && ookOrganisaties.length > 0) redirect("/admin/organisaties?verwijderd=1");
+  if (result.ok) redirect(`/admin?verwijderd=${ookOrganisaties.length > 0 ? "beide" : "gebruiker"}`);
   return result.ok
     ? { status: "ok", message: result.message }
     : { status: "error", message: result.message };
@@ -1560,8 +1559,10 @@ export async function deleteOrganizationAction(
     actorEmail: session.email,
   });
 
+  revalidatePath("/admin", "layout");
   revalidatePath("/admin/organisaties");
   revalidatePath("/admin");
+  if (result.ok) redirect(`/admin?verwijderd=organisatie${result.behouden ? `&behouden=${result.behouden}` : ""}`);
   return result.ok
     ? { status: "ok", message: result.message }
     : { status: "error", message: result.message };

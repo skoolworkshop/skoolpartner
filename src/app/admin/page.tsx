@@ -107,8 +107,21 @@ function KoppelingRegel({ naam, staat }: { naam: string; staat: IntegrationSyncS
   );
 }
 
-export default async function AdminHome() {
+const VERWIJDERD: Record<string, string> = {
+  organisatie: "De organisatie is definitief verwijderd, met haar gebruikers en al haar gegevens.",
+  gebruiker: "De gebruiker is definitief verwijderd. De organisatie en haar gegevens zijn bewaard.",
+  beide: "De gebruiker en de organisatie zijn definitief verwijderd, met al hun gegevens.",
+};
+
+export default async function AdminHome({
+  searchParams,
+}: {
+  searchParams: Promise<{ verwijderd?: string; behouden?: string }>;
+}) {
   const sessie = await requireAdmin();
+  const { verwijderd, behouden } = await searchParams;
+  const verwijderMelding = verwijderd ? VERWIJDERD[verwijderd] : undefined;
+  const aantalBehouden = Number(behouden) || 0;
 
   if (!hasServiceRole()) {
     return (
@@ -168,6 +181,15 @@ export default async function AdminHome() {
             : `Er ${acties.length === 1 ? "staat 1 onderdeel" : `staan ${acties.length} onderdelen`} op je te wachten.`}
         </p>
       </header>
+
+      {verwijderMelding ? (
+        <Alert tone="success" className="mb-5">
+          {verwijderMelding}
+          {aantalBehouden > 0
+            ? ` ${aantalBehouden === 1 ? "1 gebruiker hoorde" : `${aantalBehouden} gebruikers hoorden`} ook bij een andere school en ${aantalBehouden === 1 ? "heeft zijn" : "hebben hun"} account gehouden.`
+            : ""}
+        </Alert>
+      ) : null}
 
       {!serverEnv.cronSecret ? (
         <Alert tone="danger" title="De automatische taken draaien niet" className="mb-5">

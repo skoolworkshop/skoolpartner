@@ -919,7 +919,7 @@ export default async function OrganizationDetailPage({
             <div className="border-t border-danger/20">
               <CardHeader
                 title="Organisatie definitief verwijderen"
-                description="Onomkeerbaar. Alles van deze organisatie verdwijnt uit de database: boekingen, facturen, factuurregels, SkoolPoints, inwisselverzoeken, reviews, berichten, resultaten en inschrijfdagen met hun leerlingen, inclusief de bestanden in de opslag. De accounts van de medewerkers blijven bestaan, alleen hun lidmaatschap verdwijnt."
+                description="Onomkeerbaar. Alles van deze organisatie verdwijnt uit de database: boekingen, facturen, factuurregels, SkoolPoints, inwisselverzoeken, reviews, berichten, resultaten en inschrijfdagen met hun leerlingen, inclusief de bestanden in de opslag. Ook de gebruikers van deze organisatie en de geschiedenis in het logboek worden verwijderd. Hoort een gebruiker ook bij een andere school, dan houdt hij zijn account."
               />
               <CardBody className="space-y-4">
                 <Alert tone="warning" title="Denk aan je administratieplicht">
@@ -937,6 +937,7 @@ export default async function OrganizationDetailPage({
                   <Field
                     label={`Typ ter bevestiging de naam over: ${detail.organization.name}`}
                     htmlFor="bevestig-organisatie"
+                    showOptional={false}
                   >
                     <Input
                       id="bevestig-organisatie"

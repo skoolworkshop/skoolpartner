@@ -76,6 +76,7 @@ export function CjpAanvraagBeheren({ aanvraag }: { aanvraag: CjpParkingRequestRo
             <Field
               label="Typ verwijderen om te bevestigen"
               htmlFor={`verwijder-${id}`}
+              showOptional={false}
               hint={
                 bijgeschreven
                   ? "De aanvraag en de bijschrijving verdwijnen, ook uit het overzicht van de school. Het auditlog bewaart wat er stond."

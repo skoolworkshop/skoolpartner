@@ -144,12 +144,13 @@ export function GebruikerBeheer({
                       <input type="radio" name="keuze" value="ook_organisatie" className="mt-1" />
                       <span>
                         <strong>Contactpersoon én de organisatie.</strong> {organisatie.name} wordt met alle
-                        gegevens definitief verwijderd. Dit kan niet ongedaan worden gemaakt.
+                        gegevens en gebruikers definitief verwijderd. Dit kan niet ongedaan worden gemaakt.
                       </span>
                     </label>
                     <Field
                       label="Alleen bij organisatie verwijderen: typ de naam van de organisatie"
                       htmlFor={`bevestig-org-${profiel.id}`}
+                      showOptional={false}
                     >
                       <Input
                         id={`bevestig-org-${profiel.id}`}
@@ -164,7 +165,7 @@ export function GebruikerBeheer({
                     Alleen deze persoon wordt verwijderd. {organisatie.name} en haar gegevens blijven bewaard.
                   </p>
                 ) : null}
-                <Field label="Bevestig met het e-mailadres" htmlFor={`bevestig-${profiel.id}`}>
+                <Field label="Bevestig met het e-mailadres" htmlFor={`bevestig-${profiel.id}`} showOptional={false}>
                   <Input id={`bevestig-${profiel.id}`} name="bevestiging" autoComplete="off" placeholder={profiel.email} />
                 </Field>
               </ActionForm>
