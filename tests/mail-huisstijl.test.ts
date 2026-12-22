@@ -50,7 +50,7 @@ describe("de mail in huisstijl", () => {
     const aanhefPlek = html.indexOf("Hoi Marieke,");
     expect(logo).toBeGreaterThan(0);
     expect(logo).toBeLessThan(aanhefPlek);
-    expect(html).toContain("background:#F39200");
+    expect(html).toContain("background:#F49700");
   });
 
   it("zet het logo maar één keer in de mail", () => {

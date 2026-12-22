@@ -20,7 +20,7 @@ export default async function LoginPage({
         Nog geen account?{" "}
         <Link
           href="/registreren"
-          className="font-semibold text-ink underline underline-offset-4 hover:text-accent-strong"
+          className="font-semibold text-ink underline underline-offset-4 hover:text-accent"
         >
           Account aanmaken
         </Link>

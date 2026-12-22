@@ -49,18 +49,13 @@ export function PartnerCard({
       <div className="relative flex flex-col gap-6 p-6 sm:p-7">
         <header className="flex items-start justify-between gap-4">
           <div>
-            <p className="font-display text-[13px] font-semibold uppercase tracking-[0.22em] text-accent-soft">
+            <p className="font-display text-[13px] font-semibold uppercase tracking-[0.22em] text-accent">
               {programName}
             </p>
             <h2 className="mt-1.5 font-display text-xl leading-tight text-white">
               {organizationName}
             </h2>
           </div>
-          <p className="text-right text-[11px] uppercase tracking-[0.14em] text-white/50">
-            Skool
-            <br />
-            Workshop
-          </p>
         </header>
 
         <div>

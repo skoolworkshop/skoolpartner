@@ -43,7 +43,7 @@ export default async function PresentiePage({ params }: { params: Promise<{ toke
         {context ? (
           <>
             <div className="mb-4">
-              <p className="font-display text-xs font-semibold uppercase tracking-[0.14em] text-accent-strong">
+              <p className="font-display text-xs font-semibold uppercase tracking-[0.14em] text-accent">
                 Digitale presentielijst
               </p>
               <p className="text-sm font-semibold text-muted">{context.dag.organisatie}</p>

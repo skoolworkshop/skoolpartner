@@ -22,7 +22,7 @@ export function WelcomeBonusCard({
   programName: string;
 }) {
   return (
-    <article className="mb-5 overflow-hidden rounded-card border border-accent/40 bg-accent-soft/30">
+    <article className="mb-5 overflow-hidden rounded-card border border-accent/40 bg-accent/15">
       <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:gap-5 sm:px-6">
         <span
           aria-hidden

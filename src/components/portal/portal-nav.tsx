@@ -36,7 +36,7 @@ export function SidebarNav({ toonInschrijvingen = false }: { toonInschrijvingen?
             ) : null}
             <Icon
               aria-hidden
-              className={cn("size-[18px] shrink-0", active && "text-accent-strong")}
+              className={cn("size-[18px] shrink-0", active && "text-accent")}
             />
             {label}
           </Link>
@@ -76,7 +76,7 @@ export function MobileNav({ toonInschrijvingen = false }: { toonInschrijvingen?:
                   aria-hidden
                   className={cn("h-0.5 w-8 rounded-pill", active ? "bg-accent" : "bg-transparent")}
                 />
-                <Icon aria-hidden className={cn("size-5", active && "text-accent-strong")} />
+                <Icon aria-hidden className={cn("size-5", active && "text-accent")} />
                 <span className="w-full truncate text-center">{mobileLabel}</span>
               </Link>
             </li>

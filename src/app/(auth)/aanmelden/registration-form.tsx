@@ -49,7 +49,7 @@ function OrganizationButton({
       }`}
     >
       {gekozen ? (
-        <Check aria-hidden className="size-5 shrink-0 text-accent-strong" />
+        <Check aria-hidden className="size-5 shrink-0 text-accent" />
       ) : (
         <Building2 aria-hidden className="size-5 shrink-0 text-muted" />
       )}
@@ -175,7 +175,7 @@ export function RegistrationForm({
         ) : null}
 
         {gekozen ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-accent/35 bg-accent-soft/25 px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-accent/35 bg-accent/10 px-4 py-3">
             <p className="text-sm">
               Je meldt je aan bij <strong>{gekozen.name}</strong>.
             </p>

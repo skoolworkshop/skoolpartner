@@ -123,7 +123,7 @@ export function RedeemForm({
       <div className="space-y-4">
         {state.status === "error" ? <Alert tone="danger">{state.message}</Alert> : null}
 
-        <div className="rounded-card border border-accent/35 bg-accent-soft/25 p-5">
+        <div className="rounded-card border border-accent/35 bg-accent/10 p-5">
           <p className="font-display text-[19px] leading-snug">Klopt dit zo?</p>
           <dl className="mt-4 space-y-2 text-[15px]">
             <div className="flex flex-wrap justify-between gap-2">

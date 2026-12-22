@@ -18,7 +18,7 @@ export default function RegisterPage() {
           Heb je al een account?{" "}
           <Link
             href="/inloggen"
-            className="font-semibold text-ink underline underline-offset-4 hover:text-accent-strong"
+            className="font-semibold text-ink underline underline-offset-4 hover:text-accent"
           >
             Inloggen
           </Link>

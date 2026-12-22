@@ -25,7 +25,7 @@ export function ProfileReminder({
   const alleenEmail = status.missing.length === 1 && status.missing[0] === "e-mailadres";
 
   return (
-    <div className="mb-5 flex flex-col gap-3 rounded-card border border-accent/35 bg-accent-soft/25 p-4 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
+    <div className="mb-5 flex flex-col gap-3 rounded-card border border-accent/35 bg-accent/10 p-4 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
       <div className="flex items-start gap-3 sm:items-center sm:gap-4">
         <span
           aria-hidden

@@ -123,7 +123,7 @@ export default async function BoekingPage({ params }: { params: Promise<{ id: st
                       className="inline-flex items-center gap-1.5 rounded-pill bg-accent-wash px-3 py-1 text-sm font-medium"
                     >
                       {workshop.aantal > 0 ? (
-                        <span className="font-semibold tabular-nums text-accent-strong">{workshop.aantal}×</span>
+                        <span className="font-semibold tabular-nums text-accent">{workshop.aantal}×</span>
                       ) : null}
                       {workshop.naam}
                     </li>
@@ -184,7 +184,7 @@ export default async function BoekingPage({ params }: { params: Promise<{ id: st
                       href={`/facturen/${factuur.id}`}
                       className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-surface-2"
                     >
-                      <FileText aria-hidden className="size-5 shrink-0 text-accent-strong" />
+                      <FileText aria-hidden className="size-5 shrink-0 text-accent" />
                       <span className="min-w-0 flex-1">
                         <span className="block font-semibold">Factuur {factuur.invoice_number ?? ""}</span>
                         <span className="block text-sm text-muted">
@@ -212,7 +212,7 @@ export default async function BoekingPage({ params }: { params: Promise<{ id: st
               <ul className="divide-y divide-line-soft">
                 {punten.map((regel) => (
                   <li key={regel.id} className="flex items-center gap-3 px-5 py-3">
-                    <Sparkles aria-hidden className="size-5 shrink-0 text-accent-strong" />
+                    <Sparkles aria-hidden className="size-5 shrink-0 text-accent" />
                     <span className="min-w-0 flex-1 text-sm">{regel.description}</span>
                     <span className="font-display tabular-nums">{formatPoints(regel.points)}</span>
                     <LoyaltyStatusBadge status={regel.status} />

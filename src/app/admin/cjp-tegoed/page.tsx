@@ -310,7 +310,7 @@ export default async function AdminCjpPage({
                     <td className="px-5 py-3">
                       <Link
                         href={`/admin/organisaties/${saldo.organization_id}?tab=cjp`}
-                        className="font-semibold hover:text-accent-strong hover:underline hover:underline-offset-4"
+                        className="font-semibold hover:text-accent hover:underline hover:underline-offset-4"
                       >
                         {saldo.name}
                       </Link>

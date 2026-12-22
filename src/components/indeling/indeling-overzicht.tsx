@@ -315,7 +315,7 @@ function Downloads({ downloads }: { downloads: { label: string; href: string }[]
                 rel={soortVan(bestand) === "pdf" ? "noopener" : undefined}
                 className="inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-pill border border-line-soft bg-white px-3 text-sm font-semibold transition-colors hover:border-accent hover:bg-accent-wash sm:justify-start"
               >
-                <Download aria-hidden className="size-3.5 shrink-0 text-accent-strong" />
+                <Download aria-hidden className="size-3.5 shrink-0 text-accent" />
                 {bestand.label.replace(/\s*\((pdf|excel)\)\s*$/i, "")}
               </a>
             ))}

@@ -19,7 +19,7 @@ export function DashboardHighlight({ highlight }: { highlight: Highlight | null 
       className={cn(
         "mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card border p-4 sm:px-5",
         feest
-          ? "border-accent/35 bg-accent-soft/25"
+          ? "border-accent/35 bg-accent/10"
           : "border-line-soft bg-surface-2"
       )}
     >

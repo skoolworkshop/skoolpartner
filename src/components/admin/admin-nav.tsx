@@ -88,7 +88,7 @@ export function AdminNav({ variant = "header" }: { variant?: "header" | "sidebar
         value={current}
         onChange={(event) => router.push(event.target.value)}
         className={cn(
-          "h-11 w-full rounded-card border border-line bg-white px-3 text-base font-semibold text-ink",
+          "select-pijl h-11 w-full rounded-card border border-line bg-white pl-3 pr-12 text-base font-semibold text-ink",
           variant === "sidebar" ? "hidden" : variant === "mobile" ? "block" : "mb-3 md:hidden"
         )}
       >

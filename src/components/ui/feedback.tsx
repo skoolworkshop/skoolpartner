@@ -52,7 +52,7 @@ export function EmptyState({
     <div className={cn("flex flex-col items-center px-6 py-12 text-center", className)}>
       {Icon ? (
         <span className="mb-4 flex size-12 items-center justify-center rounded-pill bg-accent-wash">
-          <Icon aria-hidden className="size-6 text-accent-strong" />
+          <Icon aria-hidden className="size-6 text-accent" />
         </span>
       ) : null}
       <p className="font-display text-lg font-bold">{title}</p>

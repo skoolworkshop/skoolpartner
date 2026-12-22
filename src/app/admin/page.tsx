@@ -56,7 +56,7 @@ function ActieRegel({ actie }: { actie: Actie }) {
         href={actie.href}
         className="group flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-accent-wash"
       >
-        <span className="grid size-9 shrink-0 place-items-center rounded-pill bg-accent-wash text-accent-strong group-hover:bg-white">
+        <span className="grid size-9 shrink-0 place-items-center rounded-pill bg-accent-wash text-accent group-hover:bg-white">
           <Icon aria-hidden className="size-[18px]" />
         </span>
         <span className="min-w-0 flex-1 font-semibold">{actie.label}</span>

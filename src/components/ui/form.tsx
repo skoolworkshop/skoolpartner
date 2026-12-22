@@ -41,7 +41,7 @@ export function Field({
       <label htmlFor={htmlFor} className="block break-words text-sm font-semibold text-ink">
         {label}
         {required ? (
-          <span className="ml-1 text-accent-strong" aria-hidden>
+          <span className="ml-1 text-accent" aria-hidden>
             *
           </span>
         ) : showOptional ? (
@@ -77,7 +77,7 @@ export function Textarea({
 }
 
 export function Select({ className, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select className={cn(controlBase, singleLine, "pr-9", className)} {...props} />;
+  return <select className={cn(controlBase, singleLine, "select-pijl pr-12", className)} {...props} />;
 }
 
 export function Checkbox({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {

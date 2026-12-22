@@ -103,7 +103,7 @@ export const TEAM_HANDTEKENING: Handtekening = {
   functie: "",
 };
 
-const ORANJE = "#F39200";
+const ORANJE = "#F49700";
 const INKT = "#1A1A1A";
 const GRIJS = "#6B6B6B";
 const LIJN = "#E3E3E3";

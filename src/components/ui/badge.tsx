@@ -10,7 +10,7 @@ const tones: Record<BadgeTone, string> = {
   warning: "bg-warning-wash text-warning",
   danger: "bg-danger-wash text-danger",
   info: "bg-info-wash text-info",
-  accent: "bg-accent-wash text-accent-strong",
+  accent: "bg-accent-wash text-accent",
 };
 
 export function Badge({

@@ -413,7 +413,7 @@ export function PresentieLijst({
                     klaar
                       ? "bg-success-wash text-success"
                       : fase === "bezig"
-                        ? "bg-accent-wash text-accent-strong"
+                        ? "bg-accent-wash text-accent"
                         : "bg-surface-3 text-muted",
                   )}
                 >

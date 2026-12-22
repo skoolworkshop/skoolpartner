@@ -8,7 +8,7 @@ import type { ParkingSnapshot } from "@/lib/tegoed/regels";
  */
 export function ParkingSummary({ snapshot }: { snapshot: ParkingSnapshot }) {
   return (
-    <div className="rounded-card border border-accent/35 bg-accent-soft/25 p-5">
+    <div className="rounded-card border border-accent/35 bg-accent/10 p-5">
       <p className="font-display text-[19px] leading-snug">Klopt dit zo?</p>
 
       <dl className="mt-4 space-y-2 text-[15px]">

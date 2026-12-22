@@ -111,7 +111,7 @@ export function LoginForm({ mode = "login", next = "/dashboard" }: { mode?: "log
     return (
       <div className="space-y-6">
         <div>
-          <p className="eyebrow mb-2 text-accent-strong">Veilig inloggen</p>
+          <p className="eyebrow mb-2 text-accent">Veilig inloggen</p>
           <h1 className="text-[30px]">Controleer je e-mail</h1>
           <p className="mt-2 text-[15px] text-muted">We hebben een tijdelijke verificatiecode gestuurd naar<br /><strong className="break-all text-ink">{state.email}</strong></p>
         </div>
@@ -144,7 +144,7 @@ export function LoginForm({ mode = "login", next = "/dashboard" }: { mode?: "log
   return (
     <div className="space-y-6">
       <div>
-        <p className="eyebrow mb-2 text-accent-strong">Welkom bij SkoolPartner</p>
+        <p className="eyebrow mb-2 text-accent">Welkom bij SkoolPartner</p>
         <h1 className="text-[30px]">{mode === "register" ? "Account aanmaken" : "Inloggen op SkoolPartner"}</h1>
         <p className="mt-2 text-[15px] text-muted">{mode === "register" ? "Vul je naam en e-mailadres in. Je krijgt een code om je adres te bevestigen." : "Vul je e-mailadres in, dan sturen we je een inlogcode. Een wachtwoord heb je niet nodig."}</p>
       </div>
