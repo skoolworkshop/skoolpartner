@@ -225,9 +225,9 @@ describe("CJP-pagina van de klant", () => {
     expect(leeg).not.toMatch(/vervalt|looptijd|totdat (u|je) het gebruikt/i);
   });
 
-  it("houdt de klanttekst kort: geen interne voorwaarden, wel het aanbod om het voor de school te regelen", async () => {
+  it("houdt de klanttekst kort: geen interne voorwaarden en geen extra mailregel boven het formulier", async () => {
     const leeg = tekst(await render());
-    expect(leeg).toContain("Liever dat wij het regelen? Mail ons op boekingen@skoolworkshop.nl.");
+    expect(leeg).not.toContain("Liever dat wij het regelen?");
     expect(leeg).not.toMatch(/minimum|maximum|levert geen|op een rij voordat/i);
 
     mocks.saldo = { available_cents: 100, added_cents: 100, spent_cents: 0, last_movement_at: null };

@@ -223,14 +223,7 @@ export default async function CjpTegoedPage({
 
         {/* Parkeren: het bestaande formulier. De knop bovenaan springt hierheen. */}
         <Card id={FORMULIER} className="scroll-mt-24 lg:col-span-2">
-          <CardHeader
-            title="CJP-budget parkeren"
-            description={
-              settings.cjp_parking_enabled
-                ? `Liever dat wij het regelen? Mail ons op ${settings.support_email}.`
-                : undefined
-            }
-          />
+          <CardHeader title="CJP-budget parkeren" />
           <CardBody>
             {!settings.cjp_parking_enabled ? (
               <Alert tone="info" title="Tijdelijk niet beschikbaar">
